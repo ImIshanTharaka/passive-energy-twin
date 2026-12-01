@@ -288,15 +288,15 @@ def check_build_real_registry():
     reg = real_registry()
     if reg is None:
         return
-    assert len(reg) == 14, f"{len(reg)} climates"
-    assert len(C.training_keys(reg)) == 11, C.training_keys(reg)
+    assert len(reg) == 13, f"{len(reg)} climates"
+    assert len(C.training_keys(reg)) == 10, C.training_keys(reg)
 
 
-STUDY2_HOLDOUT = ["badulla", "batticaloa", "ho_chi_minh"]     # decision 2T1-D10
+STUDY2_HOLDOUT = ["badulla", "kurunegala", "mannar"]     # decisions 2T1-D11, D12
 
 
 def check_holdout_is_study2_new_sites():
-    """Study 2 replaces Study 1's London-only holdout with three new-site stations."""
+    """Study 2 replaces Study 1's London-only holdout with three Sri Lankan new-site stations."""
     reg = real_registry()
     if reg is None:
         return
@@ -309,7 +309,8 @@ def check_labels_and_tropical_indices_built():
     if reg is None:
         return
     assert reg["nuwara_eliya"].eebc_zone == "upland", reg["nuwara_eliya"].eebc_zone
-    assert reg["addis_ababa"].group == "highland" and reg["addis_ababa"].eebc_zone == "n/a"
+    assert all(r.group == "sri_lanka" for r in reg.values())    # D11: Sri Lanka only
+    assert reg["batticaloa"].eebc_zone == "warm-dry" and reg["galle"].eebc_zone == "warm-humid"
     assert reg["ratnapura"].district == "Ratnapura"
     assert all(r.tropical is not None for r in reg.values())
 
@@ -422,7 +423,7 @@ def check_loader_rejects_missing_epw_file():
         empty = Path(td) / "no_epws"
         empty.mkdir()
         expect_registry_error(lambda: C.load_climate_registry(path, empty), "EPW file missing")
-        assert len(C.load_climate_registry(path, empty, check_files=False)) == 14
+        assert len(C.load_climate_registry(path, empty, check_files=False)) == 13
 
 
 def check_loader_rejects_wrong_columns():
@@ -503,7 +504,7 @@ def check_every_climate_matches_energyplus():
 # ---------------------------------------------------------------------------
 
 def check_physical_orderings():
-    """Study 2 set: the extremes fall where the physics says they should."""
+    """Study 2 Sri Lankan set: the extremes fall where the physics says they should."""
     reg = real_registry()
     if reg is None:
         return
@@ -512,25 +513,21 @@ def check_physical_orderings():
     argmax = lambda d, attr: max(d, key=lambda k: getattr(d[k], attr))
     argmin = lambda d, attr: min(d, key=lambda k: getattr(d[k], attr))
 
-    lowland = [k for k, r in reg.items() if r.diagnostics.elevation < 300]
-    assert all(f[k].hdd18 == 0.0 for k in lowland), "lowland tropics need heating?"
-    assert argmax(f, "hdd18") == "addis_ababa", argmax(f, "hdd18")
-    assert argmin(f, "mean_dbt") == "addis_ababa"            # coldest: the analogue
-    sri_lanka = {k: v for k, v in f.items() if reg[k].group == "sri_lanka"}
-    assert argmin(sri_lanka, "mean_dbt") == "nuwara_eliya"   # coldest Sri Lankan site
-    assert f["nuwara_eliya"].hdd18 > 0.0                      # only Sri Lankan heating site
-    assert argmax(f, "cdd10") == "male", argmax(f, "cdd10")
-    assert argmax(t, "cdh24") == "chennai", argmax(t, "cdh24")
-    assert argmin(f, "mean_rh") == "addis_ababa"
-    top_rh = max(v.mean_rh for v in f.values())            # tie at 85.73 % (2 decimals)
+    assert all(v.hdd18 == 0.0 for k, v in f.items() if k != "nuwara_eliya"), "heating outside the uplands?"
+    assert f["nuwara_eliya"].hdd18 > 0.0                         # only heating site
+    assert argmin(f, "mean_dbt") == "nuwara_eliya"               # coldest, the cold edge
+    assert argmax(f, "mean_dbt") == "batticaloa" and argmax(t, "cdh24") == "batticaloa"
+    assert argmax(f, "annual_ghi") == "hambantota" and argmin(t, "diffuse_fraction") == "hambantota"
+    assert argmin(f, "annual_ghi") == "ratnapura" and argmax(t, "diffuse_fraction") == "ratnapura"
+    assert argmin(f, "mean_rh") == "trincomalee"                 # driest air
+    top_rh = max(v.mean_rh for v in f.values())                  # tie at 85.73 % (2 decimals)
     assert {k for k, v in f.items() if v.mean_rh == top_rh} <= {"nuwara_eliya", "ratnapura"}
-    assert argmin(f, "annual_ghi") == "ratnapura"             # cloudiest
-    assert argmin(f, "mean_wind") == "ratnapura" and argmax(f, "mean_wind") == "male"
+    assert argmax(f, "mean_wind") == "jaffna" and argmin(f, "mean_wind") == "ratnapura"
+    assert argmax(f, "latitude") == "jaffna" and argmin(f, "latitude") == "galle"
     assert argmin(t, "mean_daily_range") == "galle"
-    assert argmax(t, "mean_daily_range") == "addis_ababa"
-    assert argmin(t, "mean_dew_point") == "addis_ababa"
+    assert argmax(t, "mean_dew_point") == "galle" and argmin(t, "mean_dew_point") == "nuwara_eliya"
     elev = {k: r.diagnostics.elevation for k, r in reg.items()}
-    assert max(elev, key=elev.get) == "addis_ababa", elev
+    assert max(elev, key=elev.get) == "nuwara_eliya", elev
 
 
 def check_all_real_files_were_pristine():

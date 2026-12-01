@@ -362,7 +362,7 @@ def check_real_files_present():
     if not files:
         print("      (skipped - no EPW files; run climate/download_epw.py)")
         return
-    assert len(files) == 14, f"expected 14 EPW files (Study 2: 11 training + 3 held-out), found {len(files)}"
+    assert len(files) == 13, f"expected 13 EPW files (Study 2: 10 training + 3 held-out), found {len(files)}"
 
 
 def check_real_files_parse():

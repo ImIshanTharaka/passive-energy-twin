@@ -8,8 +8,8 @@ Tests verify:
      surrogate must obey in Phase 3
   3. PCA properties: orthonormal components, perfectly collinear data has
      effective rank 1
-  4. On the real Study 2 set (11 training + 3 held-out, 12 indices): the
-     reported findings (rank 6, held-out stations inside the envelope,
+  4. On the real Study 2 set (Sri Lanka only: 10 training + 3 held-out,
+     12 indices): the reported findings (rank 7, held-out stations inside the envelope,
      their nearest neighbours, no near-duplicate training pair)
   5. The report and figure are produced, complete and deterministic
 
@@ -166,12 +166,12 @@ def real():
 
 
 def check_real_effective_rank():
-    """Study 2: 12 indices over 11 training climates span 6 dimensions (1 Dec 2026)."""
+    """Study 2 (Sri Lanka only): 12 indices over 10 training climates span 7 dimensions (1 Dec 2026)."""
     r = real()
     if r is None:
         return
     assert len(r[1].features) == 12, r[1].features
-    assert r[1].effective_rank == 6, r[1].explained
+    assert r[1].effective_rank == 7, r[1].explained
 
 
 def check_real_holdouts_inside_envelope():
@@ -182,7 +182,7 @@ def check_real_holdouts_inside_envelope():
         return
     outside = [(row[0], row[1]) for row in r[1].envelope if row[5] != "inside"]
     assert not outside, outside
-    assert set(r[1].holdout_keys) == {"badulla", "batticaloa", "ho_chi_minh"}
+    assert set(r[1].holdout_keys) == {"badulla", "kurunegala", "mannar"}
 
 
 def check_real_holdout_nearest_neighbours():
@@ -190,7 +190,7 @@ def check_real_holdout_nearest_neighbours():
     if r is None:
         return
     nn = {k: n for k, n, _ in r[1].nn_holdout}
-    assert nn == {"badulla": "kandy", "batticaloa": "colombo", "ho_chi_minh": "chennai"}, nn
+    assert nn == {"badulla": "kandy", "kurunegala": "colombo", "mannar": "jaffna"}, nn
 
 
 def check_real_no_near_duplicate_training_pair():

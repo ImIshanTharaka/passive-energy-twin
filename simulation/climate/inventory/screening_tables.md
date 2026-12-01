@@ -160,14 +160,17 @@ Sources: climate/published_normals.csv.
 | maha_illuppallama | vavuniya | 0.96 |
 | chennai | bangkok | 0.97 |
 
-## Envelope rule S2 for the proposed training set (11 stations)
+## Envelope rule S2 for the proposed training set (10 stations)
 
-Training: colombo, galle, jaffna, anuradhapura, ratnapura, kandy, diyatalawa, nuwara_eliya, chennai, male, addis_ababa
+Training: colombo, galle, jaffna, batticaloa, hambantota, trincomalee, kandy, ratnapura, nuwara_eliya, diyatalawa
 
 | Station | Index | Value | Status | Detail |
 |---|---|---|---|---|
-| colombo_ratmalana | mean_dew_point | 23.965 | near edge | within 5 % of [8.75, 24.718] |
-| hambantota | mean_dew_point | 24.079 | near edge | within 5 % of [8.75, 24.718] |
-| batticaloa | mean_dew_point | 24.098 | near edge | within 5 % of [8.75, 24.718] |
-| mannar | mean_dew_point | 24.42 | near edge | within 5 % of [8.75, 24.718] |
-| puttalam | mean_dew_point | 24.143 | near edge | within 5 % of [8.75, 24.718] |
+| colombo_ratmalana | cdd10 | 6654.5 | near edge | within 5 % of [3156.2, 6730.4] |
+| colombo_ratmalana | mean_dbt | 28.232 | near edge | within 5 % of [18.647, 28.439] |
+| colombo_ratmalana | cdh24 | 37122.7 | near edge | within 5 % of [433.8, 38984.2] |
+| pottuvil | cdd10 | 6623.5 | near edge | within 5 % of [3156.2, 6730.4] |
+| pottuvil | mean_dbt | 28.147 | near edge | within 5 % of [18.647, 28.439] |
+| mannar | cdd10 | 6617.2 | near edge | within 5 % of [3156.2, 6730.4] |
+| mannar | mean_dbt | 28.129 | near edge | within 5 % of [18.647, 28.439] |
+| mannar | mean_dew_point | 24.42 | near edge | within 5 % of [15.377, 24.65] |

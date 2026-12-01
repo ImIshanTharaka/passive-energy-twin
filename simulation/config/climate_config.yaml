@@ -5,13 +5,25 @@
 # ============================================================================
 #
 # Study 1's global 11-climate set (schema 5) is frozen at git tag study1-final
-# and copied to config/_archive/climate_config.v5_study1.yaml.
+# and copied to config/_archive/climate_config.v5_study1.yaml. The first Study 2
+# set with regional and cold analogues (schema 6, 1 Dec 2026) is archived at
+# config/_archive/climate_config.v6_with_analogues.yaml.
+#
+# SCOPE (decision 2T1-D11, 1 Dec 2026): SRI LANKAN CLIMATES ONLY. The tool
+# serves Sri Lanka; national-scope training follows common practice for
+# national surrogate tools (one country, stations per national climate zone).
+# Stated limitation: predictions are valid within the Sri Lankan climate range
+# of these files; weather colder than the Nuwara Eliya file, and other
+# tropical regions, lie outside it and are flagged by the domain checker.
 #
 # HOW THIS SET WAS CHOSEN (claude/Phase2T.1_Execution_Plan.md):
 #   52 candidate stations (config/climate_candidates.yaml) were screened by
 #   climate/screen_stations.py against quality rules Q1-Q7 and the selection
 #   rules S1-S6. Results: climate/inventory/screening_tables.md.
-#   Decisions 2T1-D1..D10 agreed with Ishan, 30 Nov - 1 Dec 2026.
+#   Decisions 2T1-D1..D12 agreed with Ishan, 30 Nov - 1 Dec 2026. The 10
+#   training stations are the smallest Sri Lankan set that keeps every other
+#   Sri Lankan station that passed quality inside the training range on all
+#   12 climate indices (rule S2); each warm-dry station holds an edge.
 #   The selection is a DRAFT until Phase 1T locks the design space.
 #
 # DESIGN RULE (unchanged from Study 1):
@@ -27,7 +39,7 @@
 # ============================================================================
 
 metadata:
-  schema_version: 6                 # 6: Study 2 tropical set (1 Dec 2026)
+  schema_version: 7                 # 7: Study 2, Sri Lankan stations only (1 Dec 2026)
   last_updated: "2026-12-01"
   epw_source: "climate.onebuilding.org"
 
@@ -48,15 +60,15 @@ metadata:
   # 5.1.3 and Table 5.1-1 (district classification). Single-zone districts
   # take the table's zone; multi-zone districts are "mixed" unless the station
   # meets the code's upland definition (Koppen Cfb: coldest month < 18 degC in
-  # its EPW). Only Nuwara Eliya does. Non-Sri Lankan stations: "n/a".
+  # its EPW). Only Nuwara Eliya does.
   #
   # ── Known data limitation (decision 2T1-D9) ──────────────────────────────
   # TMYx 2011-2025 fills missing station hours from ERA5 reanalysis, which
   # smooths mountains. The Nuwara Eliya file averages 18.6 degC against an
   # official mean of 15.8 degC (Dept. of Census & Statistics) - 2.8 degC warm.
   # It is kept (only upland file; the tool's users select the same file) and
-  # the bias is reported. Rule Q7 rejects analogue stations whose file mean is
-  # more than 2 degC from a published mean (see climate/published_normals.csv).
+  # the bias is reported (climate/published_normals.csv). Nuwara Eliya is the
+  # cold edge of the training range: no cold analogue is used (2T1-D11).
 
 # ============================================================================
 # CLIMATES
@@ -82,7 +94,7 @@ climates:
     onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/EP_Nagenahira_Eastern"
     epw_filename: "colombo.epw"
     rationale: >
-      Capital and main office market; Study 1 carry-over (S6). Warm-humid coast, small day-night swing.
+      Capital and main office market; Study 1 carry-over. Warm-humid west coast.
   galle:
     city: "Galle"
     country: "Sri Lanka"
@@ -95,9 +107,9 @@ climates:
     onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/SP_Dakunu_Southern"
     epw_filename: "galle.epw"
     rationale: >
-      South-west coast: smallest day-night swing (3.7 degC) and most humid air of the set.
+      Edge: smallest day-night swing (3.7 degC), highest dew point, southernmost station.
 
-  # ── Warm-dry (EEBC) ───────────────────────────────────────────────────────
+  # ── Warm-dry (EEBC) - largest zone; each station holds an edge no other station covers ───
   jaffna:
     city: "Jaffna"
     country: "Sri Lanka"
@@ -110,20 +122,46 @@ climates:
     onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/NP_Uturu_Northern"
     epw_filename: "jaffna.epw"
     rationale: >
-      North: windiest Sri Lankan site (4.4 m/s); warm-dry zone.
-  anuradhapura:
-    city: "Anuradhapura"
+      Edge: windiest (4.4 m/s) and northernmost station. Without it, Jaffna, Mannar, Vavuniya and Katunayake fall outside the range on wind or latitude.
+  batticaloa:
+    city: "Batticaloa"
     country: "Sri Lanka"
     role: "training"
     group: "sri_lanka"
     eebc_zone: "warm-dry"
-    district: "Anuradhapura"
+    district: "Batticaloa"
     ashrae_zone: "0A"
-    wmo: "434210"
-    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/NC_Uturumeda_North_Central"
-    epw_filename: "anuradhapura.epw"
+    wmo: "434360"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/EP_Nagenahira_Eastern"
+    epw_filename: "batticaloa.epw"
     rationale: >
-      Inland dry zone with a large day-night swing. Kurunegala is its near-twin (S3) and was not taken.
+      Edge: hottest station (mean 28.4 degC, highest CDD10 and cooling degree-hours). East coast.
+  hambantota:
+    city: "Hambantota"
+    country: "Sri Lanka"
+    role: "training"
+    group: "sri_lanka"
+    eebc_zone: "warm-dry"
+    district: "Hambantota"
+    ashrae_zone: "0A"
+    wmo: "434970"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/SP_Dakunu_Southern"
+    epw_filename: "hambantota.epw"
+    rationale: >
+      Edge: sunniest, clearest sky (highest GHI, lowest diffuse fraction). South-east coast.
+  trincomalee:
+    city: "Trincomalee"
+    country: "Sri Lanka"
+    role: "training"
+    group: "sri_lanka"
+    eebc_zone: "warm-dry"
+    district: "Trincomalee"
+    ashrae_zone: "0A"
+    wmo: "434180"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/EP_Nagenahira_Eastern"
+    epw_filename: "trincomalee.epw"
+    rationale: >
+      Edge: driest air (lowest mean RH, 76.8 %). Without it, Trincomalee and Pottuvil fall outside on RH.
 
   # ── Mixed (EEBC multi-zone districts) ─────────────────────────────────────
   kandy:
@@ -151,7 +189,7 @@ climates:
     onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/SB_Sabaragamuwa_Sabaragamuva"
     epw_filename: "ratnapura.epw"
     rationale: >
-      Edge station: calmest wind (0.7 m/s), most humid and cloudiest Sri Lankan site. Without it in training, Ratnapura falls outside the range on wind (S2).
+      Edge: calmest wind (0.7 m/s), most humid and cloudiest lowland site.
 
   # ── Upland and hill country ───────────────────────────────────────────────
   nuwara_eliya:
@@ -166,7 +204,7 @@ climates:
     onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/CP_Madhyama_Central"
     epw_filename: "nuwara_eliya.epw"
     rationale: >
-      Only EEBC upland station; coolest Sri Lankan climate and the only one with a heating need. File runs 2.8 degC warm (D9).
+      Only EEBC upland station; coldest climate and the only heating site; cold edge of the range. File runs 2.8 degC warm (D9).
   diyatalawa:
     city: "Diyatalawa"
     country: "Sri Lanka"
@@ -179,62 +217,9 @@ climates:
     onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/UV_Uva_Uva"
     epw_filename: "diyatalawa.epw"
     rationale: >
-      Next coldest Sri Lankan station (1,250 m): the step between Kandy and Nuwara Eliya. File within 1.6 degC of its official mean.
-
-  # ── Regional tropical lowland ─────────────────────────────────────────────
-  chennai:
-    city: "Chennai"
-    country: "India"
-    role: "training"
-    group: "regional"
-    eebc_zone: "n/a"
-    ashrae_zone: "0A"
-    wmo: "432790"
-    onebuilding_dir: "WMO_Region_2_Asia/IND_India/TN_Tamil_Nadu"
-    epw_filename: "chennai.epw"
-    rationale: >
-      Hottest edge of the set (highest CDD10 and cooling degree-hours); Study 1 carry-over (S6).
-  male:
-    city: "Male"
-    country: "Maldives"
-    role: "training"
-    group: "regional"
-    eebc_zone: "n/a"
-    ashrae_zone: "0A"
-    wmo: "435550"
-    onebuilding_dir: "WMO_Region_2_Asia/MDV_Maldives"
-    epw_filename: "male.epw"
-    rationale: >
-      Windiest, sunniest, highest dew point, smallest swing: sets the hot-humid edges that Sri Lankan coastal stations approach.
-
-  # ── Cold analogue (bracket Nuwara Eliya) ──────────────────────────────────
-  addis_ababa:
-    city: "Addis Ababa"
-    country: "Ethiopia"
-    role: "training"
-    group: "highland"
-    eebc_zone: "n/a"
-    ashrae_zone: "3A"
-    wmo: "634500"
-    onebuilding_dir: "WMO_Region_1_Africa/ETH_Ethiopia/AA_Addis_Ababa"
-    epw_filename: "addis_ababa.epw"
-    rationale: >
-      Colder than the Nuwara Eliya file (16.8 vs 18.6 degC) so that Nuwara Eliya is inside the training range, not on its edge. File matches its published mean exactly (Q7). No nearer station passed the checks (South India, NE India, Myanmar, Vietnam, Malaysia, Indonesia, China tried; 2T1-D6). Drier and sunnier than Nuwara Eliya: it widens the range, it does not copy Nuwara Eliya.
+      Next coldest station (1,250 m): the step between Kandy and Nuwara Eliya.
 
   # ── HELD OUT - new-site test, never in training ───────────────────────────
-  batticaloa:
-    city: "Batticaloa"
-    country: "Sri Lanka"
-    role: "holdout"
-    group: "sri_lanka"
-    eebc_zone: "warm-dry"
-    district: "Batticaloa"
-    ashrae_zone: "0A"
-    wmo: "434360"
-    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/EP_Nagenahira_Eastern"
-    epw_filename: "batticaloa.epw"
-    rationale: >
-      East-coast warm-dry station inside the training range on all 12 indices; not a near-twin of any training station.
   badulla:
     city: "Badulla"
     country: "Sri Lanka"
@@ -247,19 +232,33 @@ climates:
     onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/UV_Uva_Uva"
     epw_filename: "badulla.epw"
     rationale: >
-      Mid-altitude (667 m), between Kandy and Diyatalawa: tests prediction between two training climates.
-  ho_chi_minh:
-    city: "Ho Chi Minh City"
-    country: "Vietnam"
+      Mid-altitude (667 m, mixed zone), between Kandy and Diyatalawa: tests prediction between two training climates.
+  kurunegala:
+    city: "Kurunegala"
+    country: "Sri Lanka"
     role: "holdout"
-    group: "regional"
-    eebc_zone: "n/a"
+    group: "sri_lanka"
+    eebc_zone: "mixed"
+    district: "Kurunegala"
     ashrae_zone: "0A"
-    wmo: "489000"
-    onebuilding_dir: "WMO_Region_2_Asia/VNM_Vietnam/SVN_Southern"
-    epw_filename: "ho_chi_minh.epw"
+    wmo: "434410"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/NW_Vayamba_North_Western"
+    epw_filename: "kurunegala.epw"
     rationale: >
-      Regional city fully inside the training range (Kuala Lumpur, Singapore, Manila, Bangkok and Jakarta fall outside on latitude or cloudiness).
+      Inland (116 m, mixed zone) with a large day-night swing: tests the interior lowlands (no inland lowland station is in training since Anuradhapura was dropped as redundant).
+  mannar:
+    city: "Mannar"
+    country: "Sri Lanka"
+    role: "holdout"
+    group: "sri_lanka"
+    eebc_zone: "warm-dry"
+    district: "Mannar"
+    ashrae_zone: "0A"
+    wmo: "434130"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/NP_Uturu_Northern"
+    epw_filename: "mannar.epw"
+    rationale: >
+      North-west coast (warm-dry): windy, humid coast between Jaffna and Puttalam.
 
 # ============================================================================
 # SAMPLING CONFIGURATION (consumed by sampling/sampler.py)
@@ -314,5 +313,5 @@ sampling:
   pilot_climates:                     # Study 2 provisional (2T.5 confirms)
     - colombo                         # warm-humid coast
     - jaffna                          # warm-dry, windiest
-    - nuwara_eliya                    # upland, only heating site in Sri Lanka
-    - addis_ababa                     # cold, dry analogue
+    - ratnapura                       # calmest, most humid, cloudiest
+    - nuwara_eliya                    # upland, only heating site
