@@ -29,8 +29,15 @@ USAGE
     python climate/download_epw.py --vintage 2009-2023
     python climate/download_epw.py --only colombo --force
 
+    # Study 2 screening (Phase 2T.1): another config, another output folder
+    python climate/download_epw.py --config config/climate_candidates.yaml \
+        --out-dir climate/epw_candidates --dry-run
+
 OUTPUTS
 -------
+With --out-dir DIR the three outputs go to DIR/epw/, DIR/stat/ and
+DIR/epw_provenance.json instead; the defaults below are unchanged.
+
     climate/epw_files/<canonical>.epw     one per climate
     climate/epw_stat/<canonical>.stat     ASHRAE design conditions + published
                                           degree-days, used as the independent
@@ -257,10 +264,28 @@ def validate_epw(text: str, wmo: str) -> tuple[int, str]:
     return n_rows, lines[0]
 
 
-def download_climate(key: str, entry: dict, url: str, force: bool) -> dict:
+def output_paths(out_dir: Path | None) -> tuple[Path, Path, Path]:
+    """(epw_dir, stat_dir, provenance_path) for the default set or --out-dir."""
+    if out_dir is None:
+        return EPW_DIR, STAT_DIR, PROVENANCE_PATH
+    out_dir = Path(out_dir)
+    if not out_dir.is_absolute():
+        out_dir = REPO_ROOT / out_dir
+    return out_dir / "epw", out_dir / "stat", out_dir / "epw_provenance.json"
+
+
+def _repo_relative(path: Path) -> str:
+    try:
+        return str(path.relative_to(REPO_ROOT))
+    except ValueError:
+        return str(path)
+
+
+def download_climate(key: str, entry: dict, url: str, force: bool,
+                     epw_dir: Path = EPW_DIR, stat_dir: Path = STAT_DIR) -> dict:
     """Download one station's zip, extract the EPW and STAT, validate, record."""
-    epw_target = EPW_DIR / entry["epw_filename"]
-    stat_target = STAT_DIR / (Path(entry["epw_filename"]).stem + ".stat")
+    epw_target = epw_dir / entry["epw_filename"]
+    stat_target = stat_dir / (Path(entry["epw_filename"]).stem + ".stat")
 
     if epw_target.exists() and not force:
         print(f"   {key:16s} already present, skipping (use --force to replace)")
@@ -282,8 +307,8 @@ def download_climate(key: str, entry: dict, url: str, force: bool) -> dict:
     text = epw_bytes.decode("latin-1")
     n_rows, location_line = validate_epw(text, entry["wmo"])
 
-    EPW_DIR.mkdir(parents=True, exist_ok=True)
-    STAT_DIR.mkdir(parents=True, exist_ok=True)
+    epw_dir.mkdir(parents=True, exist_ok=True)
+    stat_dir.mkdir(parents=True, exist_ok=True)
     epw_target.write_bytes(epw_bytes)
     if stat_bytes:
         stat_target.write_bytes(stat_bytes)
@@ -296,12 +321,13 @@ def download_climate(key: str, entry: dict, url: str, force: bool) -> dict:
         "status": "downloaded",
         "city": entry["city"],
         "role": entry["role"],
-        "ashrae_zone": entry["ashrae_zone"],
+        "group": entry.get("group"),
+        "ashrae_zone": entry.get("ashrae_zone"),
         "wmo": entry["wmo"],
         "source_url": url,
         "source_zip": url.split("/")[-1],
-        "local_epw": str(epw_target.relative_to(REPO_ROOT)),
-        "local_stat": str(stat_target.relative_to(REPO_ROOT)) if stat_bytes else None,
+        "local_epw": _repo_relative(epw_target),
+        "local_stat": _repo_relative(stat_target) if stat_bytes else None,
         "location_header": location_line,
         "n_data_rows": n_rows,
         "bytes": len(epw_bytes),
@@ -314,7 +340,12 @@ def download_climate(key: str, entry: dict, url: str, force: bool) -> dict:
 # ---------------------------------------------------------------------------
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Download the Phase 2.3 EPW set.")
+    parser = argparse.ArgumentParser(description="Download an EPW set (Phase 2.3 / 2T.1).")
+    parser.add_argument("--config", type=Path, default=CONFIG_PATH,
+                        help="climate config YAML (default: config/climate_config.yaml)")
+    parser.add_argument("--out-dir", type=Path, default=None,
+                        help="write epw/, stat/ and epw_provenance.json here "
+                             "(default: climate/epw_files, climate/epw_stat, climate/)")
     parser.add_argument("--vintage", help="force a specific TMYx vintage, e.g. 2009-2023")
     parser.add_argument("--only", help="download a single climate key")
     parser.add_argument("--force", action="store_true", help="re-download existing files")
@@ -325,7 +356,12 @@ def main() -> int:
                         help="with --list-dir, keep only filenames containing TEXT")
     args = parser.parse_args()
 
-    config = yaml.safe_load(CONFIG_PATH.read_text())
+    config_path = args.config if args.config.is_absolute() else REPO_ROOT / args.config
+    if not config_path.exists():
+        print(f"Config not found: {config_path}")
+        return 1
+    config = yaml.safe_load(config_path.read_text())
+    epw_dir, stat_dir, provenance_path = output_paths(args.out_dir)
     preferred = config["metadata"]["preferred_vintages"]
 
     if args.list_dir:
@@ -345,12 +381,15 @@ def main() -> int:
         print(f"No climates selected (--only {args.only}?)")
         return 1
 
-    print(f"\nPhase 2.3 — EPW download")
+    roles: dict[str, int] = {}
+    for e in climates.values():
+        roles[e["role"]] = roles.get(e["role"], 0) + 1
+    print(f"\nEPW download")
     print(f"Interpreter: {sys.executable}")
-    print(f"Config: {CONFIG_PATH.relative_to(REPO_ROOT)}")
+    print(f"Config: {_repo_relative(config_path)}")
+    print(f"Output: {_repo_relative(epw_dir)}")
     print(f"Stations: {len(climates)} "
-          f"({sum(1 for e in climates.values() if e['role'] == 'training')} training, "
-          f"{sum(1 for e in climates.values() if e['role'] == 'holdout')} holdout)\n")
+          f"({', '.join(f'{n} {r}' for r, n in sorted(roles.items()))})\n")
 
     # ---- Pass 1: probe availability -------------------------------------
     print("Probing available vintages...")
@@ -388,7 +427,7 @@ def main() -> int:
             print(f"   {key:16s} SKIPPED — vintage {vintage} unavailable")
             continue
         try:
-            records.append(download_climate(key, entry, url, args.force))
+            records.append(download_climate(key, entry, url, args.force, epw_dir, stat_dir))
         except Exception as exc:                       # noqa: BLE001
             failures.append((key, str(exc)))
             print(f"   {key:16s} FAILED — {exc}")
@@ -397,19 +436,20 @@ def main() -> int:
     downloaded = [r for r in records if r["status"] == "downloaded"]
     if downloaded:
         existing = {}
-        if PROVENANCE_PATH.exists():
-            existing = {r["key"]: r for r in json.loads(PROVENANCE_PATH.read_text())["files"]}
+        if provenance_path.exists():
+            existing = {r["key"]: r for r in json.loads(provenance_path.read_text())["files"]}
         for record in downloaded:
             existing[record["key"]] = record
 
-        PROVENANCE_PATH.write_text(json.dumps({
+        provenance_path.parent.mkdir(parents=True, exist_ok=True)
+        provenance_path.write_text(json.dumps({
             "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
             "source": BASE_URL,
             "vintage": f"TMYx.{vintage}",
             "n_files": len(existing),
             "files": sorted(existing.values(), key=lambda r: r["key"]),
         }, indent=2) + "\n")
-        print(f"\nProvenance written: {PROVENANCE_PATH.relative_to(REPO_ROOT)}")
+        print(f"\nProvenance written: {_repo_relative(provenance_path)}")
 
     print(f"\nSummary: {len(downloaded)} downloaded, "
           f"{sum(1 for r in records if r['status'] == 'skipped')} skipped, "
@@ -419,7 +459,6 @@ def main() -> int:
             print(f"   {key}: {reason}")
         return 1
 
-    print("\nNext: Sub-task 2.3.2 — implement climate/epw_parser.py")
     return 0
 
 

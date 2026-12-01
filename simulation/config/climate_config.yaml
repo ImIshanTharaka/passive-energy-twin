@@ -1,272 +1,274 @@
 # ============================================================================
-# Climate Configuration — Phase 2.3
+# Climate Configuration — Study 2 (tropical / Sri Lanka), Phase 2T.1
 # Project: Web-Based Digital Twin Framework for Passive Energy Optimization
 # Researcher: M.G.I. Tharaka (Ishan), MSc CS, University of Moratuwa
 # ============================================================================
 #
-# DESIGN RULE (this is why the previous version drifted out of sync):
+# Study 1's global 11-climate set (schema 5) is frozen at git tag study1-final
+# and copied to config/_archive/climate_config.v5_study1.yaml.
+#
+# HOW THIS SET WAS CHOSEN (claude/Phase2T.1_Execution_Plan.md):
+#   52 candidate stations (config/climate_candidates.yaml) were screened by
+#   climate/screen_stations.py against quality rules Q1-Q7 and the selection
+#   rules S1-S6. Results: climate/inventory/screening_tables.md.
+#   Decisions 2T1-D1..D10 agreed with Ishan, 30 Nov - 1 Dec 2026.
+#   The selection is a DRAFT until Phase 1T locks the design space.
+#
+# DESIGN RULE (unchanged from Study 1):
 #   This file declares ONLY what cannot be derived from the EPW file itself.
+#   Coordinates, elevation, station name and data source are read from each
+#   EPW header; the download URL and version are resolved by WMO number;
+#   all climate indices are computed by climate_features.py.
 #
-#   NOT stored here — parsed from the EPW header at runtime:
-#       latitude, longitude, elevation, timezone, station name, data source
-#   NOT stored here — resolved at download time by WMO number:
-#       exact zip filename, download URL, data vintage
-#   NOT stored here — computed by climate_features.py:
-#       HDD18, CDD10, GHI, mean DBT, mean RH, mean wind
+# LABELS THAT ARE NEVER MODEL INPUTS: group, eebc_zone, district, koppen,
+#   ashrae_zone. They are for stratification, reporting and plots.
 #
-#   Duplicating EPW header values in this file is what caused the earlier
-#   JFK-vs-Central-Park and Gatwick-vs-City-Airport mismatches. Do not
-#   reintroduce coordinate fields here.
-#
-# PROVENANCE:
-#   climate/download_epw.py writes climate/epw_provenance.json recording the
-#   resolved URL, vintage, SHA-256 and row count of every file actually
-#   downloaded. That file — not this one — is the reproducibility record.
-#
+# PROVENANCE: climate/epw_provenance.json (URL, version, SHA-256 per file).
 # ============================================================================
 
 metadata:
-  schema_version: 5                 # 5: sampling block rewritten for 2.4 (climates unchanged)
-  last_updated: "2026-10-01"
+  schema_version: 6                 # 6: Study 2 tropical set (1 Dec 2026)
+  last_updated: "2026-12-01"
   epw_source: "climate.onebuilding.org"
 
-  # ── Vintage policy (Decision D1) ──────────────────────────────────────────
-  # All EPW files MUST share a single TMYx vintage. The previous set mixed
-  # TMY3 (period of record ~1973-2005) with TMYx (2009-2023), which confounded
-  # the held-out London test: London differed from the training climates in
-  # data vintage as well as in climate.
-  #
-  # TMYx is preferred over TMY3 for a 2026 thesis: TMY3's record ends in 2005,
-  # which is dated for climate-sensitive energy work. Trade-off: TMY3 is the
-  # more widely cited benchmark, so comparison against older published EUI
-  # figures is slightly less direct. Documented as a methodological choice.
-  #
-  # 'preferred_vintages' is tried in order. download_epw.py selects the newest
-  # vintage available for ALL stations and applies it uniformly — it will not
-  # mix vintages across the set.
+  # ── Version policy (Study 1 decision D1, kept; Q4 in Phase 2T.1) ─────────
+  # Every file is TMYx 2011-2025 and its header period of record is exactly
+  # 2011-2025. Files whose own record is shorter were rejected (2T1-D5).
   preferred_vintages:
     - "2011-2025"
     - "2009-2023"
     - "2007-2021"
 
   # ── ASHRAE zone labels ────────────────────────────────────────────────────
-  # Edition: ASHRAE Standard 169-2021.
-  # Source:  the "Climate Zone" line of each station's .stat file, which
-  #          onebuilding derives from the ASHRAE design conditions (long-term
-  #          station record), NOT from the TMYx file itself.
+  # ASHRAE 169-2021, from the "Climate Zone" line of each station's .stat file.
+  # climate_features.py --validate fails if a label here disagrees with it.
   #
-  # climate_features.py --validate re-reads every .stat file and FAILS if any
-  # label here disagrees with it, so these values cannot silently drift.
+  # ── EEBC zone labels (decision 2T1-D4) ───────────────────────────────────
+  # Source: Energy Efficiency Building Code of Sri Lanka (SLSEA 2021), section
+  # 5.1.3 and Table 5.1-1 (district classification). Single-zone districts
+  # take the table's zone; multi-zone districts are "mixed" unless the station
+  # meets the code's upland definition (Koppen Cfb: coldest month < 18 degC in
+  # its EPW). Only Nuwara Eliya does. Non-Sri Lankan stations: "n/a".
   #
-  # Changes from schema_version 2 (labels had been taken from older editions):
-  #   Colombo  1A -> 0A   169-2021 added Zone 0 "extremely hot" (CDD10 > 6000)
-  #   Chennai  1A -> 0A   same
-  #   Phoenix  2B -> 1B   CDD10 > 5000 under the current edition
-  #
-  # London is 4A, confirmed by its .stat file. ASHRAE's "marine" (C) category
-  # requires a dry summer (Koppen Cs); London is Cfb, so it is Moist (A).
-  #
-  # FILE NAMING (schema_version 4): every EPW and .stat file is named after
-  # its config key - colombo.epw, london.epw. Zone and role are stored ONLY
-  # in the fields below, never in a filename. The earlier zone-prefixed names
-  # (1A_Colombo.epw, HOLDOUT_4A_London.epw) became false when 169-2021
-  # relabelled Colombo, Chennai and Phoenix. climate_features.py rejects any
-  # entry whose epw_filename is not "<key>.epw".
-  #
-  # Remaining collision: London and New York are both 4A. This is one reason
-  # ashrae_zone is recommended for stratification and reporting only, not as
-  # a surrogate input feature (Decision D2).
+  # ── Known data limitation (decision 2T1-D9) ──────────────────────────────
+  # TMYx 2011-2025 fills missing station hours from ERA5 reanalysis, which
+  # smooths mountains. The Nuwara Eliya file averages 18.6 degC against an
+  # official mean of 15.8 degC (Dept. of Census & Statistics) - 2.8 degC warm.
+  # It is kept (only upland file; the tool's users select the same file) and
+  # the bias is reported. Rule Q7 rejects analogue stations whose file mean is
+  # more than 2 degC from a published mean (see climate/published_normals.csv).
 
 # ============================================================================
 # CLIMATES
 # ============================================================================
-# role:  training → included in the LHS training campaign
-#        holdout  → out-of-distribution validation ONLY, never seen in training
-#        excluded → present in the config but skipped entirely (use this to
-#                   trim the set without deleting the entry)
-#
-# onebuilding_dir is relative to https://climate.onebuilding.org/
-# wmo is the resolution key: download_epw.py matches ".{wmo}_TMYx" against the
-# directory listing, so a station-name spelling change upstream cannot break it.
+# role:  training -> included in the training campaign
+#        holdout  -> new-site test ONLY, never seen in training
+#        excluded -> skipped entirely
+# group: sri_lanka | regional | highland
 # ============================================================================
 
 climates:
 
-  # ── Zones 0A / 1A — tropical ────────────────────────────────────────────────────
+  # ── Warm-humid (EEBC) ─────────────────────────────────────────────────────
   colombo:
     city: "Colombo"
     country: "Sri Lanka"
     role: "training"
-    koppen: "Af"
+    group: "sri_lanka"
+    eebc_zone: "warm-humid"
+    district: "Colombo"
     ashrae_zone: "0A"
     wmo: "434660"
     onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/EP_Nagenahira_Eastern"
     epw_filename: "colombo.epw"
     rationale: >
-      Primary local relevance — the thesis targets Sri Lankan practice.
-      Tropical rainforest: near-constant temperature, very high humidity,
-      heating demand expected to be exactly zero.
+      Capital and main office market; Study 1 carry-over (S6). Warm-humid coast, small day-night swing.
+  galle:
+    city: "Galle"
+    country: "Sri Lanka"
+    role: "training"
+    group: "sri_lanka"
+    eebc_zone: "warm-humid"
+    district: "Galle"
+    ashrae_zone: "0A"
+    wmo: "434950"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/SP_Dakunu_Southern"
+    epw_filename: "galle.epw"
+    rationale: >
+      South-west coast: smallest day-night swing (3.7 degC) and most humid air of the set.
 
+  # ── Warm-dry (EEBC) ───────────────────────────────────────────────────────
+  jaffna:
+    city: "Jaffna"
+    country: "Sri Lanka"
+    role: "training"
+    group: "sri_lanka"
+    eebc_zone: "warm-dry"
+    district: "Jaffna"
+    ashrae_zone: "0A"
+    wmo: "434040"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/NP_Uturu_Northern"
+    epw_filename: "jaffna.epw"
+    rationale: >
+      North: windiest Sri Lankan site (4.4 m/s); warm-dry zone.
+  anuradhapura:
+    city: "Anuradhapura"
+    country: "Sri Lanka"
+    role: "training"
+    group: "sri_lanka"
+    eebc_zone: "warm-dry"
+    district: "Anuradhapura"
+    ashrae_zone: "0A"
+    wmo: "434210"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/NC_Uturumeda_North_Central"
+    epw_filename: "anuradhapura.epw"
+    rationale: >
+      Inland dry zone with a large day-night swing. Kurunegala is its near-twin (S3) and was not taken.
+
+  # ── Mixed (EEBC multi-zone districts) ─────────────────────────────────────
+  kandy:
+    city: "Kandy"
+    country: "Sri Lanka"
+    role: "training"
+    group: "sri_lanka"
+    eebc_zone: "mixed"
+    district: "Kandy"
+    ashrae_zone: "1A"
+    wmo: "434440"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/CP_Madhyama_Central"
+    epw_filename: "kandy.epw"
+    rationale: >
+      Mid-country (477 m): the step between the lowlands and the hills.
+  ratnapura:
+    city: "Ratnapura"
+    country: "Sri Lanka"
+    role: "training"
+    group: "sri_lanka"
+    eebc_zone: "mixed"
+    district: "Ratnapura"
+    ashrae_zone: "0A"
+    wmo: "434860"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/SB_Sabaragamuwa_Sabaragamuva"
+    epw_filename: "ratnapura.epw"
+    rationale: >
+      Edge station: calmest wind (0.7 m/s), most humid and cloudiest Sri Lankan site. Without it in training, Ratnapura falls outside the range on wind (S2).
+
+  # ── Upland and hill country ───────────────────────────────────────────────
+  nuwara_eliya:
+    city: "Nuwara Eliya"
+    country: "Sri Lanka"
+    role: "training"
+    group: "sri_lanka"
+    eebc_zone: "upland"
+    district: "Nuwara Eliya"
+    ashrae_zone: "3A"
+    wmo: "434730"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/CP_Madhyama_Central"
+    epw_filename: "nuwara_eliya.epw"
+    rationale: >
+      Only EEBC upland station; coolest Sri Lankan climate and the only one with a heating need. File runs 2.8 degC warm (D9).
+  diyatalawa:
+    city: "Diyatalawa"
+    country: "Sri Lanka"
+    role: "training"
+    group: "sri_lanka"
+    eebc_zone: "mixed"
+    district: "Badulla"
+    ashrae_zone: "2A"
+    wmo: "434760"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/UV_Uva_Uva"
+    epw_filename: "diyatalawa.epw"
+    rationale: >
+      Next coldest Sri Lankan station (1,250 m): the step between Kandy and Nuwara Eliya. File within 1.6 degC of its official mean.
+
+  # ── Regional tropical lowland ─────────────────────────────────────────────
   chennai:
     city: "Chennai"
     country: "India"
     role: "training"
-    koppen: "Aw"
+    group: "regional"
+    eebc_zone: "n/a"
     ashrae_zone: "0A"
     wmo: "432790"
     onebuilding_dir: "WMO_Region_2_Asia/IND_India/TN_Tamil_Nadu"
     epw_filename: "chennai.epw"
     rationale: >
-      Regional South Asian relevance alongside Colombo, but with a pronounced
-      dry season and higher peak temperatures — tests whether the surrogate
-      distinguishes two tropical climates rather than treating "tropical" as
-      one point. Added in Phase 2.3.
-
-  miami:
-    city: "Miami"
-    country: "USA"
+      Hottest edge of the set (highest CDD10 and cooling degree-hours); Study 1 carry-over (S6).
+  male:
+    city: "Male"
+    country: "Maldives"
     role: "training"
-    koppen: "Am"
-    ashrae_zone: "1A"
-    wmo: "722020"
-    onebuilding_dir: "WMO_Region_4_North_and_Central_America/USA_United_States_of_America/FL_Florida"
-    epw_filename: "miami.epw"
+    group: "regional"
+    eebc_zone: "n/a"
+    ashrae_zone: "0A"
+    wmo: "435550"
+    onebuilding_dir: "WMO_Region_2_Asia/MDV_Maldives"
+    epw_filename: "male.epw"
     rationale: >
-      Hot-humid North American benchmark; pairs with Phoenix to separate the
-      humidity axis from the temperature axis at near-identical CDD10.
+      Windiest, sunniest, highest dew point, smallest swing: sets the hot-humid edges that Sri Lankan coastal stations approach.
 
-  # ── Zone 1B — hot-dry ─────────────────────────────────────────────────────
-  phoenix:
-    city: "Phoenix"
-    country: "USA"
+  # ── Cold analogue (bracket Nuwara Eliya) ──────────────────────────────────
+  addis_ababa:
+    city: "Addis Ababa"
+    country: "Ethiopia"
     role: "training"
-    koppen: "BWh"
-    ashrae_zone: "1B"
-    wmo: "722780"
-    onebuilding_dir: "WMO_Region_4_North_and_Central_America/USA_United_States_of_America/AZ_Arizona"
-    epw_filename: "phoenix.epw"
-    rationale: >
-      Hot-dry desert. Carries the mean-RH axis, which reconnaissance showed is
-      the only climate feature genuinely orthogonal to the thermal axis
-      (correlation 0.06 with HDD18). High GHI drives shading sensitivity.
-
-  # ── Zone 3A / 3C — warm-humid and marine ──────────────────────────────────
-  atlanta:
-    city: "Atlanta"
-    country: "USA"
-    role: "training"
-    koppen: "Cfa"
+    group: "highland"
+    eebc_zone: "n/a"
     ashrae_zone: "3A"
-    wmo: "722190"
-    onebuilding_dir: "WMO_Region_4_North_and_Central_America/USA_United_States_of_America/GA_Georgia"
-    epw_filename: "atlanta.epw"
+    wmo: "634500"
+    onebuilding_dir: "WMO_Region_1_Africa/ETH_Ethiopia/AA_Addis_Ababa"
+    epw_filename: "addis_ababa.epw"
     rationale: >
-      Warm-humid, genuinely mixed heating and cooling — the regime where
-      passive trade-offs (shading vs. solar gain) are least one-sided.
+      Colder than the Nuwara Eliya file (16.8 vs 18.6 degC) so that Nuwara Eliya is inside the training range, not on its edge. File matches its published mean exactly (Q7). No nearer station passed the checks (South India, NE India, Myanmar, Vietnam, Malaysia, Indonesia, China tried; 2T1-D6). Drier and sunnier than Nuwara Eliya: it widens the range, it does not copy Nuwara Eliya.
 
-  san_francisco:
-    city: "San Francisco"
-    country: "USA"
-    role: "training"
-    koppen: "Csb"
-    ashrae_zone: "3C"
-    wmo: "724940"
-    onebuilding_dir: "WMO_Region_4_North_and_Central_America/USA_United_States_of_America/CA_California"
-    epw_filename: "san_francisco.epw"
-    rationale: >
-      RANK BREAKER. Every climate in the original 7-climate set lay on a single
-      hot-to-cold axis, giving the climate feature block an effective rank of 3.
-      San Francisco is the only common climate with LOW HDD *and* LOW CDD
-      simultaneously, breaking the -0.94 HDD/CDD anticorrelation. Added in
-      Phase 2.3 specifically to raise the rank of the climate feature matrix.
-
-  # ── Zone 4A — mixed-humid ─────────────────────────────────────────────────
-  new_york:
-    city: "New York"
-    country: "USA"
-    role: "training"
-    koppen: "Cfa"
-    ashrae_zone: "4A"
-    wmo: "725053"                # Central Park / Belvedere Castle observatory.
-                                 # NOTE: TMY3 indexes this same station as 725033.
-                                 # TMYx uses 725053. Do not "correct" it back —
-                                 # 725033 resolves to nothing in the TMYx set.
-    onebuilding_dir: "WMO_Region_4_North_and_Central_America/USA_United_States_of_America/NY_New_York"
-    epw_filename: "new_york.epw"
-    rationale: >
-      Mixed-humid, balanced heating and cooling. Central Park chosen over JFK:
-      an urban station is more representative of a medium-office setting than
-      a coastal airport. The earlier config declared JFK while the file on disk
-      was Central Park — this entry settles that ambiguity explicitly.
-
-  # ── Zone 5A / 5B — cool-humid and cold-dry ────────────────────────────────
-  chicago:
-    city: "Chicago"
-    country: "USA"
-    role: "training"
-    koppen: "Dfa"
-    ashrae_zone: "5A"
-    wmo: "725300"
-    onebuilding_dir: "WMO_Region_4_North_and_Central_America/USA_United_States_of_America/IL_Illinois"
-    epw_filename: "chicago.epw"
-    rationale: >
-      Cool-humid, heating-dominated. Standard benchmark climate, widely used
-      in the surrogate-modelling literature for comparability.
-
-  denver:
-    city: "Denver"
-    country: "USA"
-    role: "training"
-    koppen: "BSk"
-    ashrae_zone: "5B"
-    wmo: "725650"
-    onebuilding_dir: "WMO_Region_4_North_and_Central_America/USA_United_States_of_America/CO_Colorado"
-    epw_filename: "denver.epw"
-    rationale: >
-      RANK BREAKER. Cold but sunny and dry at high altitude — breaks the -0.87
-      HDD/GHI correlation that holds across the original set, where cold
-      always implied low solar. Critical for learning that insulation and
-      solar-gain control are separable levers. Added in Phase 2.3.
-
-  # ── Zone 6A — cold ────────────────────────────────────────────────────────
-  minneapolis:
-    city: "Minneapolis"
-    country: "USA"
-    role: "training"
-    koppen: "Dfa"
-    ashrae_zone: "6A"
-    wmo: "726580"
-    onebuilding_dir: "WMO_Region_4_North_and_Central_America/USA_United_States_of_America/MN_Minnesota"
-    epw_filename: "minneapolis.epw"
-    rationale: >
-      Coldest climate in the set; anchors the upper end of the HDD18 range.
-      Phase 1 bounds the study at ASHRAE zone 6A.
-
-  # ── HELD-OUT — never used in training ─────────────────────────────────────
-  london:
-    city: "London"
-    country: "United Kingdom"
+  # ── HELD OUT - new-site test, never in training ───────────────────────────
+  batticaloa:
+    city: "Batticaloa"
+    country: "Sri Lanka"
     role: "holdout"
-    koppen: "Cfb"
-    ashrae_zone: "4A"            # see metadata note — 4A, not 4C
-    wmo: "037760"                # London Gatwick
-    onebuilding_dir: "WMO_Region_6_Europe/GBR_United_Kingdom/ENG_England"
-    epw_filename: "london.epw"
+    group: "sri_lanka"
+    eebc_zone: "warm-dry"
+    district: "Batticaloa"
+    ashrae_zone: "0A"
+    wmo: "434360"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/EP_Nagenahira_Eastern"
+    epw_filename: "batticaloa.epw"
     rationale: >
-      HELD OUT. Never appears in any training batch. Temperate oceanic: mild
-      and damp with low solar availability, a combination absent from the
-      training set.
-
-      HONEST FRAMING (carry this into the results chapter), from the 2.3.6
-      coverage report on the final 10-climate set: London is a PARTIAL
-      EXTRAPOLATION - outside the training envelope on annual GHI (49% of the
-      range below the minimum), latitude and CDD10, inside it on HDD18, mean
-      DBT, RH and wind. (An earlier note here, based on the old 7-climate set,
-      called it pure interpolation; that is superseded.)
+      East-coast warm-dry station inside the training range on all 12 indices; not a near-twin of any training station.
+  badulla:
+    city: "Badulla"
+    country: "Sri Lanka"
+    role: "holdout"
+    group: "sri_lanka"
+    eebc_zone: "mixed"
+    district: "Badulla"
+    ashrae_zone: "2A"
+    wmo: "434790"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/UV_Uva_Uva"
+    epw_filename: "badulla.epw"
+    rationale: >
+      Mid-altitude (667 m), between Kandy and Diyatalawa: tests prediction between two training climates.
+  ho_chi_minh:
+    city: "Ho Chi Minh City"
+    country: "Vietnam"
+    role: "holdout"
+    group: "regional"
+    eebc_zone: "n/a"
+    ashrae_zone: "0A"
+    wmo: "489000"
+    onebuilding_dir: "WMO_Region_2_Asia/VNM_Vietnam/SVN_Southern"
+    epw_filename: "ho_chi_minh.epw"
+    rationale: >
+      Regional city fully inside the training range (Kuala Lumpur, Singapore, Manila, Bangkok and Jakarta fall outside on latitude or cloudiness).
 
 # ============================================================================
-# SAMPLING CONFIGURATION (consumed by sampling/sampler.py, Sub-task 2.4)
+# SAMPLING CONFIGURATION (consumed by sampling/sampler.py)
 # ============================================================================
+# PROVISIONAL (1 Dec 2026): carried over from Study 1 schema 5 so the file
+# stays complete. Phase 2T.4 rewrites this block for the 23-input Study 2
+# design space and 11 training climates; only pilot_climates was changed here
+# (the Study 1 pilot climates no longer exist). The comments below describe
+# Study 1.
 # Decisions S1-S4 (1 Oct 2026) - see claude/Phase2.4_Execution_Plan.md.
 #
 #   S1  Hybrid replication. 100 ANCHOR designs run in every training climate
@@ -309,8 +311,8 @@ sampling:
                                       #   keeping every (sliced) LHS property
 
   n_pilot_lhs: 42                     # + 8 fixed edge cases = 50 pilot designs
-  pilot_climates:                     # deliberately spans the extremes
-    - colombo                         # zero heating
-    - phoenix                         # extreme cooling, high GHI
-    - san_francisco                   # low heating AND low cooling
-    - minneapolis                     # extreme heating
+  pilot_climates:                     # Study 2 provisional (2T.5 confirms)
+    - colombo                         # warm-humid coast
+    - jaffna                          # warm-dry, windiest
+    - nuwara_eliya                    # upland, only heating site in Sri Lanka
+    - addis_ababa                     # cold, dry analogue

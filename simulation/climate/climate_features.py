@@ -123,6 +123,8 @@ __all__ = [
     "CONTINUOUS_FEATURES", "FEATURE_DECIMALS", "DEGREE_DAY_METHOD",
     "daily_mean_temperature", "degree_days",
     "compute_features", "compute_diagnostics",
+    "TropicalIndices", "TROPICAL_CANDIDATES", "TROPICAL_DECIMALS",
+    "cooling_degree_hours", "mean_daily_range", "compute_tropical_indices",
     "build_climate_registry", "write_climate_metadata", "load_climate_registry",
     "training_keys", "holdout_keys",
     "read_stat_reference", "validate_registry",
@@ -139,7 +141,7 @@ DEFAULT_EPW_DIR = REPO_ROOT / "climate" / "epw_files"
 DEFAULT_STAT_DIR = REPO_ROOT / "climate" / "epw_stat"
 DEFAULT_METADATA_CSV = REPO_ROOT / "climate" / "climate_metadata.csv"
 
-CSV_SCHEMA_VERSION = 1
+CSV_SCHEMA_VERSION = 2          # 2 (Study 2, 1 Dec 2026): + group, eebc_zone, district, 5 tropical indices
 HOURS_PER_DAY = 24
 
 HDD_BASE_C = 18.0
@@ -163,8 +165,24 @@ DIAGNOSTIC_DECIMALS: dict[str, int] = {
     "hdd10": 1, "cdd18": 1, "ghi_summer": 1, "ghi_winter": 1,
 }
 
+# Study 2 (Phase 2T.1) candidate tropical indices. Computed and stored for
+# screening and for the input re-selection in Phase 3T.2. NOT model inputs
+# until 3T.2 selects them; CONTINUOUS_FEATURES above is unchanged.
+TROPICAL_CANDIDATES: tuple[str, ...] = (
+    "mean_dew_point", "mean_daily_range", "cdh24", "cdh26", "diffuse_fraction",
+)
+
+TROPICAL_DECIMALS: dict[str, int] = {
+    "mean_dew_point": 3, "mean_daily_range": 3, "cdh24": 1, "cdh26": 1,
+    "diffuse_fraction": 4,
+}
+
+CDH_BASES_C: dict[str, float] = {"cdh24": 24.0, "cdh26": 26.0}
+
 VALID_ROLES = ("training", "holdout", "excluded")
-REQUIRED_CONFIG_KEYS = ("city", "country", "role", "koppen", "ashrae_zone",
+# koppen is optional from schema 6 (Study 2 labels Sri Lankan stations by EEBC
+# zone instead); group, eebc_zone and district are optional reporting labels.
+REQUIRED_CONFIG_KEYS = ("city", "country", "role", "ashrae_zone",
                         "wmo", "epw_filename")
 
 # .stat tolerance: .stat values are integers, ours carry one decimal.
@@ -232,6 +250,24 @@ class ClimateDiagnostics:
 
 
 @dataclass(frozen=True)
+class TropicalIndices:
+    """Study 2 candidate climate indices (Phase 2T.1). NOT model inputs yet.
+
+    Separate from ClimateFeatures for the same reason as ClimateDiagnostics:
+    which columns the surrogate is trained on must never be ambiguous.
+    Phase 3T.2 selects among these with data.
+    """
+    mean_dew_point: float     # degC, mean of hourly dew point
+    mean_daily_range: float   # degC, mean over days of (daily max - daily min)
+    cdh24: float              # degC-hour, sum_h max(0, T_h - 24)
+    cdh26: float              # degC-hour, sum_h max(0, T_h - 26)
+    diffuse_fraction: float   # -, annual diffuse horizontal / global horizontal
+
+    def as_dict(self) -> dict[str, float]:
+        return {n: getattr(self, n) for n in TROPICAL_CANDIDATES}
+
+
+@dataclass(frozen=True)
 class ClimateRecord:
     """Everything known about one climate. What the registry maps keys to."""
     key: str
@@ -244,6 +280,10 @@ class ClimateRecord:
     epw_path: Path            # resolved against the EPW directory
     features: ClimateFeatures
     diagnostics: ClimateDiagnostics
+    tropical: TropicalIndices | None = None   # Study 2 candidate indices; NOT model inputs yet
+    group: str = ""           # sri_lanka | regional | highland - reporting label only
+    eebc_zone: str = ""       # EEBC 2021 zone or "n/a" - reporting label only
+    district: str = ""        # Sri Lankan district - reporting label only
 
     @property
     def is_training(self) -> bool:
@@ -291,6 +331,42 @@ def degree_days(daily_temps: np.ndarray, base: float,
     else:
         raise ValueError(f"mode must be 'heating' or 'cooling', got {mode!r}")
     return float(np.clip(departures, 0.0, None).sum())
+
+
+def cooling_degree_hours(dry_bulb: np.ndarray, base: float) -> float:
+    """sum_h max(0, T_h - base) over the hourly record, degC-hour.
+
+    Hourly rather than daily: in the tropics the daily mean often sits just
+    below a 24-26 degC base while the afternoon is well above it. Daily
+    degree-days would miss exactly the hours that drive cooling.
+    """
+    return float(np.clip(dry_bulb - base, 0.0, None).sum())
+
+
+def mean_daily_range(dry_bulb: np.ndarray) -> float:
+    """Mean over days of (daily max - daily min) dry-bulb, degC.
+
+    Days are the file's 24-hour blocks (hours 1-24), as for degree-days.
+    """
+    if len(dry_bulb) % HOURS_PER_DAY:
+        raise ValueError(f"{len(dry_bulb)} hours is not a whole number of days")
+    days = dry_bulb.reshape(-1, HOURS_PER_DAY)
+    return float((days.max(axis=1) - days.min(axis=1)).mean())
+
+
+def compute_tropical_indices(epw: EPWData) -> TropicalIndices:
+    """The five Study 2 candidate indices, rounded to TROPICAL_DECIMALS."""
+    ghi_total = float(epw.glob_horiz_rad.sum())
+    if ghi_total <= 0.0:
+        raise ValueError(f"{epw.path.name}: annual global radiation is zero")
+    raw = {
+        "mean_dew_point": float(epw.dew_point.mean()),
+        "mean_daily_range": mean_daily_range(epw.dry_bulb),
+        **{name: cooling_degree_hours(epw.dry_bulb, base) for name, base in CDH_BASES_C.items()},
+        "diffuse_fraction": float(epw.diff_horiz_rad.sum()) / ghi_total,
+    }
+    return TropicalIndices(
+        **{name: _round(raw[name], TROPICAL_DECIMALS[name]) for name in TROPICAL_CANDIDATES})
 
 
 def _round(value: float, decimals: int) -> float:
@@ -419,12 +495,16 @@ def build_climate_registry(config_path: str | Path = DEFAULT_CONFIG,
             city=str(entry["city"]),
             country=str(entry["country"]),
             role=entry["role"],
-            koppen=str(entry["koppen"]),
+            koppen=str(entry.get("koppen") or ""),
             wmo=config_wmo,
             epw_filename=entry["epw_filename"],
             epw_path=path,
             features=compute_features(epw, str(entry["ashrae_zone"])),
             diagnostics=compute_diagnostics(epw),
+            tropical=compute_tropical_indices(epw),
+            group=str(entry.get("group") or ""),
+            eebc_zone=str(entry.get("eebc_zone") or ""),
+            district=str(entry.get("district") or ""),
         )
 
     if not any(r.is_training for r in registry.values()):
@@ -436,13 +516,14 @@ def build_climate_registry(config_path: str | Path = DEFAULT_CONFIG,
 # CSV: the stored artefact
 # ---------------------------------------------------------------------------
 
-IDENTITY_COLUMNS = ("key", "city", "country", "role", "koppen", "wmo", "epw_filename")
+IDENTITY_COLUMNS = ("key", "city", "country", "role", "koppen", "wmo", "epw_filename",
+                    "group", "eebc_zone", "district")
 FEATURE_COLUMNS = (*CONTINUOUS_FEATURES, "ashrae_zone")
 DIAGNOSTIC_FLOAT_COLUMNS = tuple(DIAGNOSTIC_DECIMALS)
 DIAGNOSTIC_OTHER_COLUMNS = ("n_hours", "n_substituted", "data_source", "period_of_record")
 PROVENANCE_COLUMNS = ("degree_day_method", "csv_schema_version")
 
-CSV_COLUMNS = (*IDENTITY_COLUMNS, *FEATURE_COLUMNS, *DIAGNOSTIC_FLOAT_COLUMNS,
+CSV_COLUMNS = (*IDENTITY_COLUMNS, *FEATURE_COLUMNS, *TROPICAL_CANDIDATES, *DIAGNOSTIC_FLOAT_COLUMNS,
                *DIAGNOSTIC_OTHER_COLUMNS, *PROVENANCE_COLUMNS)
 
 
@@ -468,8 +549,10 @@ def write_climate_metadata(registry: dict[str, ClimateRecord],
             r, f, d = registry[key], registry[key].features, registry[key].diagnostics
             writer.writerow([
                 r.key, r.city, r.country, r.role, r.koppen, r.wmo, r.epw_filename,
+                r.group, r.eebc_zone, r.district,
                 *(_fmt(getattr(f, n), FEATURE_DECIMALS[n]) for n in CONTINUOUS_FEATURES),
                 f.ashrae_zone,
+                *(_fmt(getattr(r.tropical, n), TROPICAL_DECIMALS[n]) for n in TROPICAL_CANDIDATES),
                 *(_fmt(getattr(d, n), DIAGNOSTIC_DECIMALS[n]) for n in DIAGNOSTIC_FLOAT_COLUMNS),
                 d.n_hours, d.n_substituted, d.data_source, d.period_of_record,
                 DEGREE_DAY_METHOD, CSV_SCHEMA_VERSION,
@@ -564,6 +647,11 @@ def load_climate_registry(csv_path: str | Path = DEFAULT_METADATA_CSV,
                 data_source=row["data_source"],
                 period_of_record=row["period_of_record"],
             ),
+            tropical=TropicalIndices(
+                **{n: _to_float(row, n, key) for n in TROPICAL_CANDIDATES}),
+            group=row["group"],
+            eebc_zone=row["eebc_zone"],
+            district=row["district"],
         )
 
     if not any(r.is_training for r in registry.values()):

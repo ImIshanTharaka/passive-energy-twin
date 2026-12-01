@@ -53,3 +53,7 @@ surrogate/outputs/models/gpr_heating.pkl
 surrogate/outputs/final_test_dev/
 surrogate/outputs/timing_dev/
 surrogate/outputs/registry_dev/
+
+# 2T.1 (30 Nov 2026): screening downloads (~60 MB, re-downloadable; provenance.json with SHA-256 stays tracked)
+simulation/climate/epw_candidates/epw/
+simulation/climate/epw_candidates/stat/

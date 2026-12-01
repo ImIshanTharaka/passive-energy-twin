@@ -1,0 +1,700 @@
+# ============================================================================
+# Climate CANDIDATES — Phase 2T.1 (Study 2) screening list
+# ============================================================================
+# Every station that might enter the Study 2 climate set. This file is used
+# ONLY for screening (download -> quality rules -> indices -> selection).
+# The chosen stations are copied into climate_config.yaml (schema 6).
+#
+#   download:  ./venv/bin/python climate/download_epw.py \
+#                  --config config/climate_candidates.yaml \
+#                  --out-dir climate/epw_candidates --dry-run
+#
+# Same rules as climate_config.yaml: nothing derivable from the EPW header is
+# stored here. ashrae_zone and koppen are left null: the screen reads the
+# ASHRAE zone from each station's .stat file. eebc_zone is a reporting
+# label only, never a model input (decision 2T1-D4, 30 Nov 2026):
+#   Source: EEBC 2021 (SLSEA), section 5.1.3 and Table 5.1-1 "District
+#   classification according to climate zones". Single-zone districts take
+#   the table's zone. Districts the table lists with several zones are
+#   labelled "mixed", except where the STATION meets the code's own upland
+#   definition (Koppen Cfb: coldest month below 18 degC in the station's
+#   EPW). Only Nuwara Eliya (coldest month 17.2 degC) does; Badulla (21.0)
+#   and Diyatalawa (19.7) lie in an upland district but are not upland
+#   stations by that definition.
+#
+# group: sri_lanka | regional | highland  (highland = tropical highland analogue)
+# role:  candidate | excluded
+# Source of the list: climate/inventory/station_inventory.csv (30 Nov 2026).
+# ============================================================================
+
+metadata:
+  schema_version: 3                 # 2: EEBC zones + district; South Indian hill stations. 3: Bogota, Quito, Addis Ababa, Mahabaleshwar, Shillong, Gangtok, Sa Pa
+  last_updated: "2026-11-30"
+  epw_source: "climate.onebuilding.org"
+  preferred_vintages:
+    - "2011-2025"
+    - "2009-2023"
+    - "2007-2021"
+
+climates:
+  colombo:
+    city: "Colombo"
+    country: "Sri Lanka"
+    group: "sri_lanka"
+    role: "candidate"
+    eebc_zone: "warm-humid"
+    district: "Colombo"
+    koppen: null
+    ashrae_zone: null
+    wmo: "434660"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/EP_Nagenahira_Eastern"
+    epw_filename: "colombo.epw"
+    note: "Study 1 station; filed upstream under Eastern Province (upstream quirk)"
+  colombo_ratmalana:
+    city: "Colombo (Ratmalana)"
+    country: "Sri Lanka"
+    group: "sri_lanka"
+    role: "candidate"
+    eebc_zone: "warm-humid"
+    district: "Colombo"
+    koppen: null
+    ashrae_zone: null
+    wmo: "434670"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/EP_Nagenahira_Eastern"
+    epw_filename: "colombo_ratmalana.epw"
+    note: "second Colombo-area station; likely near-duplicate of colombo"
+  colombo_katunayake:
+    city: "Colombo (Katunayake)"
+    country: "Sri Lanka"
+    group: "sri_lanka"
+    role: "candidate"
+    eebc_zone: "warm-humid"
+    district: "Gampaha"
+    koppen: null
+    ashrae_zone: null
+    wmo: "434500"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/WP_Basnahira_Western"
+    epw_filename: "colombo_katunayake.epw"
+    note: "main international airport"
+  galle:
+    city: "Galle"
+    country: "Sri Lanka"
+    group: "sri_lanka"
+    role: "candidate"
+    eebc_zone: "warm-humid"
+    district: "Galle"
+    koppen: null
+    ashrae_zone: null
+    wmo: "434950"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/SP_Dakunu_Southern"
+    epw_filename: "galle.epw"
+  hambantota:
+    city: "Hambantota"
+    country: "Sri Lanka"
+    group: "sri_lanka"
+    role: "candidate"
+    eebc_zone: "warm-dry"
+    district: "Hambantota"
+    koppen: null
+    ashrae_zone: null
+    wmo: "434970"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/SP_Dakunu_Southern"
+    epw_filename: "hambantota.epw"
+  kandy:
+    city: "Kandy"
+    country: "Sri Lanka"
+    group: "sri_lanka"
+    role: "candidate"
+    eebc_zone: "mixed"
+    district: "Kandy"
+    koppen: null
+    ashrae_zone: null
+    wmo: "434440"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/CP_Madhyama_Central"
+    epw_filename: "kandy.epw"
+    note: "used in Perera et al. 2025"
+  nuwara_eliya:
+    city: "Nuwara Eliya"
+    country: "Sri Lanka"
+    group: "sri_lanka"
+    role: "candidate"
+    eebc_zone: "upland"
+    district: "Nuwara Eliya"
+    koppen: null
+    ashrae_zone: null
+    wmo: "434730"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/CP_Madhyama_Central"
+    epw_filename: "nuwara_eliya.epw"
+    note: "used in Perera et al. 2025"
+  batticaloa:
+    city: "Batticaloa"
+    country: "Sri Lanka"
+    group: "sri_lanka"
+    role: "candidate"
+    eebc_zone: "warm-dry"
+    district: "Batticaloa"
+    koppen: null
+    ashrae_zone: null
+    wmo: "434360"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/EP_Nagenahira_Eastern"
+    epw_filename: "batticaloa.epw"
+    note: "held-out candidate"
+  trincomalee:
+    city: "Trincomalee"
+    country: "Sri Lanka"
+    group: "sri_lanka"
+    role: "candidate"
+    eebc_zone: "warm-dry"
+    district: "Trincomalee"
+    koppen: null
+    ashrae_zone: null
+    wmo: "434180"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/EP_Nagenahira_Eastern"
+    epw_filename: "trincomalee.epw"
+  pottuvil:
+    city: "Pottuvil"
+    country: "Sri Lanka"
+    group: "sri_lanka"
+    role: "candidate"
+    eebc_zone: "warm-dry"
+    district: "Ampara"
+    koppen: null
+    ashrae_zone: null
+    wmo: "434750"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/EP_Nagenahira_Eastern"
+    epw_filename: "pottuvil.epw"
+    note: "not in the original candidate list; east coast"
+  anuradhapura:
+    city: "Anuradhapura"
+    country: "Sri Lanka"
+    group: "sri_lanka"
+    role: "candidate"
+    eebc_zone: "warm-dry"
+    district: "Anuradhapura"
+    koppen: null
+    ashrae_zone: null
+    wmo: "434210"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/NC_Uturumeda_North_Central"
+    epw_filename: "anuradhapura.epw"
+  maha_illuppallama:
+    city: "Maha Illuppallama"
+    country: "Sri Lanka"
+    group: "sri_lanka"
+    role: "candidate"
+    eebc_zone: "warm-dry"
+    district: "Anuradhapura"
+    koppen: null
+    ashrae_zone: null
+    wmo: "434220"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/NC_Uturumeda_North_Central"
+    epw_filename: "maha_illuppallama.epw"
+    note: "not in the original candidate list; dry-zone inland"
+  jaffna:
+    city: "Jaffna"
+    country: "Sri Lanka"
+    group: "sri_lanka"
+    role: "candidate"
+    eebc_zone: "warm-dry"
+    district: "Jaffna"
+    koppen: null
+    ashrae_zone: null
+    wmo: "434040"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/NP_Uturu_Northern"
+    epw_filename: "jaffna.epw"
+  kankasanturai:
+    city: "Kankasanturai"
+    country: "Sri Lanka"
+    group: "sri_lanka"
+    role: "excluded"
+    eebc_zone: "warm-dry"
+    district: "Jaffna"
+    koppen: null
+    ashrae_zone: null
+    wmo: "434000"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/NP_Uturu_Northern"
+    epw_filename: "kankasanturai.epw"
+    note: "only the undated all-years file; fails the common-version rule (Q4)"
+  mannar:
+    city: "Mannar"
+    country: "Sri Lanka"
+    group: "sri_lanka"
+    role: "candidate"
+    eebc_zone: "warm-dry"
+    district: "Mannar"
+    koppen: null
+    ashrae_zone: null
+    wmo: "434130"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/NP_Uturu_Northern"
+    epw_filename: "mannar.epw"
+  mullaittivu:
+    city: "Mullaittivu"
+    country: "Sri Lanka"
+    group: "sri_lanka"
+    role: "candidate"
+    eebc_zone: "warm-dry"
+    district: "Mullaitivu"
+    koppen: null
+    ashrae_zone: null
+    wmo: "434100"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/NP_Uturu_Northern"
+    epw_filename: "mullaittivu.epw"
+    note: "not in the original candidate list"
+  vavuniya:
+    city: "Vavuniya"
+    country: "Sri Lanka"
+    group: "sri_lanka"
+    role: "candidate"
+    eebc_zone: "warm-dry"
+    district: "Vavuniya"
+    koppen: null
+    ashrae_zone: null
+    wmo: "434150"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/NP_Uturu_Northern"
+    epw_filename: "vavuniya.epw"
+  kurunegala:
+    city: "Kurunegala"
+    country: "Sri Lanka"
+    group: "sri_lanka"
+    role: "candidate"
+    eebc_zone: "mixed"
+    district: "Kurunegala"
+    koppen: null
+    ashrae_zone: null
+    wmo: "434410"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/NW_Vayamba_North_Western"
+    epw_filename: "kurunegala.epw"
+  puttalam:
+    city: "Puttalam"
+    country: "Sri Lanka"
+    group: "sri_lanka"
+    role: "candidate"
+    eebc_zone: "warm-dry"
+    district: "Puttalam"
+    koppen: null
+    ashrae_zone: null
+    wmo: "434240"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/NW_Vayamba_North_Western"
+    epw_filename: "puttalam.epw"
+  ratnapura:
+    city: "Ratnapura"
+    country: "Sri Lanka"
+    group: "sri_lanka"
+    role: "candidate"
+    eebc_zone: "mixed"
+    district: "Ratnapura"
+    koppen: null
+    ashrae_zone: null
+    wmo: "434860"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/SB_Sabaragamuwa_Sabaragamuva"
+    epw_filename: "ratnapura.epw"
+    note: "held-out candidate"
+  badulla:
+    city: "Badulla"
+    country: "Sri Lanka"
+    group: "sri_lanka"
+    role: "candidate"
+    eebc_zone: "mixed"
+    district: "Badulla"
+    koppen: null
+    ashrae_zone: null
+    wmo: "434790"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/UV_Uva_Uva"
+    epw_filename: "badulla.epw"
+  diyatalawa:
+    city: "Diyatalawa"
+    country: "Sri Lanka"
+    group: "sri_lanka"
+    role: "candidate"
+    eebc_zone: "mixed"
+    district: "Badulla"
+    koppen: null
+    ashrae_zone: null
+    wmo: "434760"
+    onebuilding_dir: "WMO_Region_2_Asia/LKA_Sri_Lanka/UV_Uva_Uva"
+    epw_filename: "diyatalawa.epw"
+  chennai:
+    city: "Chennai"
+    country: "India"
+    group: "regional"
+    role: "candidate"
+    eebc_zone: "n/a"
+    koppen: null
+    ashrae_zone: null
+    wmo: "432790"
+    onebuilding_dir: "WMO_Region_2_Asia/IND_India/TN_Tamil_Nadu"
+    epw_filename: "chennai.epw"
+    note: "Study 1 station"
+  kochi:
+    city: "Kochi"
+    country: "India"
+    group: "regional"
+    role: "candidate"
+    eebc_zone: "n/a"
+    koppen: null
+    ashrae_zone: null
+    wmo: "433360"
+    onebuilding_dir: "WMO_Region_2_Asia/IND_India/KL_Kerala"
+    epw_filename: "kochi.epw"
+    note: "main airport; Kochi.NAS 433530 is the alternative"
+  mumbai:
+    city: "Mumbai"
+    country: "India"
+    group: "regional"
+    role: "candidate"
+    eebc_zone: "n/a"
+    koppen: null
+    ashrae_zone: null
+    wmo: "430030"
+    onebuilding_dir: "WMO_Region_2_Asia/IND_India/MH_Maharashtra"
+    epw_filename: "mumbai.epw"
+  dhaka:
+    city: "Dhaka"
+    country: "Bangladesh"
+    group: "regional"
+    role: "candidate"
+    eebc_zone: "n/a"
+    koppen: null
+    ashrae_zone: null
+    wmo: "419220"
+    onebuilding_dir: "WMO_Region_2_Asia/BGD_Bangladesh/DH_Dhaka"
+    epw_filename: "dhaka.epw"
+  male:
+    city: "Male"
+    country: "Maldives"
+    group: "regional"
+    role: "candidate"
+    eebc_zone: "n/a"
+    koppen: null
+    ashrae_zone: null
+    wmo: "435550"
+    onebuilding_dir: "WMO_Region_2_Asia/MDV_Maldives"
+    epw_filename: "male.epw"
+    note: "files sit in the country folder (no subfolder)"
+  bangkok:
+    city: "Bangkok"
+    country: "Thailand"
+    group: "regional"
+    role: "candidate"
+    eebc_zone: "n/a"
+    koppen: null
+    ashrae_zone: null
+    wmo: "484560"
+    onebuilding_dir: "WMO_Region_2_Asia/THA_Thailand/CRG_Central"
+    epw_filename: "bangkok.epw"
+    note: "Don Mueang airport"
+  ho_chi_minh:
+    city: "Ho Chi Minh City"
+    country: "Vietnam"
+    group: "regional"
+    role: "candidate"
+    eebc_zone: "n/a"
+    koppen: null
+    ashrae_zone: null
+    wmo: "489000"
+    onebuilding_dir: "WMO_Region_2_Asia/VNM_Vietnam/SVN_Southern"
+    epw_filename: "ho_chi_minh.epw"
+  singapore:
+    city: "Singapore"
+    country: "Singapore"
+    group: "regional"
+    role: "candidate"
+    eebc_zone: "n/a"
+    koppen: null
+    ashrae_zone: null
+    wmo: "486980"
+    onebuilding_dir: "WMO_Region_5_Southwest_Pacific/SGP_Singapore"
+    epw_filename: "singapore.epw"
+    note: "files sit in the country folder (no subfolder)"
+  kuala_lumpur:
+    city: "Kuala Lumpur"
+    country: "Malaysia"
+    group: "regional"
+    role: "candidate"
+    eebc_zone: "n/a"
+    koppen: null
+    ashrae_zone: null
+    wmo: "486500"
+    onebuilding_dir: "WMO_Region_5_Southwest_Pacific/MYS_Malaysia/KL_Kuala_Lumpur"
+    epw_filename: "kuala_lumpur.epw"
+    note: "Subang 486470 is the alternative"
+  jakarta:
+    city: "Jakarta"
+    country: "Indonesia"
+    group: "regional"
+    role: "candidate"
+    eebc_zone: "n/a"
+    koppen: null
+    ashrae_zone: null
+    wmo: "967490"
+    onebuilding_dir: "WMO_Region_5_Southwest_Pacific/IDN_Indonesia/JW_Jawa"
+    epw_filename: "jakarta.epw"
+  manila:
+    city: "Manila"
+    country: "Philippines"
+    group: "regional"
+    role: "candidate"
+    eebc_zone: "n/a"
+    koppen: null
+    ashrae_zone: null
+    wmo: "984290"
+    onebuilding_dir: "WMO_Region_5_Southwest_Pacific/PHL_Philippines/NCR_National_Capital_Region"
+    epw_filename: "manila.epw"
+  bengaluru:
+    city: "Bengaluru"
+    country: "India"
+    group: "highland"
+    role: "candidate"
+    eebc_zone: "n/a"
+    koppen: null
+    ashrae_zone: null
+    wmo: "432950"
+    onebuilding_dir: "WMO_Region_2_Asia/IND_India/KA_Karnataka"
+    epw_filename: "bengaluru.epw"
+    note: "city station (~900 m)"
+  bandung:
+    city: "Bandung"
+    country: "Indonesia"
+    group: "highland"
+    role: "candidate"
+    eebc_zone: "n/a"
+    koppen: null
+    ashrae_zone: null
+    wmo: "967810"
+    onebuilding_dir: "WMO_Region_5_Southwest_Pacific/IDN_Indonesia/JW_Jawa"
+    epw_filename: "bandung.epw"
+    note: "added: ~750 m; between lowland and upland"
+  baguio:
+    city: "Baguio"
+    country: "Philippines"
+    group: "highland"
+    role: "candidate"
+    eebc_zone: "n/a"
+    koppen: null
+    ashrae_zone: null
+    wmo: "983280"
+    onebuilding_dir: "WMO_Region_5_Southwest_Pacific/PHL_Philippines/CAR_Cordillera_Administrative_Region"
+    epw_filename: "baguio.epw"
+    note: "~1500 m"
+  cameron_highlands:
+    city: "Cameron Highlands"
+    country: "Malaysia"
+    group: "highland"
+    role: "candidate"
+    eebc_zone: "n/a"
+    koppen: null
+    ashrae_zone: null
+    wmo: "486320"
+    onebuilding_dir: "WMO_Region_5_Southwest_Pacific/MYS_Malaysia/PH_Pahang"
+    epw_filename: "cameron_highlands.epw"
+    note: "~1400 m"
+  nairobi:
+    city: "Nairobi"
+    country: "Kenya"
+    group: "highland"
+    role: "candidate"
+    eebc_zone: "n/a"
+    koppen: null
+    ashrae_zone: null
+    wmo: "637410"
+    onebuilding_dir: "WMO_Region_1_Africa/KEN_Kenya/NB_Nairobi"
+    epw_filename: "nairobi.epw"
+    note: "Dagoretti (~1800 m) chosen over the airport (~1600 m) as closer to Nuwara Eliya's altitude"
+
+  # ── Added 30 Nov 2026: South Indian hill stations (closest colder analogues
+  #    to Nuwara Eliya; same South Asian monsoon system) ──────────────────────
+  kodaikanal:
+    city: "Kodaikanal"
+    country: "India"
+    group: "highland"
+    role: "candidate"
+    eebc_zone: "n/a"
+    koppen: null
+    ashrae_zone: null
+    wmo: "433390"
+    onebuilding_dir: "WMO_Region_2_Asia/IND_India/TN_Tamil_Nadu"
+    epw_filename: "kodaikanal.epw"
+    note: "Palani Hills observatory, about 2,300 m"
+  udhagamandalam:
+    city: "Udhagamandalam (Ooty)"
+    country: "India"
+    group: "highland"
+    role: "candidate"
+    eebc_zone: "n/a"
+    koppen: null
+    ashrae_zone: null
+    wmo: "433170"
+    onebuilding_dir: "WMO_Region_2_Asia/IND_India/TN_Tamil_Nadu"
+    epw_filename: "udhagamandalam.epw"
+    note: "Nilgiri Hills, about 2,200 m"
+  coonoor:
+    city: "Coonoor"
+    country: "India"
+    group: "highland"
+    role: "candidate"
+    eebc_zone: "n/a"
+    koppen: null
+    ashrae_zone: null
+    wmo: "433180"
+    onebuilding_dir: "WMO_Region_2_Asia/IND_India/TN_Tamil_Nadu"
+    epw_filename: "coonoor.epw"
+    note: "Nilgiri Hills, about 1,750 m (between Diyatalawa and Nuwara Eliya)"
+  yercaud:
+    city: "Yercaud"
+    country: "India"
+    group: "highland"
+    role: "candidate"
+    eebc_zone: "n/a"
+    koppen: null
+    ashrae_zone: null
+    wmo: "433400"
+    onebuilding_dir: "WMO_Region_2_Asia/IND_India/TN_Tamil_Nadu"
+    epw_filename: "yercaud.epw"
+    note: "Shevaroy Hills, about 1,500 m"
+
+  # ── Added 30 Nov 2026 (late): far tropical highland analogues. The South
+  #    Indian hill-station files failed (3 on Q4; Ooty's file is ~7 degC warmer
+  #    than its published normal and warmer than Nuwara Eliya's file). These
+  #    are large airports with long hourly records. ───────────────────────────
+  bogota:
+    city: "Bogota"
+    country: "Colombia"
+    group: "highland"
+    role: "candidate"
+    eebc_zone: "n/a"
+    koppen: null
+    ashrae_zone: null
+    wmo: "802220"
+    onebuilding_dir: "WMO_Region_3_South_America/COL_Colombia/CUN_Cundinamarca"
+    epw_filename: "bogota.epw"
+    note: "El Dorado Intl AP, about 2,550 m"
+  quito:
+    city: "Quito"
+    country: "Ecuador"
+    group: "highland"
+    role: "candidate"
+    eebc_zone: "n/a"
+    koppen: null
+    ashrae_zone: null
+    wmo: "840725"
+    onebuilding_dir: "WMO_Region_3_South_America/ECU_Ecuador/PC_Pichincha"
+    epw_filename: "quito.epw"
+    note: "Mariscal Sucre Intl AP (Tababela), about 2,400 m"
+  addis_ababa:
+    city: "Addis Ababa"
+    country: "Ethiopia"
+    group: "highland"
+    role: "candidate"
+    eebc_zone: "n/a"
+    koppen: null
+    ashrae_zone: null
+    wmo: "634500"
+    onebuilding_dir: "WMO_Region_1_Africa/ETH_Ethiopia/AA_Addis_Ababa"
+    epw_filename: "addis_ababa.epw"
+    note: "Bole Intl AP, about 2,350 m"
+
+  # ── Added 30 Nov 2026 (late): nearer cool highland stations, at Ishan's
+  #    request. Cooler partly through latitude (22-27 N, cool winters), unlike
+  #    Nuwara Eliya's flat year; screened together with the far fallbacks. ───
+  mahabaleshwar:
+    city: "Mahabaleshwar"
+    country: "India"
+    group: "highland"
+    role: "candidate"
+    eebc_zone: "n/a"
+    koppen: null
+    ashrae_zone: null
+    wmo: "431110"
+    onebuilding_dir: "WMO_Region_2_Asia/IND_India/MH_Maharashtra"
+    epw_filename: "mahabaleshwar.epw"
+    note: "Western Ghats, about 1,350 m, 18 N"
+  shillong:
+    city: "Shillong"
+    country: "India"
+    group: "highland"
+    role: "candidate"
+    eebc_zone: "n/a"
+    koppen: null
+    ashrae_zone: null
+    wmo: "425160"
+    onebuilding_dir: "WMO_Region_2_Asia/IND_India/ML_Meghalaya"
+    epw_filename: "shillong.epw"
+    note: "Khasi Hills, about 1,500 m, 26 N"
+  gangtok:
+    city: "Gangtok"
+    country: "India"
+    group: "highland"
+    role: "candidate"
+    eebc_zone: "n/a"
+    koppen: null
+    ashrae_zone: null
+    wmo: "422990"
+    onebuilding_dir: "WMO_Region_2_Asia/IND_India/SK_Sikkim"
+    epw_filename: "gangtok.epw"
+    note: "Sikkim Himalaya, about 1,650 m, 27 N"
+  sa_pa:
+    city: "Sa Pa"
+    country: "Vietnam"
+    group: "highland"
+    role: "candidate"
+    eebc_zone: "n/a"
+    koppen: null
+    ashrae_zone: null
+    wmo: "488020"
+    onebuilding_dir: "WMO_Region_2_Asia/VNM_Vietnam/NVN_Northern"
+    epw_filename: "sa_pa.epw"
+    note: "Hoang Lien range, about 1,600 m, 22 N"
+
+  # ── Added 1 Dec 2026: East Asian cool highland (Ishan prefers an Asian
+  #    analogue). About 1,890 m, the same altitude as Nuwara Eliya, but at
+  #    25 N, so it has a cool dry winter. ────────────────────────────────────
+  kunming:
+    city: "Kunming"
+    country: "China"
+    group: "highland"
+    role: "candidate"
+    eebc_zone: "n/a"
+    koppen: null
+    ashrae_zone: null
+    wmo: "567780"
+    onebuilding_dir: "WMO_Region_2_Asia/CHN_China/YN_Yunnan"
+    epw_filename: "kunming.epw"
+    note: "Wujiaba airport, about 1,890 m, 25 N"
+
+  # ── Added 1 Dec 2026: Indonesian highlands near the equator (Ishan and
+  #    Prof. Perera prefer regional climates). ───────────────────────────────
+  enarotali:
+    city: "Enarotali"
+    country: "Indonesia"
+    group: "highland"
+    role: "candidate"
+    eebc_zone: "n/a"
+    koppen: null
+    ashrae_zone: null
+    wmo: "977800"
+    onebuilding_dir: "WMO_Region_5_Southwest_Pacific/IDN_Indonesia/PP_Papua"
+    epw_filename: "enarotali.epw"
+    note: "Paniai Lakes, Papua, about 1,750 m, 4 S"
+  wamena:
+    city: "Wamena"
+    country: "Indonesia"
+    group: "highland"
+    role: "candidate"
+    eebc_zone: "n/a"
+    koppen: null
+    ashrae_zone: null
+    wmo: "976860"
+    onebuilding_dir: "WMO_Region_5_Southwest_Pacific/IDN_Indonesia/PP_Papua"
+    epw_filename: "wamena.epw"
+    note: "Baliem Valley, Papua, about 1,550 m, 4 S"
+  ruteng:
+    city: "Ruteng"
+    country: "Indonesia"
+    group: "highland"
+    role: "candidate"
+    eebc_zone: "n/a"
+    koppen: null
+    ashrae_zone: null
+    wmo: "972840"
+    onebuilding_dir: "WMO_Region_5_Southwest_Pacific/IDN_Indonesia/NU_Nusa_Tenggara"
+    epw_filename: "ruteng.epw"
+    note: "Flores, about 1,100 m, 9 S"

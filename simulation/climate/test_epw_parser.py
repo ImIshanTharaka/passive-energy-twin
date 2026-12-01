@@ -362,7 +362,7 @@ def check_real_files_present():
     if not files:
         print("      (skipped - no EPW files; run climate/download_epw.py)")
         return
-    assert len(files) == 11, f"expected 11 EPW files, found {len(files)}"
+    assert len(files) == 14, f"expected 14 EPW files (Study 2: 11 training + 3 held-out), found {len(files)}"
 
 
 def check_real_files_parse():
@@ -394,6 +394,8 @@ def check_real_files_share_one_vintage():
     if not sources:
         return
     assert len(set(sources.values())) == 1, f"mixed data sources: {sources}"
+    periods = {p.name: P.parse_epw(p).period_of_record for p in _real_files()}
+    assert set(periods.values()) == {"2011-2025"}, f"mixed periods of record (Q4): {periods}"
 
 
 def check_colombo_is_tropical():

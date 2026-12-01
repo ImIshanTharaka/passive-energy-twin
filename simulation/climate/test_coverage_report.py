@@ -8,8 +8,9 @@ Tests verify:
      surrogate must obey in Phase 3
   3. PCA properties: orthonormal components, perfectly collinear data has
      effective rank 1
-  4. On the real 11-climate set: the reported findings (rank 5, London's
-     envelope, nearest neighbours, near-duplicate pair)
+  4. On the real Study 2 set (11 training + 3 held-out, 12 indices): the
+     reported findings (rank 6, held-out stations inside the envelope,
+     their nearest neighbours, no near-duplicate training pair)
   5. The report and figure are produced, complete and deterministic
 
 Run:  python climate/test_coverage_report.py
@@ -35,22 +36,30 @@ import coverage_report as R    # type: ignore
 
 def make_record(key: str, values: list[float], role: str = "training",
                 zone: str = "4A") -> C.ClimateRecord:
+    """12 values = 7 Study 1 features + 5 tropical indices. With 7 values the
+    tropical indices are made linear in the first one, so they add no new
+    dimension (keeps the rank checks hand-computable)."""
+    if len(values) == 7:
+        v0 = values[0]
+        values = [*values, v0 + 1.0, 2.0 * v0, v0 + 3.0, 0.5 * v0, v0 + 5.0]
+    feats, trop = values[:7], values[7:]
     return C.ClimateRecord(
         key=key, city=key.title(), country="Testland", role=role, koppen="Cfa",
         wmo="000000", epw_filename=f"{key}.epw", epw_path=Path(f"{key}.epw"),
-        features=C.ClimateFeatures(*values, ashrae_zone=zone),
+        features=C.ClimateFeatures(*feats, ashrae_zone=zone),
         diagnostics=C.ClimateDiagnostics(
             longitude=0.0, elevation=0.0, dbt_min=0.0, dbt_max=0.0, dbt_std=0.0,
             hdd10=0.0, cdd18=0.0, ghi_summer=0.0, ghi_winter=0.0, n_hours=8760,
             n_substituted=0, data_source="SYN", period_of_record="2011-2025"),
+        tropical=C.TropicalIndices(*trop),
     )
 
 
 def random_registry(n_train: int = 8, seed: int = 0, with_holdout: bool = True) -> dict:
     rng = np.random.default_rng(seed)
-    reg = {f"c{i}": make_record(f"c{i}", list(rng.normal(size=7) * 10 + 50)) for i in range(n_train)}
+    reg = {f"c{i}": make_record(f"c{i}", list(rng.normal(size=12) * 10 + 50)) for i in range(n_train)}
     if with_holdout:
-        reg["h"] = make_record("h", list(rng.normal(size=7) * 40 + 50), role="holdout")
+        reg["h"] = make_record("h", list(rng.normal(size=12) * 40 + 50), role="holdout")
     return reg
 
 
@@ -121,7 +130,7 @@ def check_components_are_orthonormal():
 
 
 def check_collinear_features_have_rank_one():
-    """Seven features that are all linear in one variable carry one dimension."""
+    """Twelve indices that are all linear in one variable carry one dimension."""
     reg = {}
     for i, t in enumerate(np.linspace(0, 1, 6)):
         reg[f"c{i}"] = make_record(f"c{i}", [1 + 2 * t, 3 - t, 5 + t, 2 * t, 9 - 3 * t, 4 + t, 1 + 0.5 * t])
@@ -157,45 +166,51 @@ def real():
 
 
 def check_real_effective_rank():
+    """Study 2: 12 indices over 11 training climates span 6 dimensions (1 Dec 2026)."""
     r = real()
     if r is None:
         return
-    assert r[1].effective_rank == 5, r[1].explained
+    assert len(r[1].features) == 12, r[1].features
+    assert r[1].effective_rank == 6, r[1].explained
 
 
-def check_real_london_envelope():
+def check_real_holdouts_inside_envelope():
+    """Study 2 replaces London (partial extrapolation) with three new-site
+    stations that lie inside the training range on every index (rule S5)."""
     r = real()
     if r is None:
         return
-    outside = {row[1] for row in r[1].envelope if row[0] == "london" and row[5] != "inside"}
-    assert outside == {"annual_ghi", "latitude", "cdd10"}, outside
-    ghi = next(row for row in r[1].envelope if row[0] == "london" and row[1] == "annual_ghi")
-    assert ghi[5] == "below" and 45 < ghi[6] < 55, ghi
+    outside = [(row[0], row[1]) for row in r[1].envelope if row[5] != "inside"]
+    assert not outside, outside
+    assert set(r[1].holdout_keys) == {"badulla", "batticaloa", "ho_chi_minh"}
 
 
-def check_real_london_nearest_is_chicago():
+def check_real_holdout_nearest_neighbours():
     r = real()
     if r is None:
         return
-    assert r[1].nn_holdout[0][:2] == ("london", "chicago"), r[1].nn_holdout
+    nn = {k: n for k, n, _ in r[1].nn_holdout}
+    assert nn == {"badulla": "kandy", "batticaloa": "colombo", "ho_chi_minh": "chennai"}, nn
 
 
-def check_real_near_duplicate_pair():
+def check_real_no_near_duplicate_training_pair():
+    """Rule S3 held: no two training climates are near-duplicates."""
     r = real()
     if r is None:
         return
     a = r[1]
     flagged = {k for k, _, d in a.nn_train if d < R.NEAR_DUPLICATE_FRACTION * a.nn_median}
-    assert flagged == {"chicago", "minneapolis"}, flagged
+    assert not flagged, flagged
 
 
 def check_real_mean_dbt_is_redundant():
+    """In the tropics CDD10 is almost exactly 365 x (mean DBT - 10): r = 1.00."""
     r = real()
     if r is None:
         return
     a = r[1]
     i, j = a.features.index("mean_dbt"), a.features.index("cdd10")
-    assert abs(a.correlation[i, j]) >= R.HIGH_CORRELATION, a.correlation[i, j]
+    assert abs(a.correlation[i, j]) >= 0.99, a.correlation[i, j]
 
 
 # ---------------------------------------------------------------------------
@@ -219,7 +234,7 @@ def check_report_and_figure_written_and_deterministic():
         text = md.read_text()
         for section in REQUIRED_SECTIONS:
             assert section in text, f"missing section {section!r}"
-        assert "partial extrapolation" in text
+        assert "interpolation test" in text
         assert "![Climate coverage: PCA](fig/pca.png)" in text, "figure link wrong"
         assert png.stat().st_size > 20_000, "figure suspiciously small"
         first = md.read_bytes()
@@ -242,9 +257,9 @@ ALL_CHECKS = [
     check_collinear_features_have_rank_one,
     check_too_few_training_climates_rejected,
     check_real_effective_rank,
-    check_real_london_envelope,
-    check_real_london_nearest_is_chicago,
-    check_real_near_duplicate_pair,
+    check_real_holdouts_inside_envelope,
+    check_real_holdout_nearest_neighbours,
+    check_real_no_near_duplicate_training_pair,
     check_real_mean_dbt_is_redundant,
     check_report_and_figure_written_and_deterministic,
 ]

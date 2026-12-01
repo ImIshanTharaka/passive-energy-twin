@@ -1,0 +1,54 @@
+key,city,country,group,wmo,station_listed,onebuilding_dir,vintages_listed,has_2011_2025,candidate,note
+colombo,Colombo,Sri Lanka,sri_lanka,434660,Colombo,WMO_Region_2_Asia/LKA_Sri_Lanka/EP_Nagenahira_Eastern,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,Study 1 station; filed upstream under Eastern Province (upstream quirk)
+colombo_ratmalana,Colombo (Ratmalana),Sri Lanka,sri_lanka,434670,Colombo-Ratmalana.AP,WMO_Region_2_Asia/LKA_Sri_Lanka/EP_Nagenahira_Eastern,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,second Colombo-area station; likely near-duplicate of colombo
+colombo_katunayake,Colombo (Katunayake),Sri Lanka,sri_lanka,434500,Colombo-Bandaranaike.Intl.AP,WMO_Region_2_Asia/LKA_Sri_Lanka/WP_Basnahira_Western,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,main international airport
+galle,Galle,Sri Lanka,sri_lanka,434950,Galle,WMO_Region_2_Asia/LKA_Sri_Lanka/SP_Dakunu_Southern,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,
+hambantota,Hambantota,Sri Lanka,sri_lanka,434970,Hambantota,WMO_Region_2_Asia/LKA_Sri_Lanka/SP_Dakunu_Southern,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,
+kandy,Kandy,Sri Lanka,sri_lanka,434440,Kandy,WMO_Region_2_Asia/LKA_Sri_Lanka/CP_Madhyama_Central,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,used in Perera et al. 2025
+nuwara_eliya,Nuwara Eliya,Sri Lanka,sri_lanka,434730,Nuwara.Eliya.AP,WMO_Region_2_Asia/LKA_Sri_Lanka/CP_Madhyama_Central,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,used in Perera et al. 2025
+batticaloa,Batticaloa,Sri Lanka,sri_lanka,434360,Batticaloa,WMO_Region_2_Asia/LKA_Sri_Lanka/EP_Nagenahira_Eastern,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,held-out candidate
+trincomalee,Trincomalee,Sri Lanka,sri_lanka,434180,China.Bay-Trincomalee.AP,WMO_Region_2_Asia/LKA_Sri_Lanka/EP_Nagenahira_Eastern,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,
+pottuvil,Pottuvil,Sri Lanka,sri_lanka,434750,Pottuvil,WMO_Region_2_Asia/LKA_Sri_Lanka/EP_Nagenahira_Eastern,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,not in the original candidate list; east coast
+anuradhapura,Anuradhapura,Sri Lanka,sri_lanka,434210,Anuradhapura.AP,WMO_Region_2_Asia/LKA_Sri_Lanka/NC_Uturumeda_North_Central,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,
+maha_illuppallama,Maha Illuppallama,Sri Lanka,sri_lanka,434220,Maha.Illuppallama,WMO_Region_2_Asia/LKA_Sri_Lanka/NC_Uturumeda_North_Central,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,not in the original candidate list; dry-zone inland
+jaffna,Jaffna,Sri Lanka,sri_lanka,434040,Jaffna,WMO_Region_2_Asia/LKA_Sri_Lanka/NP_Uturu_Northern,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,
+kankasanturai,Kankasanturai,Sri Lanka,sri_lanka,434000,Kankasanturai.AP,WMO_Region_2_Asia/LKA_Sri_Lanka/NP_Uturu_Northern,all-years,no,no,only the undated all-years file; fails the common-version rule (Q4)
+mannar,Mannar,Sri Lanka,sri_lanka,434130,Mannar.AP,WMO_Region_2_Asia/LKA_Sri_Lanka/NP_Uturu_Northern,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,
+mullaittivu,Mullaittivu,Sri Lanka,sri_lanka,434100,Mullaittivu,WMO_Region_2_Asia/LKA_Sri_Lanka/NP_Uturu_Northern,all-years;2007-2021;2009-2023;2011-2025,yes,yes,not in the original candidate list
+vavuniya,Vavuniya,Sri Lanka,sri_lanka,434150,Vavuniya.AP,WMO_Region_2_Asia/LKA_Sri_Lanka/NP_Uturu_Northern,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,
+kurunegala,Kurunegala,Sri Lanka,sri_lanka,434410,Kurunegala,WMO_Region_2_Asia/LKA_Sri_Lanka/NW_Vayamba_North_Western,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,
+puttalam,Puttalam,Sri Lanka,sri_lanka,434240,Puttalam,WMO_Region_2_Asia/LKA_Sri_Lanka/NW_Vayamba_North_Western,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,
+ratnapura,Ratnapura,Sri Lanka,sri_lanka,434860,Ratnapura,WMO_Region_2_Asia/LKA_Sri_Lanka/SB_Sabaragamuwa_Sabaragamuva,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,held-out candidate
+badulla,Badulla,Sri Lanka,sri_lanka,434790,Badulla,WMO_Region_2_Asia/LKA_Sri_Lanka/UV_Uva_Uva,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,
+diyatalawa,Diyatalawa,Sri Lanka,sri_lanka,434760,Diyathalawa,WMO_Region_2_Asia/LKA_Sri_Lanka/UV_Uva_Uva,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,
+chennai,Chennai,India,regional,432790,Chennai.Intl.AP,WMO_Region_2_Asia/IND_India/TN_Tamil_Nadu,2011-2025 (Study 1),yes,yes,Study 1 station
+kochi,Kochi,India,regional,433360,Nedumbassery.Cochin.Int.AP,WMO_Region_2_Asia/IND_India/KL_Kerala,all-years;2007-2021;2009-2023;2011-2025,yes,yes,main airport; Kochi.NAS 433530 is the alternative
+mumbai,Mumbai,India,regional,430030,Mumbai-Shivaji.Intl.AP,WMO_Region_2_Asia/IND_India/MH_Maharashtra,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,
+dhaka,Dhaka,Bangladesh,regional,419220,Dhaka-Shahjalal.Intl.AP,WMO_Region_2_Asia/BGD_Bangladesh/DH_Dhaka,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,
+male,Male,Maldives,regional,435550,Male-Nasir.Intl.AP,WMO_Region_2_Asia/MDV_Maldives,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,files sit in the country folder (no subfolder)
+bangkok,Bangkok,Thailand,regional,484560,Bangkok-Mueang.Intl.AP,WMO_Region_2_Asia/THA_Thailand/CRG_Central,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,Don Mueang airport
+ho_chi_minh,Ho Chi Minh City,Vietnam,regional,489000,Ho.Chi.Minh-Tan.Son.Nhat.Intl.AP,WMO_Region_2_Asia/VNM_Vietnam/SVN_Southern,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,
+singapore,Singapore,Singapore,regional,486980,Singapore-Changi.Intl.AP,WMO_Region_5_Southwest_Pacific/SGP_Singapore,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,files sit in the country folder (no subfolder)
+kuala_lumpur,Kuala Lumpur,Malaysia,regional,486500,Kuala.Lumpur.Intl.AP,WMO_Region_5_Southwest_Pacific/MYS_Malaysia/KL_Kuala_Lumpur,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,Subang 486470 is the alternative
+jakarta,Jakarta,Indonesia,regional,967490,Jakarta-Soekarno-Hatta.Intl.AP,WMO_Region_5_Southwest_Pacific/IDN_Indonesia/JW_Jawa,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,
+manila,Manila,Philippines,regional,984290,Manila-Aquino.Intl.AP,WMO_Region_5_Southwest_Pacific/PHL_Philippines/NCR_National_Capital_Region,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,
+bengaluru,Bengaluru,India,highland,432950,Bengaluru,WMO_Region_2_Asia/IND_India/KA_Karnataka,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,city station (~900 m)
+bandung,Bandung,Indonesia,highland,967810,Bandung-Sastranegara.Intl.AP,WMO_Region_5_Southwest_Pacific/IDN_Indonesia/JW_Jawa,all-years;2007-2021;2009-2023;2011-2025,yes,yes,added: ~750 m; between lowland and upland
+baguio,Baguio,Philippines,highland,983280,Baguio-Loakan.AP,WMO_Region_5_Southwest_Pacific/PHL_Philippines/CAR_Cordillera_Administrative_Region,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,~1500 m
+cameron_highlands,Cameron Highlands,Malaysia,highland,486320,Cameron.Highlands,WMO_Region_5_Southwest_Pacific/MYS_Malaysia/PH_Pahang,all-years;2007-2021;2009-2023;2011-2025,yes,yes,~1400 m
+nairobi,Nairobi,Kenya,highland,637410,Nairobi-Dagoretti.Corner,WMO_Region_1_Africa/KEN_Kenya/NB_Nairobi,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,Dagoretti (~1800 m) chosen over the airport (~1600 m) as closer to Nuwara Eliya's altitude
+kodaikanal,Kodaikanal,India,highland,433390,Kodaikanal,WMO_Region_2_Asia/IND_India/TN_Tamil_Nadu,all-years;2007-2021;2009-2023;2011-2025,yes,yes,added 30 Nov: colder analogue to Nuwara Eliya (~2300 m)
+udhagamandalam,Udhagamandalam (Ooty),India,highland,433170,Udhagamandalam,WMO_Region_2_Asia/IND_India/TN_Tamil_Nadu,all-years;2007-2021;2009-2023;2011-2025,yes,yes,added 30 Nov: colder analogue to Nuwara Eliya (~2200 m)
+coonoor,Coonoor,India,highland,433180,Coonoor,WMO_Region_2_Asia/IND_India/TN_Tamil_Nadu,all-years;2007-2021;2009-2023;2011-2025,yes,yes,added 30 Nov: between Diyatalawa and Nuwara Eliya (~1750 m)
+yercaud,Yercaud,India,highland,433400,Yercaud,WMO_Region_2_Asia/IND_India/TN_Tamil_Nadu,all-years;2007-2021;2009-2023;2011-2025,yes,yes,added 30 Nov: hill station (~1500 m)
+bogota,Bogota,Colombia,highland,802220,Bogota-Eldorado.Intl.AP,WMO_Region_3_South_America/COL_Colombia/CUN_Cundinamarca,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,fallback colder analogue (Indian hill files unusable)
+quito,Quito,Ecuador,highland,840725,Quito-Mariscal.Sucre.Intl.AP,WMO_Region_3_South_America/ECU_Ecuador/PC_Pichincha,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,fallback colder analogue
+addis_ababa,Addis Ababa,Ethiopia,highland,634500,Addis.Ababa-Bole.Intl.AP,WMO_Region_1_Africa/ETH_Ethiopia/AA_Addis_Ababa,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,fallback colder analogue
+mahabaleshwar,Mahabaleshwar,India,highland,431110,Mahabaleshwar,WMO_Region_2_Asia/IND_India/MH_Maharashtra,all-years;2007-2021;2009-2023;2011-2025,yes,yes,nearer cool highland (Ishan's request)
+shillong,Shillong,India,highland,425160,Shillong,WMO_Region_2_Asia/IND_India/ML_Meghalaya,all-years;2007-2021;2009-2023;2011-2025,yes,yes,nearer cool highland (Ishan's request)
+gangtok,Gangtok,India,highland,422990,Gangtok,WMO_Region_2_Asia/IND_India/SK_Sikkim,all-years;2007-2021;2009-2023;2011-2025,yes,yes,nearer cool highland (Ishan's request)
+sa_pa,Sa Pa,Vietnam,highland,488020,Sa.Pa.Chapa,WMO_Region_2_Asia/VNM_Vietnam/NVN_Northern,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,nearer cool highland (Ishan's request)
+kunming,Kunming,China,highland,567780,Kunming-Wujiaba.AP,WMO_Region_2_Asia/CHN_China/YN_Yunnan,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,added 1 Dec: Asian cool highland (Ishan's preference)
+enarotali,Enarotali,Indonesia,highland,977800,Enarotali.AP,WMO_Region_5_Southwest_Pacific/IDN_Indonesia/PP_Papua,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,added 1 Dec: equatorial Asian highland
+wamena,Wamena,Indonesia,highland,976860,Wamena.AP,WMO_Region_5_Southwest_Pacific/IDN_Indonesia/PP_Papua,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,added 1 Dec: equatorial Asian highland
+ruteng,Ruteng,Indonesia,highland,972840,Ruteng.Satar.Tacik,WMO_Region_5_Southwest_Pacific/IDN_Indonesia/NU_Nusa_Tenggara,all-years;2004-2018;2007-2021;2009-2023;2011-2025,yes,yes,added 1 Dec: equatorial Asian highland

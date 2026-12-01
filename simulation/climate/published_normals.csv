@@ -1,0 +1,11 @@
+key,published_mean_c,period,quality,source,url
+nuwara_eliya,15.8,long-term mean (Department of Meteorology data),official,"Department of Census and Statistics, Statistical Abstract 2022, chapter 1",https://www.statistics.gov.lk/abstract2022/chapter1
+diyatalawa,20.2,long-term mean (Department of Meteorology data),official,"Department of Census and Statistics, Statistical Abstract 2024, chapter 1",https://www.statistics.gov.lk/abstract2024/chapter1
+kandy,24.5,long-term mean (Department of Meteorology data),official,"Department of Census and Statistics, Statistical Abstract 2024, chapter 1",https://www.statistics.gov.lk/abstract2024/chapter1
+badulla,22.3,modelled climatology,modelled,"Climate-Data.org, Badulla",https://en.climate-data.org/asia/sri-lanka/uva/badulla-764256/
+addis_ababa,16.8,Bole station record (National Meteorological Agency data),station,"Study of air-temperature variability at Addis Ababa Bole station",https://www.scribd.com/document/414829173/Abstract
+bogota,12.9,modelled climatology (city),modelled,"Climate-Data.org, Bogota",https://en.climate-data.org/location/5115/
+baguio,18.3,PAGASA mean annual temperature,official,"PAGASA, reported by Manila Bulletin (25 Jan 2023)",https://mb.com.ph/2023/01/25/baguio-basco-register-13c-minimum-air-temperature-on-jan-25/
+udhagamandalam,14.4,1970-2000 normals (WorldClim 2.1),modelled,"Population Review climate page (WorldClim 2.1)",https://www.populationreview.org/climate/india/ooty
+wamena,19.9,WMO monthly normals (mean of 12 months),official,"Japan Meteorological Agency, Tokyo Climate Center normals, station 97686",https://ds.data.jma.go.jp/gmd/tcc/tcc/products/climate/normal/parts/NrmMonth_e.php?stn=97686
+enarotali,19.3,station record 1995-2023,station,"Wikipedia climate table, Enarotali",https://en.wikipedia.org/wiki/Enarotali

@@ -62,10 +62,12 @@ import numpy as np
 
 try:                                            # package import
     from .climate_features import (CONTINUOUS_FEATURES, DEFAULT_METADATA_CSV,
+                                   TROPICAL_CANDIDATES,
                                    ClimateRecord, holdout_keys,
                                    load_climate_registry, training_keys)
 except ImportError:                             # script / test execution
     from climate_features import (CONTINUOUS_FEATURES, DEFAULT_METADATA_CSV,  # type: ignore
+                                  TROPICAL_CANDIDATES,
                                   ClimateRecord, holdout_keys,
                                   load_climate_registry, training_keys)
 
@@ -82,15 +84,37 @@ VARIANCE_THRESHOLD = 0.99        # effective rank = components to reach this
 HIGH_CORRELATION = 0.90          # |r| at or above this is reported as redundant
 NEAR_DUPLICATE_FRACTION = 0.5    # NN distance below this x median = near-duplicate
 
+# Study 2 (Phase 2T.1): the analysis covers the 7 Study 1 features plus the 5
+# candidate tropical indices. Which of the 12 become model inputs is decided
+# in Phase 3T.2; this report describes coverage, not the input choice.
+INDICES: tuple[str, ...] = (*CONTINUOUS_FEATURES, *TROPICAL_CANDIDATES)
+
 FEATURE_LABELS = {
     "hdd18": "HDD18", "cdd10": "CDD10", "annual_ghi": "GHI",
     "mean_dbt": "mean DBT", "mean_rh": "mean RH",
     "latitude": "latitude", "mean_wind": "mean wind",
+    "mean_dew_point": "dew point", "mean_daily_range": "daily range",
+    "cdh24": "CDH24", "cdh26": "CDH26", "diffuse_fraction": "diffuse fr.",
 }
 FEATURE_UNITS = {
     "hdd18": "°C·day", "cdd10": "°C·day", "annual_ghi": "kWh/m²",
     "mean_dbt": "°C", "mean_rh": "%", "latitude": "°", "mean_wind": "m/s",
+    "mean_dew_point": "°C", "mean_daily_range": "°C", "cdh24": "°C·h", "cdh26": "°C·h",
+    "diffuse_fraction": "–",
 }
+
+
+def record_vector(record: ClimateRecord, features: tuple[str, ...] = INDICES) -> np.ndarray:
+    """One climate's values for `features`, from ClimateFeatures and TropicalIndices."""
+    values = []
+    for name in features:
+        if name in CONTINUOUS_FEATURES:
+            values.append(getattr(record.features, name))
+        else:
+            if record.tropical is None:
+                raise ValueError(f"{record.key}: no tropical indices (rebuild the metadata CSV)")
+            values.append(getattr(record.tropical, name))
+    return np.array(values, dtype=float)
 
 # Figure styling: reference palette slots 1-2 (validated: all-pairs CVD
 # dE 24.7, normal-vision dE 33.6, both >= 3:1 on the surface). Text uses
@@ -201,15 +225,16 @@ def envelope_table(X_train: np.ndarray, X_holdout: np.ndarray,
 # ---------------------------------------------------------------------------
 
 def analyse(registry: dict[str, ClimateRecord],
-            variance_threshold: float = VARIANCE_THRESHOLD) -> CoverageAnalysis:
-    """Run every analysis on the registry's continuous features."""
+            variance_threshold: float = VARIANCE_THRESHOLD,
+            features: tuple[str, ...] = INDICES) -> CoverageAnalysis:
+    """Run every analysis on the registry's continuous climate indices."""
     tr, ho = training_keys(registry), holdout_keys(registry)
     if len(tr) < 3:
         raise ValueError(f"need at least 3 training climates, have {len(tr)}")
 
-    X_train = np.array([registry[k].features.continuous_vector() for k in tr])
-    X_holdout = (np.array([registry[k].features.continuous_vector() for k in ho])
-                 if ho else np.empty((0, len(CONTINUOUS_FEATURES))))
+    X_train = np.array([record_vector(registry[k], features) for k in tr])
+    X_holdout = (np.array([record_vector(registry[k], features) for k in ho])
+                 if ho else np.empty((0, len(features))))
 
     mean, std = X_train.mean(axis=0), X_train.std(axis=0)
     Z_train = standardise(X_train, mean, std)
@@ -225,7 +250,7 @@ def analyse(registry: dict[str, ClimateRecord],
     condition = float(s[0] / smallest) if smallest > 1e-9 * s[0] else float("inf")
 
     return CoverageAnalysis(
-        features=CONTINUOUS_FEATURES,
+        features=tuple(features),
         train_keys=tuple(tr), holdout_keys=tuple(ho),
         X_train=X_train, X_holdout=X_holdout, mean=mean, std=std,
         correlation=correlation,
@@ -238,14 +263,15 @@ def analyse(registry: dict[str, ClimateRecord],
         nn_train=tuple(nearest_neighbours(Z_train, tr, Z_train, tr, exclude_self=True)),
         nn_holdout=tuple(nearest_neighbours(Z_train, tr, Z_holdout, ho, exclude_self=False)
                          if ho else ()),
-        envelope=tuple(envelope_table(X_train, X_holdout, ho, CONTINUOUS_FEATURES)),
+        envelope=tuple(envelope_table(X_train, X_holdout, ho, tuple(features))),
     )
 
 
-def _axis_description(components: np.ndarray, i: int, n: int = 3) -> str:
+def _axis_description(components: np.ndarray, i: int, features: tuple[str, ...] = INDICES,
+                      n: int = 3) -> str:
     """'HDD18 −, CDD10 +, mean DBT +' - the n largest loadings of component i."""
     order = np.argsort(-np.abs(components[i]))[:n]
-    return ", ".join(f"{FEATURE_LABELS[CONTINUOUS_FEATURES[j]]} "
+    return ", ".join(f"{FEATURE_LABELS[features[j]]} "
                      f"{'+' if components[i, j] > 0 else '−'}" for j in order)
 
 
@@ -368,9 +394,9 @@ def plot_pca(analysis: CoverageAnalysis, registry: dict[str, ClimateRecord],
     pad = 0.18 * span
     ax.set_xlim(pts[:, 0].min() - pad[0], pts[:, 0].max() + pad[0])
     ax.set_ylim(pts[:, 1].min() - pad[1], pts[:, 1].max() + pad[1])
-    ax.set_xlabel(f"PC1 · {a.explained[0]:.0%} of variance   ({_axis_description(a.components, 0)})",
+    ax.set_xlabel(f"PC1 · {a.explained[0]:.0%} of variance   ({_axis_description(a.components, 0, a.features)})",
                   fontsize=8.5, color=INK_PRIMARY)
-    ax.set_ylabel(f"PC2 · {a.explained[1]:.0%} of variance   ({_axis_description(a.components, 1)})",
+    ax.set_ylabel(f"PC2 · {a.explained[1]:.0%} of variance   ({_axis_description(a.components, 1, a.features)})",
                   fontsize=8.5, color=INK_PRIMARY)
     ax.set_title("Climate coverage: training climates and held-out climate",
                  fontsize=10.5, color=INK_PRIMARY, loc="left", pad=10)
@@ -396,7 +422,8 @@ def plot_pca(analysis: CoverageAnalysis, registry: dict[str, ClimateRecord],
 # ---------------------------------------------------------------------------
 
 def _fmt(v: float, feature: str) -> str:
-    return f"{v:,.0f}" if feature in ("hdd18", "cdd10", "annual_ghi") else f"{v:,.2f}"
+    return (f"{v:,.0f}" if feature in ("hdd18", "cdd10", "annual_ghi", "cdh24", "cdh26")
+            else f"{v:,.3f}" if feature == "diffuse_fraction" else f"{v:,.2f}")
 
 
 def write_report(analysis: CoverageAnalysis, registry: dict[str, ClimateRecord],
@@ -409,7 +436,7 @@ def write_report(analysis: CoverageAnalysis, registry: dict[str, ClimateRecord],
     lines: list[str] = []
     w = lines.append
 
-    w("# Climate Coverage Report — Sub-task 2.3.6\n")
+    w("# Climate Coverage Report — Study 2, Phase 2T.1\n")
     w("*Generated by `climate/coverage_report.py` from `climate/climate_metadata.csv` "
       f"(sha256 `{csv_sha}…`). Do not edit by hand — rerun the script.*\n")
     w(f"Training climates: **{len(a.train_keys)}** · held-out: **{len(a.holdout_keys)}** · "
@@ -422,7 +449,7 @@ def write_report(analysis: CoverageAnalysis, registry: dict[str, ClimateRecord],
     w("|---|---|---|" + "---|" * len(F))
     for k in (*a.train_keys, *a.holdout_keys):
         r = registry[k]
-        vals = r.features.continuous_vector()
+        vals = record_vector(r, F)
         w(f"| {r.city} | {r.role} | {r.features.ashrae_zone} | "
           + " | ".join(_fmt(v, f) for v, f in zip(vals, F)) + " |")
     w("")
@@ -466,9 +493,9 @@ def write_report(analysis: CoverageAnalysis, registry: dict[str, ClimateRecord],
     w("|---|" + "---|" * min(3, len(F)))
     for j, f in enumerate(F):
         w(f"| {L[f]} | " + " | ".join(f"{a.components[i, j]:+.2f}" for i in range(min(3, len(F)))) + " |")
-    w(f"\n- **PC1** ({a.explained[0]:.0%}): {_axis_description(a.components, 0)}")
-    w(f"- **PC2** ({a.explained[1]:.0%}): {_axis_description(a.components, 1)}")
-    w(f"- **PC3** ({a.explained[2]:.0%}): {_axis_description(a.components, 2)}\n")
+    w(f"\n- **PC1** ({a.explained[0]:.0%}): {_axis_description(a.components, 0, F)}")
+    w(f"- **PC2** ({a.explained[1]:.0%}): {_axis_description(a.components, 1, F)}")
+    w(f"- **PC3** ({a.explained[2]:.0%}): {_axis_description(a.components, 2, F)}\n")
 
     # --- 5. nearest neighbours
     med = a.nn_median
@@ -527,16 +554,18 @@ def write_report(analysis: CoverageAnalysis, registry: dict[str, ClimateRecord],
               {registry[t].features.ashrae_zone for t in a.train_keys}]
     w(f"- Holdout zone labels unseen in training: {', '.join(unseen) if unseen else 'none'}\n")
     w("A shared label tells the surrogate two climates are equivalent even when their continuous "
-      "features differ substantially (§1, §6). The seven continuous features encode everything the "
+      "features differ substantially (§1, §6). The continuous indices encode everything the "
       "label encodes, more precisely. **Recommendation (D2): keep `ashrae_zone` for stratification "
       "and reporting; exclude it from the surrogate input vector.**\n")
 
     # --- 8. methodology text
     top = a.explained[:2].sum()
     w("## 8. Methodology-ready statements\n")
-    w(f"> Climate was represented by seven continuous features computed from each TMYx "
-      f"{any_rec.period_of_record} weather file: HDD18, CDD10, annual global horizontal irradiation, "
-      f"mean dry-bulb temperature, mean relative humidity, latitude and mean wind speed. Across the "
+    w(f"> Climate was described by {len(F)} continuous indices computed from each TMYx "
+      f"{any_rec.period_of_record} weather file: the seven Study 1 features (HDD18, CDD10, annual "
+      f"global horizontal irradiation, mean dry-bulb temperature, mean relative humidity, latitude, "
+      f"mean wind speed) and five candidate tropical indices (mean dew point, mean daily temperature "
+      f"range, cooling degree-hours above 24 and 26 °C, diffuse fraction). Across the "
       f"{len(a.train_keys)} training climates these features span {a.effective_rank} independent "
       f"dimensions (≥ {VARIANCE_THRESHOLD:.0%} of variance), with the first two principal components "
       f"accounting for {top:.0%} (Figure X).\n")
@@ -547,6 +576,10 @@ def write_report(analysis: CoverageAnalysis, registry: dict[str, ClimateRecord],
               f"It lies outside the training range on {', '.join(outside)}, and within it on the "
               f"remaining features; results for {registry[hk].city} therefore test partial "
               f"extrapolation rather than interpolation.\n")
+        else:
+            w(f"> {registry[hk].city} was withheld from training as a new-site test. It lies inside "
+              f"the training range on all {len(F)} indices, so its results test interpolation to an "
+              f"unseen station.\n")
 
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")

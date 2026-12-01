@@ -45,7 +45,7 @@ HOURS = np.tile(np.arange(1, 25), 365)
 
 
 def make_epw(dry_bulb=20.0, rh=50.0, ghi=100.0, wind=3.0,
-             latitude=7.0, wmo="000001") -> P.EPWData:
+             latitude=7.0, wmo="000001", dew_point=5.0, dhi=0.0) -> P.EPWData:
     """Build an EPWData directly. Scalars broadcast to a full year."""
     def arr(v):
         return np.full(N, float(v)) if np.isscalar(v) else np.asarray(v, dtype=float)
@@ -56,9 +56,9 @@ def make_epw(dry_bulb=20.0, rh=50.0, ghi=100.0, wind=3.0,
         location=P.EPWLocation(city="Synth", state="", country="TST", data_source="SYN",
                                wmo=wmo, latitude=latitude, longitude=80.0,
                                tz_offset=5.5, elevation=10.0),
-        dry_bulb=arr(dry_bulb), dew_point=arr(5.0), rel_humidity=arr(rh),
+        dry_bulb=arr(dry_bulb), dew_point=arr(dew_point), rel_humidity=arr(rh),
         atm_pressure=arr(101325.0), glob_horiz_rad=arr(ghi),
-        dir_normal_rad=arr(0.0), diff_horiz_rad=arr(0.0), wind_speed=arr(wind),
+        dir_normal_rad=arr(0.0), diff_horiz_rad=arr(dhi), wind_speed=arr(wind),
         month=MONTHS, day=DAYS, hour=HOURS,
         period_of_record="2011-2025",
         missing_counts=dict(zeros), out_of_range_counts=dict(zeros),
@@ -201,6 +201,54 @@ def check_diagnostic_temperature_range():
 
 
 # ---------------------------------------------------------------------------
+# Study 2 candidate tropical indices (Phase 2T.1)
+# ---------------------------------------------------------------------------
+
+def check_tropical_constant_year():
+    t = C.compute_tropical_indices(make_epw(dry_bulb=25.0, dew_point=20.0, ghi=100.0, dhi=40.0))
+    assert t.mean_dew_point == 20.0, t
+    assert t.mean_daily_range == 0.0, t
+    assert t.cdh24 == 8760.0 and t.cdh26 == 0.0, t          # 1 degC x 8760 h; never above 26
+    assert t.diffuse_fraction == 0.4, t
+
+
+def check_daily_range_is_max_minus_min():
+    temps = np.tile(np.linspace(20.0, 30.0, 24), 365)
+    assert C.mean_daily_range(temps) == 10.0
+
+
+def check_cdh_counts_hours_not_daily_means():
+    # 12 h at 30 degC + 12 h at 20 degC: daily mean 25 degC.
+    temps = np.tile(np.r_[np.full(12, 30.0), np.full(12, 20.0)], 365)
+    t = C.compute_tropical_indices(make_epw(dry_bulb=temps, dhi=10.0))
+    assert t.cdh24 == 12 * 6.0 * 365, t.cdh24      # 26,280; a daily-mean version would give 8,760
+    assert t.cdh26 == 12 * 4.0 * 365, t.cdh26
+
+
+def check_diffuse_fraction_rejects_dark_year():
+    try:
+        C.compute_tropical_indices(make_epw(ghi=0.0))
+    except ValueError as e:
+        assert "zero" in str(e)
+        return
+    raise AssertionError("zero annual radiation was accepted")
+
+
+def check_tropical_indices_are_not_model_inputs():
+    assert not set(C.TROPICAL_CANDIDATES) & set(C.CONTINUOUS_FEATURES)
+    assert set(C.TROPICAL_DECIMALS) == set(C.TROPICAL_CANDIDATES)
+    assert len(C.CONTINUOUS_FEATURES) == 7                  # unchanged until Phase 3T.2
+
+
+def check_tropical_rounded_to_declared_precision():
+    temps = 25.0 + 0.123456 * np.sin(np.arange(N))
+    t = C.compute_tropical_indices(make_epw(dry_bulb=temps, dew_point=21.123456789, dhi=33.3))
+    for name, dec in C.TROPICAL_DECIMALS.items():
+        v = getattr(t, name)
+        assert round(v, dec) == v, (name, v)
+
+
+# ---------------------------------------------------------------------------
 # Real-data helpers
 # ---------------------------------------------------------------------------
 
@@ -225,8 +273,11 @@ def write_temp_config(tmp: Path, climates: dict) -> Path:
     return path
 
 
-CHICAGO_ENTRY = {"city": "Chicago", "country": "USA", "role": "training", "koppen": "Dfa",
-                 "ashrae_zone": "5A", "wmo": "725300", "epw_filename": "chicago.epw"}
+# Study 2 (schema 6) entry used by the synthetic BUILD checks. koppen is now
+# optional; group / eebc_zone / district are optional reporting labels.
+COLOMBO_ENTRY = {"city": "Colombo", "country": "Sri Lanka", "role": "training",
+                 "group": "sri_lanka", "eebc_zone": "warm-humid", "district": "Colombo",
+                 "ashrae_zone": "0A", "wmo": "434660", "epw_filename": "colombo.epw"}
 
 
 # ---------------------------------------------------------------------------
@@ -237,20 +288,34 @@ def check_build_real_registry():
     reg = real_registry()
     if reg is None:
         return
-    assert len(reg) == 11, f"{len(reg)} climates"
-    assert len(C.training_keys(reg)) == 10, C.training_keys(reg)
+    assert len(reg) == 14, f"{len(reg)} climates"
+    assert len(C.training_keys(reg)) == 11, C.training_keys(reg)
 
 
-def check_holdout_is_london_only():
+STUDY2_HOLDOUT = ["badulla", "batticaloa", "ho_chi_minh"]     # decision 2T1-D10
+
+
+def check_holdout_is_study2_new_sites():
+    """Study 2 replaces Study 1's London-only holdout with three new-site stations."""
     reg = real_registry()
     if reg is None:
         return
-    assert C.holdout_keys(reg) == ["london"], C.holdout_keys(reg)
-    assert "london" not in C.training_keys(reg)
+    assert C.holdout_keys(reg) == STUDY2_HOLDOUT, C.holdout_keys(reg)
+    assert not set(STUDY2_HOLDOUT) & set(C.training_keys(reg))
+
+
+def check_labels_and_tropical_indices_built():
+    reg = real_registry()
+    if reg is None:
+        return
+    assert reg["nuwara_eliya"].eebc_zone == "upland", reg["nuwara_eliya"].eebc_zone
+    assert reg["addis_ababa"].group == "highland" and reg["addis_ababa"].eebc_zone == "n/a"
+    assert reg["ratnapura"].district == "Ratnapura"
+    assert all(r.tropical is not None for r in reg.values())
 
 
 def check_build_rejects_weather_file_under_wrong_name():
-    """Denver's weather copied in as chicago.epw must fail, not silently build.
+    """Kandy's weather copied in as colombo.epw must fail, not silently build.
 
     The filename is correct for the key, so the naming rule passes - only
     the WMO check inside the file can catch this.
@@ -260,22 +325,22 @@ def check_build_rejects_weather_file_under_wrong_name():
     with tempfile.TemporaryDirectory() as td:
         epw_dir = Path(td) / "epw"
         epw_dir.mkdir()
-        (epw_dir / "chicago.epw").write_bytes((C.DEFAULT_EPW_DIR / "denver.epw").read_bytes())
-        cfg = write_temp_config(Path(td), {"chicago": CHICAGO_ENTRY})
+        (epw_dir / "colombo.epw").write_bytes((C.DEFAULT_EPW_DIR / "kandy.epw").read_bytes())
+        cfg = write_temp_config(Path(td), {"colombo": COLOMBO_ENTRY})
         expect_registry_error(lambda: C.build_climate_registry(cfg, epw_dir), "WMO")
 
 
 def check_build_rejects_filename_not_matching_key():
-    """A filename carrying zone or role (the old 5A_Chicago.epw style) is refused."""
+    """A filename carrying zone or role (the old 0A_Colombo.epw style) is refused."""
     with tempfile.TemporaryDirectory() as td:
-        old_style = dict(CHICAGO_ENTRY, epw_filename="5A_Chicago.epw")
-        cfg = write_temp_config(Path(td), {"chicago": old_style})
-        expect_registry_error(lambda: C.build_climate_registry(cfg, Path(td)), "chicago.epw")
+        old_style = dict(COLOMBO_ENTRY, epw_filename="0A_Colombo.epw")
+        cfg = write_temp_config(Path(td), {"colombo": old_style})
+        expect_registry_error(lambda: C.build_climate_registry(cfg, Path(td)), "colombo.epw")
 
 
 def check_build_rejects_missing_epw():
     with tempfile.TemporaryDirectory() as td:
-        cfg = write_temp_config(Path(td), {"chicago": CHICAGO_ENTRY})
+        cfg = write_temp_config(Path(td), {"colombo": COLOMBO_ENTRY})
         empty = Path(td) / "empty"
         empty.mkdir()
         expect_registry_error(lambda: C.build_climate_registry(cfg, empty), "not found")
@@ -286,17 +351,17 @@ def check_build_skips_excluded_climates():
         return
     with tempfile.TemporaryDirectory() as td:
         cfg = write_temp_config(Path(td), {
-            "chicago": CHICAGO_ENTRY,
-            "denver": dict(CHICAGO_ENTRY, role="excluded", wmo="725650",
-                           epw_filename="denver.epw"),
+            "colombo": COLOMBO_ENTRY,
+            "galle": dict(COLOMBO_ENTRY, role="excluded", wmo="434950",
+                          epw_filename="galle.epw"),
         })
         reg = C.build_climate_registry(cfg, C.DEFAULT_EPW_DIR)
-        assert list(reg) == ["chicago"], list(reg)
+        assert list(reg) == ["colombo"], list(reg)
 
 
 def check_build_rejects_invalid_role():
     with tempfile.TemporaryDirectory() as td:
-        cfg = write_temp_config(Path(td), {"chicago": dict(CHICAGO_ENTRY, role="training_set")})
+        cfg = write_temp_config(Path(td), {"colombo": dict(COLOMBO_ENTRY, role="training_set")})
         expect_registry_error(lambda: C.build_climate_registry(cfg, Path(td)), "invalid role")
 
 
@@ -332,10 +397,13 @@ def check_wmo_keeps_leading_zero():
     reg = real_registry()
     if reg is None:
         return
+    # No Study 2 station has a leading zero (Study 1's London, 037760, did), so
+    # one is written into the CSV: the loader must keep it as text.
     with tempfile.TemporaryDirectory() as td:
         path = C.write_climate_metadata(reg, Path(td) / "m.csv")
+        path.write_text(path.read_text().replace(",434660,", ",034660,", 1))
         loaded = C.load_climate_registry(path, C.DEFAULT_EPW_DIR)
-        assert loaded["london"].wmo == "037760", repr(loaded["london"].wmo)
+        assert loaded["colombo"].wmo == "034660", repr(loaded["colombo"].wmo)
 
 
 def _temp_csv(td: str, mutate=None) -> Path:
@@ -354,7 +422,7 @@ def check_loader_rejects_missing_epw_file():
         empty = Path(td) / "no_epws"
         empty.mkdir()
         expect_registry_error(lambda: C.load_climate_registry(path, empty), "EPW file missing")
-        assert len(C.load_climate_registry(path, empty, check_files=False)) == 11
+        assert len(C.load_climate_registry(path, empty, check_files=False)) == 14
 
 
 def check_loader_rejects_wrong_columns():
@@ -413,13 +481,13 @@ def check_live_computation_equals_stored_values():
 # ---------------------------------------------------------------------------
 
 def check_stat_reader_uses_weather_file_section():
-    """Chicago: (wthr file) HDD18 = 3124. The (standard) section says 3346."""
-    ref = C.read_stat_reference(C.DEFAULT_STAT_DIR / "chicago.stat")
+    """Nuwara Eliya: (wthr file) HDD18 = 113. The (standard) section says 757."""
+    ref = C.read_stat_reference(C.DEFAULT_STAT_DIR / "nuwara_eliya.stat")
     if ref is None:
         return
-    assert ref.hdd18 == 3124.0, f"read {ref.hdd18} - wrong .stat section?"
-    assert ref.cdd10 == 1938.0, ref.cdd10
-    assert ref.ashrae_zone == "5A", ref.ashrae_zone
+    assert ref.hdd18 == 113.0, f"read {ref.hdd18} - wrong .stat section?"
+    assert ref.cdd10 == 3156.0, ref.cdd10
+    assert ref.ashrae_zone == "3A", ref.ashrae_zone
 
 
 def check_every_climate_matches_energyplus():
@@ -435,21 +503,34 @@ def check_every_climate_matches_energyplus():
 # ---------------------------------------------------------------------------
 
 def check_physical_orderings():
+    """Study 2 set: the extremes fall where the physics says they should."""
     reg = real_registry()
     if reg is None:
         return
     f = {k: r.features for k, r in reg.items()}
-    argmax = lambda attr: max(f, key=lambda k: getattr(f[k], attr))
-    argmin = lambda attr: min(f, key=lambda k: getattr(f[k], attr))
+    t = {k: r.tropical for k, r in reg.items()}
+    argmax = lambda d, attr: max(d, key=lambda k: getattr(d[k], attr))
+    argmin = lambda d, attr: min(d, key=lambda k: getattr(d[k], attr))
 
-    assert f["colombo"].hdd18 == 0.0 and f["chennai"].hdd18 == 0.0, "tropics need heating?"
-    assert argmax("hdd18") == "minneapolis", argmax("hdd18")
-    assert argmax("cdd10") == "chennai", argmax("cdd10")
-    assert argmin("mean_rh") == "phoenix", argmin("mean_rh")
-    assert argmin("annual_ghi") == "london", argmin("annual_ghi")
-    assert argmax("annual_ghi") == "phoenix", argmax("annual_ghi")
+    lowland = [k for k, r in reg.items() if r.diagnostics.elevation < 300]
+    assert all(f[k].hdd18 == 0.0 for k in lowland), "lowland tropics need heating?"
+    assert argmax(f, "hdd18") == "addis_ababa", argmax(f, "hdd18")
+    assert argmin(f, "mean_dbt") == "addis_ababa"            # coldest: the analogue
+    sri_lanka = {k: v for k, v in f.items() if reg[k].group == "sri_lanka"}
+    assert argmin(sri_lanka, "mean_dbt") == "nuwara_eliya"   # coldest Sri Lankan site
+    assert f["nuwara_eliya"].hdd18 > 0.0                      # only Sri Lankan heating site
+    assert argmax(f, "cdd10") == "male", argmax(f, "cdd10")
+    assert argmax(t, "cdh24") == "chennai", argmax(t, "cdh24")
+    assert argmin(f, "mean_rh") == "addis_ababa"
+    top_rh = max(v.mean_rh for v in f.values())            # tie at 85.73 % (2 decimals)
+    assert {k for k, v in f.items() if v.mean_rh == top_rh} <= {"nuwara_eliya", "ratnapura"}
+    assert argmin(f, "annual_ghi") == "ratnapura"             # cloudiest
+    assert argmin(f, "mean_wind") == "ratnapura" and argmax(f, "mean_wind") == "male"
+    assert argmin(t, "mean_daily_range") == "galle"
+    assert argmax(t, "mean_daily_range") == "addis_ababa"
+    assert argmin(t, "mean_dew_point") == "addis_ababa"
     elev = {k: r.diagnostics.elevation for k, r in reg.items()}
-    assert max(elev, key=elev.get) == "denver", elev
+    assert max(elev, key=elev.get) == "addis_ababa", elev
 
 
 def check_all_real_files_were_pristine():
@@ -465,6 +546,12 @@ def check_all_real_files_were_pristine():
 # ---------------------------------------------------------------------------
 
 ALL_CHECKS = [
+    check_tropical_constant_year,
+    check_daily_range_is_max_minus_min,
+    check_cdh_counts_hours_not_daily_means,
+    check_diffuse_fraction_rejects_dark_year,
+    check_tropical_indices_are_not_model_inputs,
+    check_tropical_rounded_to_declared_precision,
     check_constant_cold_year,
     check_constant_warm_year,
     check_base_temperatures_are_boundaries,
@@ -485,7 +572,8 @@ ALL_CHECKS = [
     check_diagnostic_temperature_range,
 
     check_build_real_registry,
-    check_holdout_is_london_only,
+    check_holdout_is_study2_new_sites,
+    check_labels_and_tropical_indices_built,
     check_build_rejects_weather_file_under_wrong_name,
     check_build_rejects_filename_not_matching_key,
     check_build_rejects_missing_epw,
