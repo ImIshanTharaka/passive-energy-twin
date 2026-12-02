@@ -52,20 +52,27 @@ The following IdealLoads features are turned OFF. Each is a deliberate
 choice to keep the analysis focused on envelope demand:
   Economizer:              NoEconomizer     (active control out of scope)
   Heat recovery:           None             (equipment-level efficiency)
-  Dehumidification:        None             (latent loads out of scope)
-  Humidification:          None             (latent loads out of scope)
+  Dehumidification:        Humidistat       (Study 2, item e: ON - see below)
+  Humidification:          None             (never needed in Sri Lanka)
   Demand-controlled vent.: None             (active control out of scope)
   Heating/cooling limits:  NoLimit          (infinite capacity, the
                                               whole point of IdealLoads)
 
-KEY LIMITATION: No latent (humidity) handling. For very humid climates
-(Colombo!), this is a known simplification that future work could
-address by adding sensible+latent surrogate outputs. The cooling demand
-we report is sensible-only (Decision T1). Note the "Zone Ideal Loads Zone
-Total" variables are NOT equal to Sensible even with humidity control off:
-they still carry the latent load of people and outdoor air (2.5 smoke run,
-Colombo: latent = 20% of total cooling; "total heating" 10.3 kWh/m2 vs
-0.76 sensible). See outputs.py.
+DEHUMIDIFICATION (Study 2, item e; replaces the Study 1 limitation)
+------------------------------------------------------------------
+Study 1 had humidity control off and reported sensible cooling only
+(Decision T1); in Colombo the latent part was ~20 % of total cooling and
+was not controlled. Study 2 turns on Humidistat dehumidification: while
+the system is available (AC hours) each ideal-loads system dries its
+supply air so that zone relative humidity stays at or below
+humidity.dehumidify_above_rh in config/operation.yaml (65 %, the upper
+bound of EEBC 2021 s6.3.2.2: 55 +/- 10 %). ExpandObjects writes the
+ZoneControl:Humidistat and its constant schedule from the template's
+Dehumidification Setpoint. The supply air can be dried down to
+DEFAULT_MIN_COOLING_SUPPLY_HR (0.0077 kg/kg, dew point ~10 C), well below
+the 0.0128 kg/kg of 25 C / 65 % RH, so the limit is reachable.
+Consequence: total (sensible + latent) cooling, including outdoor air,
+becomes a meaningful primary target (item h).
 """
 
 from __future__ import annotations
@@ -117,7 +124,8 @@ class IdealLoadsZoneSpec:
       oa_per_person, oa_per_area from internal_loads
       heat_recovery_type = "None"
       economizer_type = "NoEconomizer"
-      dehumidification, humidification = "None"
+      dehumidification = "Humidistat" at dehumidification_setpoint (% RH,
+      from operation.yaml); humidification = "None"
     """
     name: str
     zone_name: str
@@ -134,8 +142,9 @@ class IdealLoadsZoneSpec:
     heating_limit: str = "NoLimit"
     cooling_limit: str = "NoLimit"
 
-    # Humidity control: OFF (sensible-only analysis)
-    dehumidification_control_type: str = "None"
+    # Humidity control (Study 2, item e): dehumidify only
+    dehumidification_control_type: str = "Humidistat"
+    dehumidification_setpoint: float = 65.0      # % RH; set from operation.yaml
     humidification_control_type: str = "None"
 
     # Outdoor air: ASHRAE 62.1 Sum method
@@ -199,6 +208,7 @@ def build_hvac(
             system_availability_schedule_name=internal_loads.hvac_availability_schedule_name,
             oa_per_person=internal_loads.oa_per_person,
             oa_per_area=internal_loads.oa_per_area,
+            dehumidification_setpoint=internal_loads.operation.dehumidify_above_rh,
         )
         for zone in geometry.zones
     )

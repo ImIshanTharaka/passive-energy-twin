@@ -116,11 +116,25 @@ def check_no_heat_recovery(case):
             f"{s.name}: heat recovery is {s.heat_recovery_type}"
 
 
-def check_no_humidity_control(case):
-    _, _, hvac = _build(case)
+def check_dehumidification_from_config(case):
+    """Item e: humidistat dehumidification at the operation.yaml limit; no humidification."""
+    _, loads, hvac = _build(case)
     for s in hvac.zone_systems:
-        assert s.dehumidification_control_type == "None"
+        assert s.dehumidification_control_type == "Humidistat", s.dehumidification_control_type
+        assert s.dehumidification_setpoint == loads.operation.dehumidify_above_rh == 65.0
         assert s.humidification_control_type == "None"
+
+
+def check_dehumidification_limit_reachable(case):
+    """Driest allowed supply air is below the humidity ratio of 25 C at the RH limit."""
+    import math
+    _, loads, hvac = _build(case)
+    op = loads.operation
+    t = op.cooling_c
+    p_ws = 610.94 * math.exp(17.625 * t / (t + 243.04))        # Magnus, Pa
+    w_limit = 0.621945 * (op.dehumidify_above_rh / 100 * p_ws) / (101325 - op.dehumidify_above_rh / 100 * p_ws)
+    for s in hvac.zone_systems:
+        assert s.min_cooling_supply_humidity_ratio < w_limit - 0.003, (s.min_cooling_supply_humidity_ratio, w_limit)
 
 
 def check_unlimited_capacity(case):
@@ -188,7 +202,8 @@ PER_CASE = [
     check_oa_values_match_internal_loads,
     check_no_economizer,
     check_no_heat_recovery,
-    check_no_humidity_control,
+    check_dehumidification_from_config,
+    check_dehumidification_limit_reachable,
     check_unlimited_capacity,
     check_no_dcv,
     check_oa_method_is_sum,

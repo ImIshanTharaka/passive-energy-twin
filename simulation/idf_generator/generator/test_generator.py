@@ -351,6 +351,15 @@ def check_operation_config_reaches_idf():
         assert "For: Saturday" not in [str(v) for v in sch.fieldvalues], sch.Name
 
 
+def check_dehumidification_in_idf():
+    """Item e: every ideal-loads template dehumidifies at the configured RH limit."""
+    idf = GEN.build_idf(_default_params(), IDD_PATH)
+    for z in idf.idfobjects["HVACTemplate:Zone:IdealLoadsAirSystem"]:
+        assert z.Dehumidification_Control_Type == "Humidistat", z.Dehumidification_Control_Type
+        assert float(z.Dehumidification_Setpoint) == 65.0, z.Dehumidification_Setpoint
+        assert z.Humidification_Control_Type == "None"
+
+
 def check_rejects_study1_params():
     """An old Study 1 sample row must not be silently accepted."""
     for old, val in (("wall_r_value", 4.0), ("floor_r_value", 2.5), ("glazing_vt", 0.3)):
@@ -536,6 +545,7 @@ ALL_CHECKS = [
     check_heavy_uninsulated_wall_builds,
     check_rejects_study1_params,
     check_operation_config_reaches_idf,
+    check_dehumidification_in_idf,
     check_schedule_count,
     check_hvac_thermostat,
     check_hvac_ideal_loads_count,

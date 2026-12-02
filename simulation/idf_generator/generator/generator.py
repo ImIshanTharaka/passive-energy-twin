@@ -689,6 +689,7 @@ def _add_hvac(idf: IDF, hvac_set: HVACSet) -> None:
             Heating_Limit=sys.heating_limit,
             Cooling_Limit=sys.cooling_limit,
             Dehumidification_Control_Type=sys.dehumidification_control_type,
+            Dehumidification_Setpoint=sys.dehumidification_setpoint,
             Humidification_Control_Type=sys.humidification_control_type,
             Outdoor_Air_Method=sys.outdoor_air_method,
             Outdoor_Air_Flow_Rate_per_Person=sys.oa_per_person,
