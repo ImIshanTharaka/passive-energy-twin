@@ -7,7 +7,9 @@ complete, runnable EnergyPlus IDF.
 
 PUBLIC API
 ----------
-    build_idf(params: dict, idd_path: str) -> eppy.modeleditor.IDF
+    build_idf(params: dict, idd_path: str, operation=None) -> eppy.modeleditor.IDF
+
+    operation: OperationConfig from config/operation.yaml (None = default file).
 
     params: flat dict of all 23 sampled design inputs (generator v2,
             Study 2; Study 1 names such as wall_r_value are refused).
@@ -49,7 +51,7 @@ DESIGN NOTES
 from __future__ import annotations
 
 from io import StringIO
-from typing import Any
+from typing import Any, Optional
 
 from eppy.modeleditor import IDF
 
@@ -63,6 +65,7 @@ from ..fenestration.fenestration import (
     build_fenestration,
 )
 from ..internal_loads.internal_loads import InternalLoadsSet, build_internal_loads
+from ..operation.operation import OperationConfig
 from ..hvac.hvac import HVACSet, ThermostatSpec, IdealLoadsZoneSpec, build_hvac
 from ..outputs.outputs import OutputSet, build_outputs
 
@@ -179,7 +182,8 @@ def _validate_choices(idf: IDF) -> None:
         )
 
 
-def build_idf(params: dict[str, Any], idd_path: str) -> IDF:
+def build_idf(params: dict[str, Any], idd_path: str,
+              operation: Optional[OperationConfig] = None) -> IDF:
     """
     Build a complete EnergyPlus IDF from the sampled parameter dict.
 
@@ -196,6 +200,9 @@ def build_idf(params: dict[str, Any], idd_path: str) -> IDF:
         Orientation: orientation
     idd_path : path to the Energy+.idd file for the target EnergyPlus
                version (e.g. '/Applications/EnergyPlus-24-1-0/Energy+.idd')
+    operation : OperationConfig (set-points, office hours, profiles, humidity,
+               daylighting); None -> config/operation.yaml. Fixed across a
+               campaign; its sha256 identifies the operating assumptions.
 
     Returns
     -------
@@ -253,7 +260,7 @@ def build_idf(params: dict[str, Any], idd_path: str) -> IDF:
     _add_fenestration(idf, fen, constr)
 
     # --- 5. Internal loads ---
-    loads = build_internal_loads()
+    loads = build_internal_loads(operation)
     _add_internal_loads(idf, loads, geom, params["infiltration_ach"])
 
     # --- 6. HVAC ---

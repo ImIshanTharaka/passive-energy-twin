@@ -30,6 +30,14 @@ WHAT THIS MODULE PRODUCES
   IdealLoadsZoneSpec       - one per zone, references the thermostat,
                              plus OA, availability, and control settings
 
+AVAILABILITY (Study 2, item f, decision 2T2-D2)
+-----------------------------------------------
+Each ideal-loads system follows the HVACAvailability schedule from
+internal_loads.py (config/operation.yaml): with unoccupied_hvac = off the
+system is unavailable outside the AC hours - no cooling, heating or
+outdoor air; the zones float. Study 1 used AlwaysOn with a thermostat
+setback.
+
 generator.py translates these into:
   HVACTemplate:Thermostat                  (1 total)
   HVACTemplate:Zone:IdealLoadsAirSystem    (one per zone)
@@ -188,7 +196,7 @@ def build_hvac(
             name=f"{zone.name}_IdealLoads",
             zone_name=zone.name,
             thermostat_name=thermostat.name,
-            system_availability_schedule_name=internal_loads.always_on_schedule_name,
+            system_availability_schedule_name=internal_loads.hvac_availability_schedule_name,
             oa_per_person=internal_loads.oa_per_person,
             oa_per_area=internal_loads.oa_per_area,
         )

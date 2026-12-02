@@ -327,6 +327,30 @@ def check_no_shading_when_zero():
 
 # ---------- Bad inputs ----------
 
+def check_operation_config_reaches_idf():
+    """Item f: AC availability and set-points come from config/operation.yaml;
+    a different OperationConfig passed to build_idf changes the IDF."""
+    import tempfile
+    import yaml
+    import idf_generator.operation.operation as OP
+    idf = GEN.build_idf(_default_params(), IDD_PATH)
+    zs = idf.idfobjects["HVACTemplate:Zone:IdealLoadsAirSystem"]
+    assert {z.System_Availability_Schedule_Name for z in zs} == {"HVACAvailability"}
+    names = {s.Name for s in idf.idfobjects["Schedule:Compact"]}
+    assert "HVACAvailability" in names and "AlwaysOn" not in names, names
+    cool = next(s for s in idf.idfobjects["Schedule:Compact"] if s.Name == "CoolingSetpoint")
+    fields = [str(f) for f in cool.fieldvalues]
+    assert "Until: 08:00" in fields and "Until: 17:30" in fields and "25.0" in fields, fields
+
+    raw = yaml.safe_load(OP.DEFAULT_PATH.read_text())
+    raw["saturday_mode"] = "off"
+    with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False) as f:
+        yaml.safe_dump(raw, f)
+    idf2 = GEN.build_idf(_default_params(), IDD_PATH, operation=OP.load_operation(f.name))
+    for sch in idf2.idfobjects["Schedule:Compact"]:
+        assert "For: Saturday" not in [str(v) for v in sch.fieldvalues], sch.Name
+
+
 def check_rejects_study1_params():
     """An old Study 1 sample row must not be silently accepted."""
     for old, val in (("wall_r_value", 4.0), ("floor_r_value", 2.5), ("glazing_vt", 0.3)):
@@ -511,6 +535,7 @@ ALL_CHECKS = [
     check_absorptance_written_to_outer_layers,
     check_heavy_uninsulated_wall_builds,
     check_rejects_study1_params,
+    check_operation_config_reaches_idf,
     check_schedule_count,
     check_hvac_thermostat,
     check_hvac_ideal_loads_count,

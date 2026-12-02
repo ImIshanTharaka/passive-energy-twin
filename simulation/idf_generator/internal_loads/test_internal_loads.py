@@ -11,6 +11,12 @@ on STRUCTURAL invariants:
   - Heating setpoint < cooling setpoint at every time
   - The 8 expected schedules and 4 type limits are present
   - No duplicate names
+  Study 2 (generator v2, item f) - schedules come from config/operation.yaml:
+  - Profiles reproduce the config exactly on every day type
+  - AC available only 08:00-17:30 weekdays / 08:00-13:00 Saturday; off Sunday
+  - Set-points 25/20 C in AC hours; infiltration 0.25 in AC hours, 1.0 outside
+  - No occupants while the AC is unavailable (checked every 15 min)
+  - saturday_mode = off and unoccupied_hvac = setback switch the schedules
 
 Run:
     python tests/test_internal_loads.py
@@ -25,7 +31,13 @@ from pathlib import Path
 # correctly from any working directory.
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+import copy
+import tempfile
+
+import yaml
+
 import idf_generator.internal_loads.internal_loads as IL
+import idf_generator.operation.operation as OP
 TOLERANCE = 1e-6
 
 
@@ -42,7 +54,7 @@ def check_expected_schedules_present():
     expected = {
         "OfficeOccupancy", "OfficeLighting", "OfficeEquipment",
         "OfficeActivity", "HeatingSetpoint", "CoolingSetpoint",
-        "InfiltrationSchedule", "AlwaysOn",
+        "InfiltrationSchedule", "HVACAvailability",
     }
     actual = {s.name for s in loads.schedules}
     assert actual == expected, \
@@ -79,7 +91,7 @@ def check_all_named_refs_resolve():
         loads.heating_setpoint_schedule_name,
         loads.cooling_setpoint_schedule_name,
         loads.infiltration_schedule_name,
-        loads.always_on_schedule_name,
+        loads.hvac_availability_schedule_name,
     ]
     for r in refs:
         loads.schedule_by_name(r)  # raises if missing
@@ -175,34 +187,106 @@ def check_activity_level_positive():
 # ---------- Setpoint consistency ----------
 
 def check_heating_below_cooling():
-    """At all four key values: heating < cooling. (No deadband overlap.)"""
-    assert IL.HEATING_SETPOINT_OCCUPIED < IL.COOLING_SETPOINT_OCCUPIED, \
-        "Heating occupied >= cooling occupied"
-    assert IL.HEATING_SETPOINT_UNOCCUPIED < IL.COOLING_SETPOINT_UNOCCUPIED, \
-        "Heating setback >= cooling setup"
-    # Cross-checks:
-    assert IL.HEATING_SETPOINT_UNOCCUPIED < IL.HEATING_SETPOINT_OCCUPIED, \
-        "Heating setback >= heating occupied"
-    assert IL.COOLING_SETPOINT_UNOCCUPIED > IL.COOLING_SETPOINT_OCCUPIED, \
-        "Cooling setup <= cooling occupied"
-
-
-def check_heating_setpoint_schedule_uses_correct_values():
+    """Heating set-point below cooling at every quarter hour of every day type."""
     loads = IL.build_internal_loads()
     h = loads.schedule_by_name(loads.heating_setpoint_schedule_name)
-    all_values = {iv.value for dp in h.day_patterns for iv in dp.intervals}
-    assert IL.HEATING_SETPOINT_OCCUPIED in all_values, \
-        f"Heating schedule missing occupied setpoint {IL.HEATING_SETPOINT_OCCUPIED}"
-    assert IL.HEATING_SETPOINT_UNOCCUPIED in all_values, \
-        f"Heating schedule missing unoccupied setpoint {IL.HEATING_SETPOINT_UNOCCUPIED}"
-
-
-def check_cooling_setpoint_schedule_uses_correct_values():
-    loads = IL.build_internal_loads()
     c = loads.schedule_by_name(loads.cooling_setpoint_schedule_name)
-    all_values = {iv.value for dp in c.day_patterns for iv in dp.intervals}
-    assert IL.COOLING_SETPOINT_OCCUPIED in all_values
-    assert IL.COOLING_SETPOINT_UNOCCUPIED in all_values
+    for dt in ("Weekdays", "Saturday", "AllOtherDays"):
+        for q in range(96):
+            hr = q / 4
+            assert IL.schedule_value_at(h, dt, hr) < IL.schedule_value_at(c, dt, hr), (dt, hr)
+
+
+def check_setpoints_from_config():
+    """25/20 C during AC hours, setback values outside (Study 2, EEBC s6.3.2.2)."""
+    loads = IL.build_internal_loads()
+    op = loads.operation
+    h = loads.schedule_by_name(loads.heating_setpoint_schedule_name)
+    c = loads.schedule_by_name(loads.cooling_setpoint_schedule_name)
+    assert IL.schedule_value_at(c, "Weekdays", 10.0) == op.cooling_c == 25.0
+    assert IL.schedule_value_at(h, "Weekdays", 10.0) == op.heating_c == 20.0
+    assert IL.schedule_value_at(c, "Weekdays", 20.0) == op.setback_cooling_c
+    assert IL.schedule_value_at(h, "AllOtherDays", 10.0) == op.setback_heating_c
+    assert IL.COOLING_SETPOINT_OCCUPIED == 25.0 and IL.HEATING_SETPOINT_OCCUPIED == 20.0
+
+
+def _avail(loads, dt, hr):
+    return IL.schedule_value_at(loads.schedule_by_name(loads.hvac_availability_schedule_name), dt, hr)
+
+
+def check_ac_available_only_in_office_hours():
+    loads = IL.build_internal_loads()
+    for hr, exp in ((7.75, 0.0), (8.0, 1.0), (12.0, 1.0), (17.25, 1.0), (17.5, 0.0), (23.0, 0.0)):
+        assert _avail(loads, "Weekdays", hr) == exp, ("Weekdays", hr)
+    for hr, exp in ((7.9, 0.0), (8.0, 1.0), (12.9, 1.0), (13.0, 0.0)):
+        assert _avail(loads, "Saturday", hr) == exp, ("Saturday", hr)
+    assert all(_avail(loads, "AllOtherDays", q / 4) == 0.0 for q in range(96))
+    for dt in ("SummerDesignDay", "WinterDesignDay"):
+        assert _avail(loads, dt, 10.0) == 1.0 and _avail(loads, dt, 20.0) == 0.0
+
+
+def check_infiltration_follows_ac():
+    loads = IL.build_internal_loads()
+    inf = loads.schedule_by_name(loads.infiltration_schedule_name)
+    for dt in ("Weekdays", "Saturday", "AllOtherDays"):
+        for q in range(96):
+            on = _avail(loads, dt, q / 4) == 1.0
+            assert IL.schedule_value_at(inf, dt, q / 4) == (0.25 if on else 1.0), (dt, q / 4)
+
+
+def check_no_people_without_ac():
+    loads = IL.build_internal_loads()
+    occ = loads.schedule_by_name(loads.occupancy_schedule_name)
+    for dt in ("Weekdays", "Saturday", "AllOtherDays"):
+        for q in range(96):
+            if IL.schedule_value_at(occ, dt, q / 4) > 0:
+                assert _avail(loads, dt, q / 4) == 1.0, (dt, q / 4)
+
+
+def check_profiles_match_config():
+    loads = IL.build_internal_loads()
+    op = loads.operation
+    for sched_name, prof in (("OfficeOccupancy", "occupancy"), ("OfficeLighting", "lighting"),
+                             ("OfficeEquipment", "equipment")):
+        spec = loads.schedule_by_name(sched_name)
+        for dt, eplus in IL.EPLUS_DAY_TYPES.items():
+            dp = next(d for d in spec.day_patterns if d.day_types == eplus)
+            assert tuple((iv.until_time, iv.value) for iv in dp.intervals) == op.profile(prof, dt), \
+                (sched_name, dt)
+
+
+def check_weekday_people_hours():
+    """Equivalent full-occupancy hours: weekday ~7.7 h (08:30-17:00 at 0.95, lunch 0.5)."""
+    loads = IL.build_internal_loads()
+    occ = loads.schedule_by_name(loads.occupancy_schedule_name)
+    eflh = sum(IL.schedule_value_at(occ, "Weekdays", q / 4) for q in range(96)) / 4
+    assert 7.0 < eflh < 8.0, eflh
+
+
+def _with(mutate):
+    raw = yaml.safe_load(OP.DEFAULT_PATH.read_text())
+    mutate(raw)
+    with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False) as f:
+        yaml.safe_dump(raw, f)
+    return IL.build_internal_loads(OP.load_operation(f.name))
+
+
+def check_saturday_off_mode():
+    loads = _with(lambda r: r.__setitem__("saturday_mode", "off"))
+    for s in loads.schedules:
+        assert not any("Saturday" in dp.day_types for dp in s.day_patterns), s.name
+    assert _avail(loads, "Saturday", 10.0) == 0.0          # falls to AllOtherDays
+    occ = loads.schedule_by_name(loads.occupancy_schedule_name)
+    assert IL.schedule_value_at(occ, "Saturday", 10.0) == 0.0
+
+
+def check_setback_mode_always_available():
+    loads = _with(lambda r: r.__setitem__("unoccupied_hvac", "setback"))
+    for dt in ("Weekdays", "Saturday", "AllOtherDays"):
+        assert all(_avail(loads, dt, q / 4) == 1.0 for q in range(96)), dt
+    c = loads.schedule_by_name(loads.cooling_setpoint_schedule_name)
+    assert IL.schedule_value_at(c, "Weekdays", 22.0) == 30.0
+    assert IL.schedule_value_at(c, "Weekdays", 10.0) == 25.0
 
 
 # ---------- Density values ----------
@@ -228,19 +312,6 @@ def check_doe_density_values():
     assert loads.oa_per_area == 0.0003
 
 
-# ---------- Always-on sanity ----------
-
-def check_always_on_is_actually_constant_1():
-    loads = IL.build_internal_loads()
-    a = loads.schedule_by_name(loads.always_on_schedule_name)
-    # Single day pattern, single interval ending at 24:00 with value 1.0
-    assert len(a.day_patterns) == 1
-    assert a.day_patterns[0].intervals[-1].until_time == "24:00"
-    for dp in a.day_patterns:
-        for iv in dp.intervals:
-            assert iv.value == 1.0
-
-
 # ---------- Runner ----------
 
 ALL_CHECKS = [
@@ -258,11 +329,16 @@ ALL_CHECKS = [
     check_onoff_values_binary,
     check_activity_level_positive,
     check_heating_below_cooling,
-    check_heating_setpoint_schedule_uses_correct_values,
-    check_cooling_setpoint_schedule_uses_correct_values,
+    check_setpoints_from_config,
+    check_ac_available_only_in_office_hours,
+    check_infiltration_follows_ac,
+    check_no_people_without_ac,
+    check_profiles_match_config,
+    check_weekday_people_hours,
+    check_saturday_off_mode,
+    check_setback_mode_always_available,
     check_density_values_positive,
     check_doe_density_values,
-    check_always_on_is_actually_constant_1,
 ]
 
 
@@ -276,9 +352,9 @@ def main():
         try:
             chk()
             print(f"  PASS  {chk.__name__}")
-        except AssertionError as e:
+        except Exception as e:          # noqa: BLE001 - report every failure
             failed += 1
-            print(f"  FAIL  {chk.__name__}: {e}")
+            print(f"  FAIL  {chk.__name__}: {type(e).__name__}: {e}")
     print("=" * 72)
     print(f"RESULTS: {total - failed}/{total} passed, {failed} failed")
     print("=" * 72)

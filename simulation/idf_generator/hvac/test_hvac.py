@@ -151,6 +151,14 @@ def check_system_names_derived_from_zone_names(case):
             f"{s.name} does not match expected pattern for zone {s.zone_name}"
 
 
+def check_availability_follows_office_hours(case):
+    """Study 2 (item f): every system uses HVACAvailability (AC off outside office hours)."""
+    _, loads, hvac = _build(case)
+    for s in hvac.zone_systems:
+        assert s.system_availability_schedule_name == "HVACAvailability" \
+            == loads.hvac_availability_schedule_name, s.system_availability_schedule_name
+
+
 # ---------- Bad inputs ----------
 
 def check_rejects_empty_geometry():
@@ -185,6 +193,7 @@ PER_CASE = [
     check_no_dcv,
     check_oa_method_is_sum,
     check_system_names_derived_from_zone_names,
+    check_availability_follows_office_hours,
 ]
 
 NO_CASE = [check_rejects_empty_geometry]
