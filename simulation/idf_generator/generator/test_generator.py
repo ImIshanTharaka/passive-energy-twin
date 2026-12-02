@@ -47,9 +47,10 @@ def _default_params(**overrides) -> dict:
         "aspect_ratio": 1.5,
         "n_floors": 2,
         "floor_height": 3.5,
-        "wall_r_value": 4.0,
-        "roof_r_value": 7.0,
-        "floor_r_value": 2.5,
+        "wall_u_value": 1.0,
+        "roof_u_value": 0.8,
+        "wall_solar_absorptance": 0.6,
+        "roof_solar_absorptance": 0.4,
         "wall_thermal_mass": 200.0,
         "infiltration_ach": 1.0,
         "wwr_north": 0.3,
@@ -58,7 +59,7 @@ def _default_params(**overrides) -> dict:
         "wwr_west": 0.6,
         "glazing_u": 2.5,
         "glazing_shgc": 0.4,
-        "glazing_vt": 0.3,
+        "vt_shgc_ratio": 1.5,
         "overhang_depth_n": 0.0,
         "overhang_depth_e": 0.5,
         "overhang_depth_s": 1.0,
@@ -108,11 +109,14 @@ def check_window_count():
 
 
 def check_material_count():
-    """10 materials (12 before Decision G1 removed FloorInsulation + GroundSlabConcrete)."""
-    params = _default_params()
-    idf = GEN.build_idf(params, IDD_PATH)
-    mats = idf.idfobjects["Material"]
-    assert len(mats) == 10, f"Expected 10 materials, got {len(mats)}"
+    """12 materials when wall and roof are insulated, 10 when both are uninsulated
+    (generator v2: plaster/screed layers; insulation only where needed)."""
+    idf = GEN.build_idf(_default_params(), IDD_PATH)
+    assert len(idf.idfobjects["Material"]) == 12, len(idf.idfobjects["Material"])
+    idf = GEN.build_idf(_default_params(wall_u_value=3.4, wall_thermal_mass=300.0,
+                                        roof_u_value=4.0), IDD_PATH)
+    names = {m.Name for m in idf.idfobjects["Material"]}
+    assert len(names) == 10 and not names & {"WallInsulation", "RoofInsulation"}, names
 
 
 def check_construction_count():
@@ -128,13 +132,13 @@ def check_construction_count():
 # ---------- Ground floor: F-factor slab (Decision G1) ----------
 
 def check_ground_floor_ffactor_constructions():
-    from idf_generator.construction.constructions import ffactor_for_floor_r
-    params = _default_params(floor_r_value=3.0)
+    from idf_generator.construction.constructions import GROUND_FLOOR_FFACTOR
+    params = _default_params()
     idf = GEN.build_idf(params, IDD_PATH)
     ff = {c.Name: c for c in idf.idfobjects["Construction:FfactorGroundFloor"]}
     assert len(ff) == 5, f"one per ground-floor zone, got {len(ff)}"
     for c in ff.values():
-        assert abs(float(c.FFactor) - ffactor_for_floor_r(3.0)) < 1e-5, c.FFactor
+        assert abs(float(c.FFactor) - GROUND_FLOOR_FFACTOR) < 1e-5, c.FFactor
         assert float(c.Area) > 0
     core = ff["GroundFloor_Zone_F0_Core"]
     assert float(core.PerimeterExposed) == 0.0, "core has no exposed slab edge"
@@ -164,11 +168,32 @@ def check_no_ground_temperature_objects():
                 if s.Outside_Boundary_Condition == "Ground"], "no plain 'Ground' boundaries left"
 
 
-def check_more_floor_insulation_lowers_ffactor():
-    lo = GEN.build_idf(_default_params(floor_r_value=0.5), IDD_PATH)
-    hi = GEN.build_idf(_default_params(floor_r_value=5.0), IDD_PATH)
+def check_slab_fixed_uninsulated():
+    """Item g: the slab is the uninsulated F-0.73 (IP) whatever the design."""
+    a = GEN.build_idf(_default_params(), IDD_PATH)
+    b = GEN.build_idf(_default_params(wall_u_value=0.3, roof_u_value=0.3), IDD_PATH)
     f = lambda idf: float(idf.idfobjects["Construction:FfactorGroundFloor"][0].FFactor)  # noqa: E731
-    assert f(hi) < f(lo), (f(lo), f(hi))
+    assert abs(f(a) - 0.73 * 1.730735) < 1e-5 and f(a) == f(b), (f(a), f(b))
+
+
+def check_absorptance_written_to_outer_layers():
+    """Item a: absorptances reach the IDF on the outer wall and roof layers."""
+    idf = GEN.build_idf(_default_params(wall_solar_absorptance=0.25,
+                                        roof_solar_absorptance=0.85), IDD_PATH)
+    mats = {m.Name: m for m in idf.idfobjects["Material"]}
+    cons = {c.Name: c for c in idf.idfobjects["Construction"]}
+    wall_out = mats[cons["ExteriorWall"].Outside_Layer]
+    roof_out = mats[cons["Roof"].Outside_Layer]
+    assert float(wall_out.Solar_Absorptance) == 0.25 == float(wall_out.Visible_Absorptance)
+    assert float(roof_out.Solar_Absorptance) == 0.85 == float(roof_out.Visible_Absorptance)
+
+
+def check_heavy_uninsulated_wall_builds():
+    """Item b: U 3.5 at mass 400 (refused by Study 1) builds with a 3-layer wall."""
+    idf = GEN.build_idf(_default_params(wall_u_value=3.5, wall_thermal_mass=400.0), IDD_PATH)
+    wall = {c.Name: c for c in idf.idfobjects["Construction"]}["ExteriorWall"]
+    assert wall.Outside_Layer == "ExteriorPlaster" and wall.Layer_2 == "WallMassLayer", wall
+    assert wall.Layer_3 == "InteriorPlaster" and not wall.Layer_4, wall
 
 
 def check_schedule_count():
@@ -270,6 +295,7 @@ def check_glazing_material_created():
     assert len(glaz) == 1
     assert glaz[0].UFactor == 2.5
     assert glaz[0].Solar_Heat_Gain_Coefficient == 0.4
+    assert abs(float(glaz[0].Visible_Transmittance) - 0.6) < 1e-9   # 1.5 x 0.4 (item c)
 
 
 def check_shading_surfaces_created():
@@ -300,6 +326,16 @@ def check_no_shading_when_zero():
 
 
 # ---------- Bad inputs ----------
+
+def check_rejects_study1_params():
+    """An old Study 1 sample row must not be silently accepted."""
+    for old, val in (("wall_r_value", 4.0), ("floor_r_value", 2.5), ("glazing_vt", 0.3)):
+        try:
+            GEN.build_idf(_default_params(**{old: val}), IDD_PATH)
+            raise AssertionError(f"Expected ValueError for {old}")
+        except ValueError as e:
+            assert old in str(e), e
+
 
 def check_rejects_missing_params():
     params = {"floor_area": 5000.0}  # incomplete
@@ -471,7 +507,10 @@ ALL_CHECKS = [
     check_construction_count,
     check_ground_floor_ffactor_constructions,
     check_no_ground_temperature_objects,
-    check_more_floor_insulation_lowers_ffactor,
+    check_slab_fixed_uninsulated,
+    check_absorptance_written_to_outer_layers,
+    check_heavy_uninsulated_wall_builds,
+    check_rejects_study1_params,
     check_schedule_count,
     check_hvac_thermostat,
     check_hvac_ideal_loads_count,

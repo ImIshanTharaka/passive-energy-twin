@@ -11,7 +11,7 @@ Tests verify:
   7. Left fin outward normal = -u_hat of parent wall
   8. Right fin outward normal = +u_hat of parent wall
   9. Overhang & fin counts correct (per non-zero parameters)
- 10. VT clipped to <= SHGC
+ 10. VT = min(vt_shgc_ratio x SHGC, VT_MAX); cap flagged (Study 2, item c)
  11. Bad inputs rejected
 
 Run:
@@ -47,7 +47,7 @@ def _build_geom(case):
 def _build_fen(geom, **overrides):
     defaults = dict(
         wwr_north=0.3, wwr_east=0.4, wwr_south=0.5, wwr_west=0.6,
-        glazing_u=2.5, glazing_shgc=0.4, glazing_vt=0.3,
+        glazing_u=2.5, glazing_shgc=0.4, vt_shgc_ratio=1.5,
         overhang_depth_n=0.0, overhang_depth_e=0.5,
         overhang_depth_s=1.0, overhang_depth_w=1.5,
         sidefin_depth=0.5,
@@ -240,15 +240,24 @@ def check_shading_counts_match_params(case):
 
 # ---------- Glazing constraint ----------
 
-def check_vt_clipped_to_shgc(case):
+def check_vt_from_ratio(case):
+    """VT = ratio x SHGC; above SHGC is allowed (selective low-e glass)."""
     geom = _build_geom(case)
-    fen = _build_fen(geom, glazing_shgc=0.3, glazing_vt=0.6)
-    assert abs(fen.glazing.visible_transmittance - 0.3) < TOLERANCE, \
-        f"VT={fen.glazing.visible_transmittance}, expected clip to 0.3"
-    # And when VT < SHGC, no clipping should occur
-    fen = _build_fen(geom, glazing_shgc=0.6, glazing_vt=0.3)
-    assert abs(fen.glazing.visible_transmittance - 0.3) < TOLERANCE, \
-        f"VT={fen.glazing.visible_transmittance}, expected unchanged 0.3"
+    for shgc, ratio in ((0.35, 2.0), (0.6, 0.8), (0.15, 0.8), (0.4, 1.0)):
+        fen = _build_fen(geom, glazing_shgc=shgc, vt_shgc_ratio=ratio)
+        assert abs(fen.glazing.visible_transmittance - shgc * ratio) < TOLERANCE, \
+            f"VT={fen.glazing.visible_transmittance}, expected {shgc * ratio}"
+        assert not fen.glazing.vt_capped
+    assert _build_fen(geom, glazing_shgc=0.35, vt_shgc_ratio=2.0).glazing.visible_transmittance > 0.35
+
+
+def check_vt_capped_at_max(case):
+    geom = _build_geom(case)
+    fen = _build_fen(geom, glazing_shgc=0.85, vt_shgc_ratio=2.2)     # raw 1.87
+    assert abs(fen.glazing.visible_transmittance - F.VT_MAX) < TOLERANCE, fen.glazing
+    assert fen.glazing.vt_capped
+    fen = _build_fen(geom, glazing_shgc=0.45, vt_shgc_ratio=2.0)     # raw 0.90: not over the cap
+    assert abs(fen.glazing.visible_transmittance - 0.90) < TOLERANCE and not fen.glazing.vt_capped
 
 
 # ---------- Bad inputs ----------
@@ -282,6 +291,28 @@ def check_tiny_shading_not_created():
             assert math.dist(a, b) >= 0.01, (s.name, math.dist(a, b))
 
 
+def check_rejects_bad_vt_ratio():
+    geom = _build_geom((1500.0, 1.0, 1, 3.0))
+    for bad in (0.0, -1.0, 0.29, 2.51):
+        try:
+            _build_fen(geom, vt_shgc_ratio=bad)
+            raise AssertionError(f"Expected ValueError for vt_shgc_ratio={bad}")
+        except ValueError:
+            pass
+
+
+def check_old_glazing_vt_keyword_refused():
+    geom = _build_geom((1500.0, 1.0, 1, 3.0))
+    try:
+        F.build_fenestration(geom, wwr_north=0.3, wwr_east=0.3, wwr_south=0.3, wwr_west=0.3,
+                             glazing_u=2.5, glazing_shgc=0.4, glazing_vt=0.3,
+                             overhang_depth_n=0, overhang_depth_e=0, overhang_depth_s=0,
+                             overhang_depth_w=0, sidefin_depth=0)
+        raise AssertionError("Expected TypeError for the Study 1 keyword glazing_vt")
+    except TypeError:
+        pass
+
+
 def check_rejects_negative_overhang():
     geom = _build_geom((1500.0, 1.0, 1, 3.0))
     try:
@@ -303,13 +334,16 @@ PER_CASE = [
     check_overhang_normal_up,
     check_sidefin_normals_outward,
     check_shading_counts_match_params,
-    check_vt_clipped_to_shgc,
+    check_vt_from_ratio,
+    check_vt_capped_at_max,
 ]
 
 NO_CASE = [
     check_rejects_wwr_out_of_range,
     check_tiny_shading_not_created,
     check_rejects_negative_overhang,
+    check_rejects_bad_vt_ratio,
+    check_old_glazing_vt_keyword_refused,
 ]
 
 

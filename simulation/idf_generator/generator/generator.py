@@ -9,7 +9,8 @@ PUBLIC API
 ----------
     build_idf(params: dict, idd_path: str) -> eppy.modeleditor.IDF
 
-    params: flat dict of all 22 sampled design-space parameters.
+    params: flat dict of all 23 sampled design inputs (generator v2,
+            Study 2; Study 1 names such as wall_r_value are refused).
     idd_path: path to the EnergyPlus IDD file (e.g.,
               '/Applications/EnergyPlus-24-1-0/Energy+.idd').
 
@@ -184,12 +185,13 @@ def build_idf(params: dict[str, Any], idd_path: str) -> IDF:
 
     Parameters
     ----------
-    params : dict with keys matching the 22 design-space parameters:
+    params : dict with keys matching the 23 design inputs (generator v2):
         Geometry:    floor_area, aspect_ratio, n_floors, floor_height
-        Envelope:    wall_r_value, roof_r_value, floor_r_value,
+        Envelope:    wall_u_value, roof_u_value (incl. films),
+                     wall_solar_absorptance, roof_solar_absorptance,
                      wall_thermal_mass, infiltration_ach
         Fenestration: wwr_north, wwr_east, wwr_south, wwr_west,
-                     glazing_u, glazing_shgc, glazing_vt
+                     glazing_u, glazing_shgc, vt_shgc_ratio
         Shading:     overhang_depth_n/e/s/w, sidefin_depth
         Orientation: orientation
     idd_path : path to the Energy+.idd file for the target EnergyPlus
@@ -224,10 +226,11 @@ def build_idf(params: dict[str, Any], idd_path: str) -> IDF:
 
     # --- 3. Constructions ---
     constr = build_constructions(
-        wall_r_value=params["wall_r_value"],
-        roof_r_value=params["roof_r_value"],
-        floor_r_value=params["floor_r_value"],
+        wall_u_value=params["wall_u_value"],
+        roof_u_value=params["roof_u_value"],
         wall_thermal_mass=params["wall_thermal_mass"],
+        wall_solar_absorptance=params["wall_solar_absorptance"],
+        roof_solar_absorptance=params["roof_solar_absorptance"],
     )
     _add_constructions(idf, constr, geom)
 
@@ -240,7 +243,7 @@ def build_idf(params: dict[str, Any], idd_path: str) -> IDF:
         wwr_west=params["wwr_west"],
         glazing_u=params["glazing_u"],
         glazing_shgc=params["glazing_shgc"],
-        glazing_vt=params["glazing_vt"],
+        vt_shgc_ratio=params["vt_shgc_ratio"],
         overhang_depth_n=params["overhang_depth_n"],
         overhang_depth_e=params["overhang_depth_e"],
         overhang_depth_s=params["overhang_depth_s"],
@@ -740,21 +743,38 @@ def _add_outputs(idf: IDF, out: OutputSet) -> None:
 # Validation
 # ============================================================
 
+# Generator v2 (Study 2): the 23 sampled design inputs.
 _REQUIRED_PARAMS = {
     "floor_area", "aspect_ratio", "n_floors", "floor_height",
-    "wall_r_value", "roof_r_value", "floor_r_value",
+    "wall_u_value", "roof_u_value",
+    "wall_solar_absorptance", "roof_solar_absorptance",
     "wall_thermal_mass", "infiltration_ach",
     "wwr_north", "wwr_east", "wwr_south", "wwr_west",
-    "glazing_u", "glazing_shgc", "glazing_vt",
+    "glazing_u", "glazing_shgc", "vt_shgc_ratio",
     "overhang_depth_n", "overhang_depth_e",
     "overhang_depth_s", "overhang_depth_w",
     "sidefin_depth",
     "orientation",
 }
 
+# Study 1 inputs that no longer exist. Passing one means an old sample file
+# is being used with generator v2 - refuse rather than silently ignore it.
+_REMOVED_PARAMS = {
+    "wall_r_value": "use wall_u_value (assembly U incl. films)",
+    "roof_r_value": "use roof_u_value (assembly U incl. films)",
+    "floor_r_value": "ground slab is fixed (uninsulated) in Study 2",
+    "glazing_vt": "VT is derived from vt_shgc_ratio x glazing_shgc",
+}
+
 
 def _validate_params(params: dict[str, Any]) -> None:
-    """Check that all required parameters are present."""
+    """Check that all required parameters are present and no Study 1 input is."""
+    stale = sorted(set(params) & set(_REMOVED_PARAMS))
+    if stale:
+        raise ValueError(
+            "Study 1 parameters are not accepted by generator v2: "
+            + "; ".join(f"{k} ({_REMOVED_PARAMS[k]})" for k in stale)
+        )
     missing = _REQUIRED_PARAMS - set(params.keys())
     if missing:
         raise ValueError(

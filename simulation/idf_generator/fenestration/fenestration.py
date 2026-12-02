@@ -18,12 +18,16 @@ PARAMETERS
   WWR (window-to-wall ratio) per cardinal direction:
       wwr_north, wwr_east, wwr_south, wwr_west   each in [0.10, 0.80]
 
-  Glazing (single value, all facades):
-      glazing_u           [0.8, 5.8]  W/m^2.K   NFRC U-factor
-      glazing_shgc        [0.10, 0.80]          Solar Heat Gain Coefficient
-      glazing_vt          [0.10, 0.80]          Visible Transmittance
-      Physical constraint: VT <= SHGC. Enforced by clipping at construct
-      time (VT_used = min(VT, SHGC)).
+  Glazing (single value, all facades; design ranges live in config):
+      glazing_u           W/m^2.K   NFRC U-factor
+      glazing_shgc        0-1       Solar Heat Gain Coefficient
+      vt_shgc_ratio       0.8-2.2   light-to-solar-gain ratio (LSG) = VT / SHGC
+      VT = min(vt_shgc_ratio * glazing_shgc, VT_MAX)   (Study 2, item c)
+      LSG < 1: tinted/absorbing glass; ~1: clear; ~2: spectrally selective
+      low-e (e.g. VT 0.70 / SHGC 0.35). Sampling the ratio instead of VT
+      keeps every (SHGC, VT) pair physical. VT_MAX = 0.90 (clear single
+      glass ~0.88-0.90). The old Study 1 rule "VT <= SHGC" was wrong:
+      selective glazing has VT > SHGC.
 
   Shading depths:
       overhang_depth_n/e/s/w   each in [0.0, 1.5]  m
@@ -77,8 +81,8 @@ GLAZING (SimpleGlazingSystem)
 ------------------------------
 EnergyPlus's SimpleGlazingSystem accepts U-factor, SHGC, and VT directly
 and infers all other optical properties internally. This matches the
-abstraction level of the design parameters. VT is physically bounded
-above by SHGC (visible light is a subset of solar), so we clip.
+abstraction level of the design parameters. VT matters in Study 2 because
+daylighting controls dim the lights (item d).
 """
 
 from __future__ import annotations
@@ -90,6 +94,13 @@ from typing import TYPE_CHECKING, Literal
 # Shading devices shallower than this are not created (EnergyPlus vertex
 # tolerance is 0.01 m; 2x for margin). See module docstring.
 MIN_SHADING_DEPTH = 0.02    # m
+
+# Upper physical limit of visible transmittance (clear single glazing).
+VT_MAX = 0.90
+# Physical bounds of the light-to-solar-gain ratio accepted here (design
+# range 0.8-2.2 lives in config). ~2.3-2.5 is the practical maximum.
+VT_SHGC_RATIO_MIN = 0.3
+VT_SHGC_RATIO_MAX = 2.5
 
 if TYPE_CHECKING:
     from ..geometry.geometry import BuildingGeometry, Surface
@@ -113,7 +124,8 @@ class GlazingSpec:
     construction_name: str
     u_factor: float                     # W/m^2.K (NFRC, includes air films)
     shgc: float                         # 0..1
-    visible_transmittance: float        # 0..1, clipped to <= shgc
+    visible_transmittance: float        # 0..1 = min(ratio * shgc, VT_MAX)
+    vt_capped: bool = False             # True when VT_MAX bound (diagnostic)
 
 
 @dataclass(frozen=True)
@@ -166,7 +178,7 @@ def build_fenestration(
     wwr_west: float,
     glazing_u: float,
     glazing_shgc: float,
-    glazing_vt: float,
+    vt_shgc_ratio: float,
     overhang_depth_n: float,
     overhang_depth_e: float,
     overhang_depth_s: float,
@@ -187,20 +199,19 @@ def build_fenestration(
     """
     _validate(
         wwr_north, wwr_east, wwr_south, wwr_west,
-        glazing_u, glazing_shgc, glazing_vt,
+        glazing_u, glazing_shgc, vt_shgc_ratio,
         overhang_depth_n, overhang_depth_e, overhang_depth_s, overhang_depth_w,
         sidefin_depth,
     )
 
-    # Apply physical constraint: VT <= SHGC
-    vt_clipped = min(glazing_vt, glazing_shgc)
-
+    vt_raw = vt_shgc_ratio * glazing_shgc
     glazing = GlazingSpec(
         material_name="GlazingMaterial",
         construction_name="WindowConstruction",
         u_factor=glazing_u,
         shgc=glazing_shgc,
-        visible_transmittance=vt_clipped,
+        visible_transmittance=min(vt_raw, VT_MAX),
+        vt_capped=vt_raw > VT_MAX,
     )
 
     wwr_by_dir: dict[CardinalDirection, float] = {
@@ -351,7 +362,7 @@ def _place_window_on_wall(
 
 def _validate(
     wwr_n: float, wwr_e: float, wwr_s: float, wwr_w: float,
-    u: float, shgc: float, vt: float,
+    u: float, shgc: float, ratio: float,
     oh_n: float, oh_e: float, oh_s: float, oh_w: float,
     sf: float,
 ) -> None:
@@ -363,8 +374,9 @@ def _validate(
         raise ValueError(f"glazing_u must be positive, got {u}")
     if not (0.0 < shgc <= 1.0):
         raise ValueError(f"glazing_shgc must be in (0, 1], got {shgc}")
-    if not (0.0 < vt <= 1.0):
-        raise ValueError(f"glazing_vt must be in (0, 1], got {vt}")
+    if not (VT_SHGC_RATIO_MIN <= ratio <= VT_SHGC_RATIO_MAX):
+        raise ValueError(f"vt_shgc_ratio must be in [{VT_SHGC_RATIO_MIN}, "
+                         f"{VT_SHGC_RATIO_MAX}], got {ratio}")
     for name, val in [("overhang_depth_n", oh_n), ("overhang_depth_e", oh_e),
                       ("overhang_depth_s", oh_s), ("overhang_depth_w", oh_w)]:
         if val < 0:
