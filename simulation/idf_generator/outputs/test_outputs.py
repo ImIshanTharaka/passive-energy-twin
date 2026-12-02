@@ -154,6 +154,7 @@ def check_hourly_peak_meters_present():
     keys = {(m.meter_name, m.reporting_frequency) for m in out.meters}
     assert ("Heating:EnergyTransfer", "Hourly") in keys
     assert ("Cooling:EnergyTransfer", "Hourly") in keys
+    assert ("DistrictCooling:Facility", "Hourly") in keys       # Study 2 peak total cooling
 
 
 def check_annual_meters_unchanged_by_peak_meters():
@@ -162,27 +163,81 @@ def check_annual_meters_unchanged_by_peak_meters():
     keys = {(m.meter_name, m.reporting_frequency) for m in out.meters}
     for name in ("Heating:EnergyTransfer", "Cooling:EnergyTransfer"):
         assert (name, "RunPeriod") in keys, name
-    assert len(out.meters) == 6 + 2
+    assert len(out.meters) == 8 + 3
 
 
-def check_only_two_hourly_series_by_default():
+def check_only_three_hourly_series_by_default():
     """Keep the SQL small: nothing else is hourly unless explicitly asked for."""
     out = O.build_outputs()
     hourly = [m for m in out.meters if m.reporting_frequency == "Hourly"]
     hourly += [v for v in out.variables if v.reporting_frequency == "Hourly"]
-    assert len(hourly) == 2, hourly
+    assert len(hourly) == 3, hourly
 
 
 def check_hourly_build_has_no_duplicate_peak_meters():
     out = O.build_outputs(reporting_frequency="Hourly")
     keys = [(m.meter_name, m.reporting_frequency) for m in out.meters]
-    assert len(keys) == len(set(keys)) == 6, keys
+    assert len(keys) == len(set(keys)) == 8, keys
 
 
 def check_all_valid_frequencies_accepted():
     for freq in ["Hourly", "Daily", "Monthly", "RunPeriod", "Annual"]:
         out = O.build_outputs(reporting_frequency=freq)
         assert all(v.reporting_frequency == freq for v in out.variables)
+
+
+# ---------- Study 2 targets (item h) ----------
+
+def check_supply_side_cooling_variables_present():
+    names = {v.variable_name for v in O.build_outputs().variables}
+    for n in ("Zone Ideal Loads Supply Air Total Cooling Energy",
+              "Zone Ideal Loads Supply Air Sensible Cooling Energy",
+              "Zone Ideal Loads Supply Air Latent Cooling Energy",
+              "Zone Ideal Loads Supply Air Total Heating Energy",
+              "Zone Ideal Loads Zone Latent Cooling Energy",
+              "Zone Ideal Loads Outdoor Air Total Cooling Energy",
+              "Zone Lights Electricity Energy"):
+        assert n in names, n
+
+
+def check_system_meters_present():
+    keys = {(m.meter_name, m.reporting_frequency) for m in O.build_outputs().meters}
+    assert ("DistrictCooling:Facility", "RunPeriod") in keys
+    assert ("DistrictHeatingWater:Facility", "RunPeriod") in keys
+
+
+def check_daylighting_variables_follow_switch():
+    on = {v.variable_name for v in O.build_outputs(daylighting=True).variables}
+    off = {v.variable_name for v in O.build_outputs(daylighting=False).variables}
+    dl = {v.variable_name for v in O._DAYLIGHT_VARIABLES}
+    assert dl <= on and not (dl & off), (dl - on, dl & off)
+    assert on - off == dl
+
+
+def check_study2_names_valid_in_idd():
+    """Every requested name appears in the EnergyPlus 24.1 output lists we
+    checked (rdd/mdd of a Colombo smoke run, 2 Dec 2026)."""
+    rdd = {
+        "Zone Ideal Loads Supply Air Total Cooling Energy", "Zone Ideal Loads Supply Air Sensible Cooling Energy",
+        "Zone Ideal Loads Supply Air Latent Cooling Energy", "Zone Ideal Loads Supply Air Total Heating Energy",
+        "Zone Ideal Loads Zone Latent Cooling Energy", "Zone Ideal Loads Outdoor Air Total Cooling Energy",
+        "Zone Lights Electricity Energy", "Daylighting Lighting Power Multiplier",
+        "Daylighting Reference Point 1 Illuminance",
+        "Daylighting Reference Point 1 Daylight Illuminance Setpoint Exceeded Time",
+    }
+    mdd = {"DistrictCooling:Facility", "DistrictHeatingWater:Facility"}
+    out = O.build_outputs()
+    new_vars = {v.variable_name for v in out.variables} - {
+        "Zone Ideal Loads Zone Sensible Heating Energy", "Zone Ideal Loads Zone Sensible Cooling Energy",
+        "Zone Ideal Loads Zone Total Heating Energy", "Zone Ideal Loads Zone Total Cooling Energy",
+        "Zone Mean Air Temperature", "Zone Air Relative Humidity",
+        "Zone Windows Total Transmitted Solar Radiation Energy",
+        "Site Outdoor Air Drybulb Temperature", "Site Direct Solar Radiation Rate per Area"}
+    assert new_vars <= rdd, new_vars - rdd
+    new_meters = {m.meter_name for m in out.meters} - {
+        "Heating:EnergyTransfer", "Cooling:EnergyTransfer", "InteriorLights:Electricity",
+        "InteriorEquipment:Electricity", "Electricity:Facility", "EnergyTransfer:Facility"}
+    assert new_meters <= mdd, new_meters - mdd
 
 
 # ---------- Bad inputs ----------
@@ -220,7 +275,11 @@ ALL_CHECKS = [
     check_rejects_invalid_frequency,
     check_hourly_peak_meters_present,
     check_annual_meters_unchanged_by_peak_meters,
-    check_only_two_hourly_series_by_default,
+    check_only_three_hourly_series_by_default,
+    check_supply_side_cooling_variables_present,
+    check_system_meters_present,
+    check_daylighting_variables_follow_switch,
+    check_study2_names_valid_in_idd,
     check_hourly_build_has_no_duplicate_peak_meters,
 ]
 

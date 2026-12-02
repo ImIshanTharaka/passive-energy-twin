@@ -62,6 +62,7 @@ def check_default_loads_with_agreed_values():
     assert op.unoccupied_hvac == "off" and op.saturday_mode == "half_day"
     assert op.ac_hours == {"weekday": ("08:00", "17:30"), "saturday": ("08:00", "13:00")}
     assert op.daylight_lux == 500.0 and op.daylight_height_m == 0.8
+    assert op.daylight_sensor_depth_fraction == 0.94 and op.daylight_enabled is True
     assert (op.infiltration_ac_on, op.infiltration_ac_off) == (0.25, 1.0)
     assert len(op.sha256) == 64
 
@@ -154,6 +155,19 @@ def check_rejects_unknown_modes():
     _expect_error(lambda r: r.__setitem__("unoccupied_hvac", "standby"), "unoccupied_hvac")
 
 
+def check_daylighting_switch():
+    off = _load_modified(lambda r: r["daylighting"].__setitem__("enabled", False))
+    assert off.daylight_enabled is False
+    _expect_error(lambda r: r["daylighting"].__setitem__("enabled", "yes"), "daylighting.enabled")
+
+
+def check_rejects_sensor_outside_zone():
+    _expect_error(lambda r: r["daylighting"].__setitem__("sensor_depth_fraction", 1.0),
+                  "sensor_depth_fraction")
+    _expect_error(lambda r: r["daylighting"].__setitem__("sensor_depth_fraction", 0.0),
+                  "sensor_depth_fraction")
+
+
 def check_rejects_wrong_schema_and_missing_key():
     _expect_error(lambda r: r["metadata"].__setitem__("schema_version", 2), "schema_version")
     _expect_error(lambda r: r["humidity"].pop("dehumidify_above_rh"), "humidity.dehumidify_above_rh")
@@ -176,6 +190,8 @@ ALL_CHECKS = [
     check_rejects_fraction_out_of_range,
     check_rejects_people_outside_ac_hours,
     check_rejects_unknown_modes,
+    check_rejects_sensor_outside_zone,
+    check_daylighting_switch,
     check_rejects_wrong_schema_and_missing_key,
 ]
 

@@ -64,8 +64,10 @@ class OperationConfig:
     profiles: dict[str, dict[str, Profile]]       # name -> day type -> profile
     infiltration_ac_on: float
     infiltration_ac_off: float
+    daylight_enabled: bool
     daylight_lux: float
     daylight_height_m: float
+    daylight_sensor_depth_fraction: float
     daylight_min_power_fraction: float
     daylight_min_light_fraction: float
     source_path: str
@@ -160,8 +162,11 @@ def _parse(raw: dict[str, Any], src: str, sha: str) -> OperationConfig:
         profiles=profiles,
         infiltration_ac_on=_num(raw, "infiltration", "ac_on", lo=0.0, hi=1.0),
         infiltration_ac_off=_num(raw, "infiltration", "ac_off", lo=0.0, hi=1.0),
+        daylight_enabled=_bool(raw, "daylighting", "enabled"),
         daylight_lux=_num(raw, "daylighting", "illuminance_lux", lo=100.0, hi=2000.0),
         daylight_height_m=_num(raw, "daylighting", "reference_height_m", lo=0.5, hi=1.2),
+        daylight_sensor_depth_fraction=_num(raw, "daylighting", "sensor_depth_fraction",
+                                            lo=0.1, hi=0.95),
         daylight_min_power_fraction=_num(raw, "daylighting", "minimum_input_power_fraction",
                                          lo=0.0, hi=1.0),
         daylight_min_light_fraction=_num(raw, "daylighting", "minimum_light_output_fraction",
@@ -219,6 +224,13 @@ def _get(raw: dict[str, Any], *keys: str) -> Any:
             raise OperationConfigError(f"missing key {'.'.join(keys[:i + 1])}")
         node = node[k]
     return node
+
+
+def _bool(raw: dict[str, Any], *keys: str) -> bool:
+    v = _get(raw, *keys)
+    if not isinstance(v, bool):
+        raise OperationConfigError(f"{'.'.join(keys)} must be true or false, got {v!r}")
+    return v
 
 
 def _num(raw: dict[str, Any], *keys: str, lo: float, hi: float) -> float:

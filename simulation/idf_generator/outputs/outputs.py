@@ -22,8 +22,36 @@ generator.py translates these into:
   Output:SQLite                            (1 total, "SimpleAndTabular")
   OutputControl:Table:Style                (1 total, "HTML")
 
-MAPPING TO PHASE 2 TARGETS
---------------------------
+STUDY 2 TARGET OUTPUTS (generator v2, item h; Dec 2026)
+-------------------------------------------------------
+Plan: claude/Phase2T.2_Execution_Plan.md. With dehumidification on (item e)
+and AC hours only (item f), the cooling the plant really delivers is the
+SUPPLY-SIDE total: zone sensible + zone latent + conditioning of the
+outdoor (fresh) air. Smoke runs: 1.6-2.0 x zone sensible cooling.
+  total_cooling (primary)      <- Zone Ideal Loads Supply Air Total Cooling
+                                  Energy (per zone; summed = the
+                                  DistrictCooling:Facility meter, also
+                                  requested as a cross-check)
+  peak_total_cooling (primary) <- HOURLY DistrictCooling:Facility meter;
+                                  the parser removes AC start-up hours (2T.3)
+  EUI (primary)                <- lights (after dimming) + equipment +
+                                  DistrictCooling + DistrictHeatingWater
+  breakdown / diagnostics      <- Supply Air Sensible/Latent Cooling,
+                                  Zone Latent Cooling, Outdoor Air Total
+                                  Cooling, Supply Air Total Heating,
+                                  Zone Lights Electricity (per zone:
+                                  perimeter vs core lighting)
+  daylighting diagnostics      <- Daylighting Lighting Power Multiplier,
+  (only when daylighting is on)   Reference Point 1 Illuminance and its
+                                  set-point-exceeded time (saturation check).
+                                  Not requested when operation.yaml
+                                  daylighting.enabled is false, because
+                                  EnergyPlus warns about requested
+                                  variables that do not exist.
+
+STUDY 1 MAPPING (kept for reference; the Study 1 targets below are now
+diagnostic columns, not primary targets)
+---------------------------------------
 DECISION (27 Sep 2026): heating/cooling DEMAND means ZONE LOAD - the
 energy the ideal-loads system delivers to the zones to hold setpoint
 (envelope + solar + internal gains). It EXCLUDES conditioning of outdoor
@@ -161,6 +189,17 @@ _STANDARD_VARIABLES: tuple[OutputVariableRequest, ...] = (
     OutputVariableRequest("Zone Ideal Loads Zone Total Heating Energy"),
     OutputVariableRequest("Zone Ideal Loads Zone Total Cooling Energy"),
 
+    # --- Study 2 (item h): supply-side cooling = what the plant delivers ---
+    OutputVariableRequest("Zone Ideal Loads Supply Air Total Cooling Energy"),
+    OutputVariableRequest("Zone Ideal Loads Supply Air Sensible Cooling Energy"),
+    OutputVariableRequest("Zone Ideal Loads Supply Air Latent Cooling Energy"),
+    OutputVariableRequest("Zone Ideal Loads Supply Air Total Heating Energy"),
+    OutputVariableRequest("Zone Ideal Loads Zone Latent Cooling Energy"),
+    OutputVariableRequest("Zone Ideal Loads Outdoor Air Total Cooling Energy"),
+
+    # --- Lighting after daylight dimming, per zone (perimeter vs core) ---
+    OutputVariableRequest("Zone Lights Electricity Energy"),
+
     # --- Zone air state (for unmet-hours validation and diagnostics) ---
     OutputVariableRequest("Zone Mean Air Temperature"),
     OutputVariableRequest("Zone Air Relative Humidity"),
@@ -183,9 +222,20 @@ _STANDARD_METERS: tuple[OutputMeterRequest, ...] = (
     OutputMeterRequest("InteriorLights:Electricity"),
     OutputMeterRequest("InteriorEquipment:Electricity"),
 
+    # --- Ideal-loads SYSTEM energy (supply side, incl. outdoor air) ---
+    OutputMeterRequest("DistrictCooling:Facility"),
+    OutputMeterRequest("DistrictHeatingWater:Facility"),
+
     # --- Whole-building totals (cross-check) ---
     OutputMeterRequest("Electricity:Facility"),
     OutputMeterRequest("EnergyTransfer:Facility"),
+)
+
+# Daylighting diagnostics: requested only when daylighting controls exist.
+_DAYLIGHT_VARIABLES: tuple[OutputVariableRequest, ...] = (
+    OutputVariableRequest("Daylighting Lighting Power Multiplier"),
+    OutputVariableRequest("Daylighting Reference Point 1 Illuminance"),
+    OutputVariableRequest("Daylighting Reference Point 1 Daylight Illuminance Setpoint Exceeded Time"),
 )
 
 # Hourly time series used ONLY for peak loads (Decision T4). Always added,
@@ -193,6 +243,8 @@ _STANDARD_METERS: tuple[OutputMeterRequest, ...] = (
 _PEAK_METERS: tuple[OutputMeterRequest, ...] = (
     OutputMeterRequest("Heating:EnergyTransfer", reporting_frequency="Hourly"),
     OutputMeterRequest("Cooling:EnergyTransfer", reporting_frequency="Hourly"),
+    # Study 2 primary peak: total (supply-side) cooling -> plant size
+    OutputMeterRequest("DistrictCooling:Facility", reporting_frequency="Hourly"),
 )
 
 # Summary reports: predefined tables. Avoid "AllSummary" (too verbose).
@@ -227,6 +279,7 @@ _STANDARD_SUMMARY = OutputTableSummary(
 
 def build_outputs(
     reporting_frequency: ReportingFrequency = "RunPeriod",
+    daylighting: bool = True,
 ) -> OutputSet:
     """
     Build the standard output configuration.
@@ -238,6 +291,9 @@ def build_outputs(
         are always added on top). Default 'RunPeriod' (one annual value
         per simulation). Use 'Hourly' or 'Monthly' only for selected
         runs where time-series outputs are needed.
+    daylighting : request the daylighting diagnostics (only valid when the
+        IDF has Daylighting:Controls; generator passes operation.yaml
+        daylighting.enabled).
 
     Returns
     -------
@@ -254,7 +310,7 @@ def build_outputs(
             key_value=v.key_value,
             reporting_frequency=reporting_frequency,
         )
-        for v in _STANDARD_VARIABLES
+        for v in _STANDARD_VARIABLES + (_DAYLIGHT_VARIABLES if daylighting else ())
     )
     meters = tuple(
         OutputMeterRequest(

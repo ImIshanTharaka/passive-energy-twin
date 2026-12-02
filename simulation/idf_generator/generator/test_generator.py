@@ -360,6 +360,41 @@ def check_dehumidification_in_idf():
         assert z.Humidification_Control_Type == "None"
 
 
+def check_daylighting_in_idf():
+    """Item d: one sensor + continuous-dimming control per perimeter zone; none in the core."""
+    params = _default_params()
+    idf = GEN.build_idf(params, IDD_PATH)
+    pts = idf.idfobjects["Daylighting:ReferencePoint"]
+    ctl = idf.idfobjects["Daylighting:Controls"]
+    n_floors = int(round(params["n_floors"]))
+    assert len(pts) == len(ctl) == 4 * n_floors, (len(pts), len(ctl))
+    zones = {z.Name for z in idf.idfobjects["Zone"]}
+    for c in ctl:
+        assert c.Zone_or_Space_Name in zones and not c.Zone_or_Space_Name.endswith("_Core")
+        assert c.Lighting_Control_Type == "Continuous"
+        assert float(c.Illuminance_Setpoint_at_Reference_Point_1) == 500.0
+        assert float(c.Fraction_of_Lights_Controlled_by_Reference_Point_1) == 1.0
+        assert c.Daylighting_Reference_Point_1_Name in {p.Name for p in pts}
+        # no padded reference-point groups 2..n (EnergyPlus severe error otherwise)
+        assert c.obj[-1] == c.Illuminance_Setpoint_at_Reference_Point_1, c.obj
+        assert len(c.obj) == c.objls.index("Illuminance_Setpoint_at_Reference_Point_1") + 1
+        assert c.Glare_Calculation_Daylighting_Reference_Point_Name == c.Daylighting_Reference_Point_1_Name
+    assert "Daylighting Reference Point 2 Name" not in idf.idfstr()
+
+
+def check_daylighting_switch_off():
+    """operation.yaml daylighting.enabled = false -> no daylighting objects and no
+    daylighting output requests (EnergyPlus would warn about them)."""
+    import dataclasses
+    from idf_generator.operation.operation import default_operation
+    off = dataclasses.replace(default_operation(), daylight_enabled=False)
+    idf = GEN.build_idf(_default_params(), IDD_PATH, operation=off)
+    assert not idf.idfobjects["Daylighting:Controls"]
+    assert not idf.idfobjects["Daylighting:ReferencePoint"]
+    names = {v.Variable_Name for v in idf.idfobjects["Output:Variable"]}
+    assert not any(n.startswith("Daylighting") for n in names), names
+
+
 def check_rejects_study1_params():
     """An old Study 1 sample row must not be silently accepted."""
     for old, val in (("wall_r_value", 4.0), ("floor_r_value", 2.5), ("glazing_vt", 0.3)):
@@ -546,6 +581,8 @@ ALL_CHECKS = [
     check_rejects_study1_params,
     check_operation_config_reaches_idf,
     check_dehumidification_in_idf,
+    check_daylighting_in_idf,
+    check_daylighting_switch_off,
     check_schedule_count,
     check_hvac_thermostat,
     check_hvac_ideal_loads_count,

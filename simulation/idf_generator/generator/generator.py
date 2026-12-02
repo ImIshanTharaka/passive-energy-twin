@@ -66,6 +66,7 @@ from ..fenestration.fenestration import (
 )
 from ..internal_loads.internal_loads import InternalLoadsSet, build_internal_loads
 from ..operation.operation import OperationConfig
+from ..daylighting.daylighting import DaylightingSet, build_daylighting
 from ..hvac.hvac import HVACSet, ThermostatSpec, IdealLoadsZoneSpec, build_hvac
 from ..outputs.outputs import OutputSet, build_outputs
 
@@ -267,8 +268,11 @@ def build_idf(params: dict[str, Any], idd_path: str,
     hvac_set = build_hvac(geom, loads)
     _add_hvac(idf, hvac_set)
 
+    # --- 6b. Daylighting (Study 2, item d): dimming in perimeter zones ---
+    _add_daylighting(idf, build_daylighting(geom, loads.operation))
+
     # --- 7. Outputs ---
-    out = build_outputs()
+    out = build_outputs(daylighting=loads.operation.daylight_enabled)
     _add_outputs(idf, out)
 
     _validate_choices(idf)
@@ -699,6 +703,45 @@ def _add_hvac(idf: IDF, hvac_set: HVACSet) -> None:
             Outdoor_Air_Economizer_Type=sys.economizer_type,
             Heat_Recovery_Type=sys.heat_recovery_type,
         )
+
+
+# ============================================================
+# Step 6b: Daylighting
+# ============================================================
+
+def _add_daylighting(idf: IDF, dl: DaylightingSet) -> None:
+    """Create Daylighting:ReferencePoint and Daylighting:Controls (one per perimeter zone)."""
+    for rp in dl.reference_points:
+        idf.newidfobject(
+            "Daylighting:ReferencePoint",
+            Name=rp.name,
+            Zone_or_Space_Name=rp.zone_name,
+            XCoordinate_of_Reference_Point=rp.x,
+            YCoordinate_of_Reference_Point=rp.y,
+            ZCoordinate_of_Reference_Point=rp.z,
+        )
+    for c in dl.controls:
+        obj = idf.newidfobject(
+            "Daylighting:Controls",
+            Name=c.name,
+            Zone_or_Space_Name=c.zone_name,
+            Daylighting_Method=c.method,
+            Availability_Schedule_Name="",
+            Lighting_Control_Type=c.control_type,
+            Minimum_Input_Power_Fraction_for_Continuous_or_ContinuousOff_Dimming_Control=c.minimum_input_power_fraction,
+            Minimum_Light_Output_Fraction_for_Continuous_or_ContinuousOff_Dimming_Control=c.minimum_light_output_fraction,
+            Glare_Calculation_Daylighting_Reference_Point_Name=c.reference_point_name,
+            Glare_Calculation_Azimuth_Angle_of_View_Direction_Clockwise_from_Zone_yAxis=c.glare_azimuth_deg,
+            Daylighting_Reference_Point_1_Name=c.reference_point_name,
+            Fraction_of_Lights_Controlled_by_Reference_Point_1=c.fraction_controlled,
+            Illuminance_Setpoint_at_Reference_Point_1=c.illuminance_setpoint,
+        )
+        # The object is extensible (reference points 2..n). eppy pads the
+        # later groups with their IDD defaults (fraction 1.0, 500 lux) but
+        # blank point names, which EnergyPlus rejects as a severe error
+        # (smoke run, 2 Dec 2026). Keep only the fields up to point 1.
+        last = obj.objls.index("Illuminance_Setpoint_at_Reference_Point_1")
+        obj.obj = obj.obj[:last + 1]
 
 
 # ============================================================

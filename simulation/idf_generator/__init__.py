@@ -9,7 +9,9 @@ Public API
 Layout
 ------
     geometry/, construction/, fenestration/,
-    internal_loads/, hvac/, outputs/     pure-data spec modules (no eppy)
+    internal_loads/, hvac/, daylighting/,
+    outputs/                             pure-data spec modules (no eppy)
+    operation/                           loader for config/operation.yaml
     generator/                           orchestrator - the ONLY eppy user
 
 build_idf is imported lazily (PEP 562), so importing a spec sub-package

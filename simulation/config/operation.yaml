@@ -82,7 +82,18 @@ infiltration:
 
 # ── Daylighting - item (d) (decision 2T2-D4; EEBC App. 6: 500 lux offices) ──
 daylighting:
+  # true = EEBC 2021 s9.3.4.1 daylight control (mandatory for new buildings;
+  # still uncommon in existing Sri Lankan offices). Training data use true;
+  # the pilot runs false for comparison (decision 2T2-D4, 2 Dec 2026).
+  enabled: true
   illuminance_lux: 500.0
   reference_height_m: 0.8
+  # Sensor distance from the facade as a fraction of the perimeter depth
+  # (4.57 m), at the centre of the zone's length. 0.5 = mid-depth (2.29 m);
+  # 0.94 = back of the zone, next to the core (4.30 m).
+  # Decision 2T2-D4 (Ishan, 2 Dec 2026): 0.94 - the single sensor controls all
+  # the zone's lights, so it sits at the darkest desks; gives conservative
+  # savings (mid-depth saturated at 500 lux in almost all office hours).
+  sensor_depth_fraction: 0.94
   minimum_input_power_fraction: 0.3
   minimum_light_output_fraction: 0.2
