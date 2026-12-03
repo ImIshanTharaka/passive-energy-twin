@@ -75,6 +75,8 @@ from ..outputs.outputs import OutputSet, build_outputs
 # Constants
 # ============================================================
 
+MAX_WARMUP_DAYS = 50                  # decision 2T3-D5 (was 25)
+
 # Minimal IDF seed — eppy requires at least a Version object to
 # initialize. build_idf() overwrites it with the version read from the
 # IDD header, so the IDF always matches the EnergyPlus that runs it.
@@ -311,7 +313,11 @@ def _add_skeleton(idf: IDF, orientation: float) -> None:
         Loads_Convergence_Tolerance_Value=0.04,
         Temperature_Convergence_Tolerance_Value=0.4,
         Solar_Distribution="FullInteriorAndExterior",
-        Maximum_Number_of_Warmup_Days=25,
+        # 50 (was 25), decision 2T3-D5: with the AC off on the warm-up day (1 Jan,
+        # a Sunday) some well-insulated multi-storey designs need > 25 days for
+        # the core zones to converge (2T.3 smoke run: light 5-storey office,
+        # Colombo). Converged results change by < 0.1 %.
+        Maximum_Number_of_Warmup_Days=MAX_WARMUP_DAYS,
         Minimum_Number_of_Warmup_Days=6,
     )
 
@@ -740,8 +746,12 @@ def _add_daylighting(idf: IDF, dl: DaylightingSet) -> None:
         # later groups with their IDD defaults (fraction 1.0, 500 lux) but
         # blank point names, which EnergyPlus rejects as a severe error
         # (smoke run, 2 Dec 2026). Keep only the fields up to point 1.
+        # Trim IN PLACE: eppy's model.dt holds the same list object, and the
+        # batch runner writes the IDF from it (outputtype "nocomment").
+        # Rebinding obj.obj to a new list trimmed only the saveas() output
+        # and left the batch-runner IDF padded (found in 2T.3, 2 Dec 2026).
         last = obj.objls.index("Illuminance_Setpoint_at_Reference_Point_1")
-        obj.obj = obj.obj[:last + 1]
+        del obj.obj[last + 1:]
 
 
 # ============================================================

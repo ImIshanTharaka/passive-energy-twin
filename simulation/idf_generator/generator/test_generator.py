@@ -380,6 +380,15 @@ def check_daylighting_in_idf():
         assert len(c.obj) == c.objls.index("Illuminance_Setpoint_at_Reference_Point_1") + 1
         assert c.Glare_Calculation_Daylighting_Reference_Point_Name == c.Daylighting_Reference_Point_1_Name
     assert "Daylighting Reference Point 2 Name" not in idf.idfstr()
+    # The batch runner writes the IDF with outputtype "nocomment" (from eppy's
+    # model.dt, not the bunch objects): it must be trimmed as well (2T.3 finding).
+    idf.outputtype = "nocomment"
+    text = idf.idfstr()
+    n_fields = ctl[0].objls.index("Illuminance_Setpoint_at_Reference_Point_1")   # excl. the key
+    blocks = [b for b in text.split(";") if b.strip().upper().startswith("DAYLIGHTING:CONTROLS")]
+    assert len(blocks) == len(ctl), len(blocks)
+    for b in blocks:
+        assert b.count(",") == n_fields, (b.count(","), n_fields)
 
 
 def check_daylighting_switch_off():
@@ -525,6 +534,14 @@ def check_sizing_disabled():
     assert not idf.idfobjects["SizingPeriod:DesignDay"], "design days present - revisit sizing"
 
 
+def check_warmup_days():
+    """Decision 2T3-D5: 50 warm-up days (25 failed to converge for an insulated
+    5-storey office with the AC off on the warm-up day); minimum unchanged."""
+    b = GEN.build_idf(_default_params(), IDD_PATH).idfobjects["Building"][0]
+    assert int(b.Maximum_Number_of_Warmup_Days) == GEN.MAX_WARMUP_DAYS == 50, b.Maximum_Number_of_Warmup_Days
+    assert int(b.Minimum_Number_of_Warmup_Days) == 6, b.Minimum_Number_of_Warmup_Days
+
+
 def check_invalid_option_value_rejected_at_build_time():
     """A bad option must fail in Python, not 3,400 times inside EnergyPlus."""
     idf = GEN.build_idf(_default_params(), IDD_PATH)
@@ -563,6 +580,7 @@ ALL_CHECKS = [
     check_summary_reports_requested,
     check_schedules_complete,
     check_sizing_disabled,
+    check_warmup_days,
     check_version_matches_idd,
     check_idd_version_parser,
     check_space_aware_field_names,

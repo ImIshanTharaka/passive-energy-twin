@@ -1,16 +1,20 @@
 """
-test_output_parser.py - Checks for runner/output_parser.py (Sub-task 2.5.3).
+test_output_parser.py - Checks for runner/output_parser.py (Study 2, Phase 2T.3).
 
-Uses the REAL EnergyPlus 24.1 SQL from the smoke run outputs/smoke_orient_000
-(3 floors, 15,000 m2). Failure cases are made by damaging a temporary COPY of
-it (the original is never touched - also checked).
+Uses REAL EnergyPlus 24.1 SQL files made with generator v2 by
+runner/make_smoke_runs.py (outputs/smoke_2T3/, mid-range office, 2 floors, 10,000 m2):
+    colombo_o000, colombo_o090, nuwara_eliya, colombo_nodl (daylighting off).
+Failure cases are made by damaging a temporary COPY (the originals are never
+touched - also checked). The peak rule is also tested on synthetic calendars.
 
 Run:  python runner/test_output_parser.py
+      (first time:  python runner/make_smoke_runs.py)
 """
 
 from __future__ import annotations
 
 import csv
+import datetime as _dt
 import hashlib
 import math
 import shutil
@@ -22,16 +26,22 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from runner import output_parser as O      # noqa: E402
+from runner import output_parser as O                                  # noqa: E402
+from idf_generator.operation import operation as OPM                   # noqa: E402
 
-REAL = ROOT / "outputs" / "smoke_orient_000" / "eplusout.sql"
-REAL_90 = ROOT / "outputs" / "smoke_orient_090" / "eplusout.sql"
+SMOKE = ROOT / "outputs" / "smoke_2T3"
+REAL = SMOKE / "colombo_o000" / "eplusout.sql"
+REAL_90 = SMOKE / "colombo_o090" / "eplusout.sql"
+REAL_NE = SMOKE / "nuwara_eliya" / "eplusout.sql"
+REAL_NODL = SMOKE / "colombo_nodl" / "eplusout.sql"
 _TMP = tempfile.TemporaryDirectory()
+OP = OPM.default_operation()
+PIN_TOL = 0.001                        # relative; Mac and Linux EnergyPlus 24.1.0 builds
 
 
-def copy(name="x.sql") -> Path:
+def copy(name="x.sql", src: Path = REAL) -> Path:
     p = Path(_TMP.name) / name
-    shutil.copy(REAL, p)
+    shutil.copy(src, p)
     return p
 
 
@@ -44,9 +54,9 @@ def damage(sql: str, *params) -> Path:
     return p
 
 
-def expect_error(path: Path, fragment: str):
+def expect_error(path: Path, fragment: str, **kw):
     try:
-        O.parse_sql(path)
+        O.parse_sql(path, **kw)
     except O.OutputError as e:
         assert fragment in str(e), f"error {e!s} lacks {fragment!r}"
         return
@@ -57,190 +67,296 @@ def md5(p: Path) -> str:
     return hashlib.md5(p.read_bytes()).hexdigest()
 
 
+def close(a: float, b: float, rel: float = PIN_TOL) -> bool:
+    return abs(a - b) <= rel * max(abs(b), 1e-9)
+
+
+def operation_with(**ac_hours) -> OPM.OperationConfig:
+    """A temporary operation.yaml with other AC hours (e.g. weekday=("07:00", "17:30"))."""
+    text = OPM.DEFAULT_PATH.read_text()
+    for day, (a, b) in ac_hours.items():
+        old = next(ln for ln in text.splitlines() if ln.strip().startswith(f"{day}:") and "[" in ln
+                   and ln.count('"') == 4)
+        text = text.replace(old, f'  {day}:  ["{a}", "{b}"]', 1)
+    p = Path(_TMP.name) / f"op_{abs(hash(str(ac_hours)))}.yaml"
+    p.write_text(text)
+    return OPM.load_operation(p)
+
+
+# ---------------------------------------------------------------------------
+# Real runs
 # ---------------------------------------------------------------------------
 
 def check_real_run_values():
-    """Pinned values from the smoke run (cross-checked by hand against the ABUPS tables)."""
+    """Pinned values of the Colombo smoke run (2 Dec 2026, EnergyPlus 24.1.0)."""
     r = O.parse_sql(REAL)
-    pinned = {"cond_area_m2": 15000.0, "heat_meter_kwh_m2": 5.083, "cool_meter_kwh_m2": 52.975,
-              "heat_sens_kwh_m2": 5.264, "heat_total_kwh_m2": 6.785, "cool_sens_kwh_m2": 53.036,
-              "cool_total_kwh_m2": 60.652, "lights_kwh_m2": 20.298, "equip_kwh_m2": 28.571,
-              "sys_heat_kwh_m2": 21.960, "sys_cool_kwh_m2": 29.951, "eui_site_kwh_m2": 100.781}
+    pinned = {"cond_area_m2": 10000.0, "cool_supply_total_kwh_m2": 124.345, "cool_supply_sens_kwh_m2": 78.643,
+              "cool_supply_latent_kwh_m2": 45.703, "cool_oa_total_kwh_m2": 38.473,
+              "cool_sens_kwh_m2": 72.029, "sys_cool_kwh_m2": 124.345, "lights_kwh_m2": 14.234,
+              "equip_kwh_m2": 31.408, "eui_site_kwh_m2": 169.986, "peak_cool_steady_w_m2": 57.591,
+              "peak_cool_hourly_w_m2": 110.354, "peak_cool_startup_w_m2": 102.553}
     for k, v in pinned.items():
-        assert abs(r[k] - v) < 1e-3, f"{k}: {r[k]} != {v}"
-    assert (r["n_zones"], r["n_floors"], r["ep_version"]) == (15, 3, "24.1.0")
-    assert O.consistency_problems(r) == []
+        assert close(r[k], v), f"{k}: {r[k]} != {v}"
+    assert (r["n_zones"], r["n_floors"], r["ep_version"]) == (10, 2, "24.1.0")
+    assert (r["peak_cool_steady_at"], r["peak_cool_hourly_at"], r["peak_cool_startup_at"]) == \
+        ("04-24 15", "01-02 09", "04-24 09")
+    assert r["sys_heat_kwh_m2"] == 0.0 and r["heat_supply_total_kwh_m2"] == 0.0
+    assert r["operation_sha256"] == OP.sha256
+    assert O.consistency_problems(r) == [] and O.consistency_warnings(r) == []
 
 
 def check_all_columns_present():
-    r = O.parse_sql(REAL)
-    assert set(O.COLUMNS) - {"run_id"} == set(r), set(O.COLUMNS) ^ (set(r) | {"run_id"})
+    for p in (REAL, REAL_NE, REAL_NODL):
+        r = O.parse_sql(p)
+        public = {k for k in r if not k.startswith("_")}
+        assert set(O.COLUMNS) - {"run_id"} == public, set(O.COLUMNS) ^ (public | {"run_id"})
+
+
+def check_targets_schema():
+    """Schema 2: 3 primary + 6 secondary targets; heating is diagnostic only (2T3-D3)."""
+    assert len(O.TARGETS) == 9 and set(O.TARGETS.values()) <= set(O.COLUMNS)
+    assert O.PRIMARY_TARGETS == ["cooling_total_kwh_m2", "eui_kwh_m2", "peak_cooling_w_m2"]
+    assert O.TARGETS["cooling_total_kwh_m2"] == "cool_supply_total_kwh_m2"          # 2T2-D11
+    assert O.TARGETS["peak_cooling_w_m2"] == "peak_cool_steady_w_m2"               # 2T3-D1
+    assert O.TARGETS["lighting_kwh_m2"] == "lights_kwh_m2" and \
+        O.TARGET_ROLES["lighting_kwh_m2"] == "secondary"                           # 2T3-D4
+    assert all(O.TARGETS[f"zone_cooling_{g}_kwh_m2"] == f"zone_cool_supply_{g}_kwh_m2"
+               for g in O.ZONE_GROUPS)                                             # 2T3-D2
+    assert not any("heat" in t or "heat" in c for t, c in O.TARGETS.items())
+    assert set(O.PRIMARY_TARGETS) | set(O.SECONDARY_TARGETS) == set(O.TARGETS)
 
 
 def check_zone_groups_add_up_to_building():
-    """Area-weighted zone-group cooling must equal the building total exactly."""
+    """Area-weighted zone-group values must equal the building totals exactly."""
     r = O.parse_sql(REAL)
     con = sqlite3.connect(REAL)
     areas = {g: 0.0 for g in O.ZONE_GROUPS}
     for name, a, m in con.execute("SELECT ZoneName, FloorArea, Multiplier FROM Zones"):
         areas[name.split("_")[-1].lower()] += a * m
-    for prefix, building in (("zone_cool_sens", "cool_sens_kwh_m2"), ("zone_heat_sens", "heat_sens_kwh_m2")):
+    con.close()
+    for prefix, building in (("zone_cool_supply", "cool_supply_total_kwh_m2"),
+                             ("zone_cool_sens", "cool_sens_kwh_m2"), ("zone_heat_sens", "heat_sens_kwh_m2")):
         total = sum(r[f"{prefix}_{g}_kwh_m2"] * areas[g] for g in O.ZONE_GROUPS)
-        assert abs(total / sum(areas.values()) / r[building] - 1) < 1e-12, prefix
+        assert abs(total / sum(areas.values()) - r[building]) < 1e-9 * max(r[building], 1), prefix
 
 
-def check_physics_of_smoke_run():
-    r = O.parse_sql(REAL)
-    assert r["cool_total_kwh_m2"] >= r["cool_sens_kwh_m2"] and 0 < r["cool_latent_frac"] < 0.5
-    assert r["zone_cool_sens_core_kwh_m2"] < r["zone_cool_sens_west_kwh_m2"], "core has no solar"
-    assert r["zone_cool_sens_north_kwh_m2"] < r["zone_cool_sens_south_kwh_m2"]
-    assert r["zone_heat_sens_north_kwh_m2"] > r["zone_heat_sens_south_kwh_m2"], "north loses more, south gets sun"
-    assert 50 < r["eui_site_kwh_m2"] < 300
-    assert r["unmet_heat_h"] == 0 and r["unmet_cool_h"] == 0
+def check_physics_of_smoke_runs():
+    c, ne = O.parse_sql(REAL), O.parse_sql(REAL_NE)
+    # supply side includes moisture and outdoor air: well above the Study 1 zone-sensible target
+    assert 1.5 < c["cool_supply_total_kwh_m2"] / c["cool_sens_kwh_m2"] < 2.1
+    assert 0.25 < c["cool_latent_frac"] < 0.5 and ne["cool_latent_frac"] < c["cool_latent_frac"], "humid coast"
+    assert ne["cool_supply_total_kwh_m2"] < 0.5 * c["cool_supply_total_kwh_m2"], "hill country cools less"
+    assert ne["peak_cool_steady_w_m2"] < c["peak_cool_steady_w_m2"]
+    assert c["cool_oa_total_kwh_m2"] > 4 * ne["cool_oa_total_kwh_m2"], "hot humid outdoor air"
+    assert c["zone_cool_supply_core_kwh_m2"] < c["zone_cool_supply_west_kwh_m2"], "core has no solar"
+    assert c["zone_cool_supply_north_kwh_m2"] < c["zone_cool_supply_east_kwh_m2"]
+    for r in (c, ne):
+        assert r["sys_heat_kwh_m2"] == 0.0 and r["peak_cool_hourly_w_m2"] >= r["peak_cool_startup_w_m2"]
+        assert r["cool_outside_ac_frac"] == 0.0, "AC off outside office hours"
+        assert 50 < r["eui_site_kwh_m2"] < 300 and r["unmet_cool_h"] < O.UNMET_COOL_WARN_H
+        assert 0.3 <= r["dl_power_mult_mean"] < 1.0 and r["dl_exceeded_h_mean"] > 0
+        assert r["equip_kwh_m2"] == c["equip_kwh_m2"], "equipment is climate-free"
 
 
 def check_orientation_changes_facade_split_not_totals():
     a, b = O.parse_sql(REAL), O.parse_sql(REAL_90)
-    assert abs(a["lights_kwh_m2"] - b["lights_kwh_m2"]) < 1e-9, "internal loads are orientation-free"
-    assert abs(a["zone_cool_sens_south_kwh_m2"] - b["zone_cool_sens_south_kwh_m2"]) > 1.0
-    assert abs(a["cool_sens_kwh_m2"] - b["cool_sens_kwh_m2"]) / a["cool_sens_kwh_m2"] < 0.05
+    assert abs(a["equip_kwh_m2"] - b["equip_kwh_m2"]) < 1e-9, "equipment is orientation-free"
+    assert abs(a["lights_kwh_m2"] - b["lights_kwh_m2"]) < 0.1, "dimming changes lights only slightly"
+    assert abs(a["zone_cool_supply_south_kwh_m2"] - b["zone_cool_supply_south_kwh_m2"]) > 1.0
+    assert abs(a["cool_supply_total_kwh_m2"] / b["cool_supply_total_kwh_m2"] - 1) < 0.05
 
 
-def check_hourly_peaks_nan_without_hourly_meters():
+def check_daylighting_off_run():
+    on, off = O.parse_sql(REAL), O.parse_sql(REAL_NODL)
+    for col in O.V_DL:
+        assert math.isnan(off[col]) and not math.isnan(on[col]), col
+    assert off["lights_kwh_m2"] > on["lights_kwh_m2"] * 1.1, "dimming saves lighting energy"
+    assert off["cool_supply_total_kwh_m2"] > on["cool_supply_total_kwh_m2"], "less light heat to remove"
+    assert O.consistency_problems(off) == []
+
+
+def check_peak_rule_on_real_run():
+    """Start-up and run-start hours are excluded; the steady peak lies in normal AC hours."""
+    con = sqlite3.connect(REAL)
+    series = O._hourly_series(con, O.V_DCOOL)
+    con.close()
+    labels = O.classify_hours(series, OP)
+    assert len(series) == 8760 and series[0][3] == "Sunday", "run starts on Sunday 1 Jan"
     r = O.parse_sql(REAL)
-    for k in ("peak_heat_hourly_w_m2", "peak_cool_hourly_w_m2", "peak_heat_steady_w_m2",
-              "peak_cool_steady_w_m2"):
-        assert math.isnan(r[k]), k
-    assert r["peak_heat_hourly_at"] == "" and r["peak_cool_steady_at"] == ""
-    assert r["peak_heat_ts_w_m2"] > 0 and r["peak_cool_ts_w_m2"] > 0
+    m, d, h = int(r["peak_cool_steady_at"][:2]), int(r["peak_cool_steady_at"][3:5]), int(r["peak_cool_steady_at"][6:])
+    i = next(k for k, s in enumerate(series) if s[:3] == (m, d, h))
+    assert labels[i] == "ac" and h != 9
+    # the all-hours peak is the 2 January start-up hour (warm-up artefact) - excluded
+    j = next(k for k, s in enumerate(series) if s[:3] == (1, 2, 9))
+    assert labels[j] == "run_start" and r["peak_cool_hourly_at"] == "01-02 09"
+    # every value outside the AC hours is zero (AC off)
+    assert all(s[4] == 0 for s, lab in zip(series, labels) if lab == "off")
+    assert r["peak_cool_startup_w_m2"] > 1.5 * r["peak_cool_steady_w_m2"], "spike >> operating peak"
 
+
+# ---------------------------------------------------------------------------
+# Peak rule on synthetic calendars
+# ---------------------------------------------------------------------------
 
 DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
 
-def add_hourly_meter(p: Path, meter: str, values: list[float], dict_index=90001):
-    """Insert a synthetic Hourly meter (365 x 24 values; day 1 = Monday) into a SQL copy."""
-    con = sqlite3.connect(p)
-    con.execute("INSERT INTO ReportDataDictionary VALUES (?,1,'Sum','Facility','Zone',NULL,?,'Hourly',NULL,'J')",
-                (dict_index, meter))
-    for i, v in enumerate(values):
-        doy, hour = divmod(i, 24)
-        month, day = 1 + doy // 31, 1 + doy % 31          # labels only; need not be a real calendar
-        ti = 100000 + dict_index * 10000 + i
-        con.execute("INSERT OR IGNORE INTO Time (TimeIndex, Month, Day, Hour, Minute, DayType, WarmupFlag) "
-                    "VALUES (?,?,?,?,0,?,0)", (ti, month, day, hour + 1, DAYS[doy % 7]))
-        con.execute("INSERT INTO ReportData (TimeIndex, ReportDataDictionaryIndex, Value) VALUES (?,?,?)",
-                    (ti, dict_index, v))
-    con.commit()
-    con.close()
+def synthetic_year(values: dict | None = None, holidays=(), start=_dt.date(2017, 1, 1)):
+    """365 x 24 hourly rows (month, day, hour_ending, day_type, J); 2017 starts on Sunday.
+    values: {(month, day, hour_ending): J}; every other AC hour = 1.0, non-AC hours 0."""
+    values = values or {}
+    rows = []
+    for n in range(365):
+        date = start + _dt.timedelta(days=n)
+        dt = "Holiday" if (date.month, date.day) in holidays else DAYS[date.weekday()]
+        ac = O._ac_hours(OP.ac_window(O._DAY_TYPE[dt]))
+        for h in range(1, 25):
+            rows.append((date.month, date.day, h, dt, values.get((date.month, date.day, h), 1.0 if h in ac else 0.0)))
+    return rows
 
 
-def annual_j(meter: str) -> float:
+def labels_of(series, keys):
+    lab = O.classify_hours(series, OP)
+    idx = {s[:3]: i for i, s in enumerate(series)}
+    return {k: lab[idx[k]] for k in keys}
+
+
+def check_ac_hours_from_operation_yaml():
+    """AC 08:00-17:30 weekdays -> hours ending 9..18; Saturday 08:00-13:00 -> 9..13; Sunday none."""
+    assert O._ac_hours(OP.ac_window("weekday")) == list(range(9, 19))
+    assert O._ac_hours(OP.ac_window("saturday")) == list(range(9, 14))
+    assert O._ac_hours(OP.ac_window("off_day")) == []
+    assert O._ac_hours((8.5, 17.0)) == list(range(9, 18)), "a half hour counts as an AC hour"
+
+
+def check_startup_hours_excluded_every_ac_day():
+    s = synthetic_year()
+    # Mon 16 Jan, Tue 17 Jan, Sat 21 Jan, Sun 22 Jan, Mon 23 Jan
+    L = labels_of(s, [(1, 16, 9), (1, 16, 10), (1, 16, 11), (1, 17, 9), (1, 17, 10), (1, 21, 9),
+                      (1, 21, 10), (1, 21, 13), (1, 21, 14), (1, 22, 12), (1, 17, 8), (1, 17, 18),
+                      (1, 17, 19)])
+    assert L[(1, 16, 9)] == L[(1, 16, 10)] == "startup", "Monday: 2 start-up hours after Sunday"
+    assert L[(1, 16, 11)] == "ac"
+    assert L[(1, 17, 9)] == "startup" and L[(1, 17, 10)] == "ac", "Tuesday: 1 start-up hour"
+    assert L[(1, 21, 9)] == "startup" and L[(1, 21, 10)] == "ac", "Saturday after Friday: 1 hour"
+    assert L[(1, 21, 13)] == "ac" and L[(1, 21, 14)] == "off", "Saturday AC ends 13:00"
+    assert L[(1, 22, 12)] == "off", "Sunday: AC off"
+    assert L[(1, 17, 8)] == "off" and L[(1, 17, 18)] == "ac" and L[(1, 17, 19)] == "off", "17:00-17:30 is AC"
+
+
+def check_run_start_week_excluded():
+    s = synthetic_year()
+    L = labels_of(s, [(1, 2, 12), (1, 7, 10), (1, 9, 12)])
+    assert L[(1, 2, 12)] == L[(1, 7, 10)] == "run_start" and L[(1, 9, 12)] == "ac"
+    assert O.RUN_START_DAYS == 7
+
+
+def check_day_after_holiday_gets_extra_hour():
+    """Wed 18 Jan a holiday -> Thu 19 Jan is treated like a Monday (2 start-up hours)."""
+    s = synthetic_year(holidays={(1, 18)})
+    L = labels_of(s, [(1, 18, 12), (1, 19, 9), (1, 19, 10), (1, 19, 11), (1, 20, 10)])
+    assert L[(1, 18, 12)] == "off" and L[(1, 19, 9)] == L[(1, 19, 10)] == "startup"
+    assert L[(1, 19, 11)] == "ac" and L[(1, 20, 10)] == "ac"
+
+
+def check_peaks_pick_the_right_hours():
+    spikes = {(1, 2, 12): 99.0,          # run-start week: ignored by steady
+              (3, 6, 9): 50.0,           # Monday start-up (largest start-up)
+              (3, 6, 10): 40.0,          # Monday second hour: excluded
+              (3, 7, 9): 45.0,           # Tuesday start-up
+              (3, 7, 10): 7.0,           # Tuesday second hour: KEPT
+              (5, 10, 16): 6.0}
+    s = synthetic_year(spikes)
+    area = 3600.0                        # J -> W/m2 is J / 3600 / area = J / 1.296e7
+    k = 3600.0 * area
+    pk = O.hourly_peaks([(m, d, h, dt, v * k) for m, d, h, dt, v in s], area, OP)
+    assert pk["hourly"] == (99.0, "01-02 12")
+    assert pk["steady"] == (7.0, "03-07 10")
+    assert pk["startup"] == (50.0, "03-06 09")
+    assert pk["outside_ac_frac"] == 0.0
+    empty = O.hourly_peaks([], area, OP)
+    assert math.isnan(empty["steady"][0]) and empty["steady"][1] == ""
+    zero = O.hourly_peaks([(m, d, h, dt, 0.0) for m, d, h, dt, _ in s], area, OP)
+    assert zero["steady"] == (0.0, "") and zero["outside_ac_frac"] == 0.0
+
+
+def check_rule_follows_operation_yaml():
+    """Moving the AC start to 07:00 moves the start-up hour to hour-ending 08."""
+    op7 = operation_with(weekday=("07:00", "17:30"))
+    assert O._ac_hours(op7.ac_window("weekday"))[0] == 8
+    s = [(m, d, h, dt, 1.0) for m, d, h, dt, _ in synthetic_year()]
+    lab = O.classify_hours(s, op7)
+    idx = {x[:3]: i for i, x in enumerate(s)}
+    assert lab[idx[(1, 17, 8)]] == "startup" and lab[idx[(1, 17, 9)]] == "ac"
+    assert lab[idx[(1, 16, 9)]] == "startup" and lab[idx[(1, 16, 10)]] == "ac"
+
+
+def check_wrong_operation_detected():
+    """Parsing with other office hours than the run used -> cooling 'outside AC hours'.
+    Built with dataclasses.replace: the loader would (rightly) refuse occupants outside
+    the AC hours, but here we only need a parser-side mismatch."""
+    import dataclasses
+    op9 = dataclasses.replace(OP, ac_hours={**OP.ac_hours, "weekday": ("09:00", "17:30")})
+    r = O.parse_sql(REAL, operation=op9)
+    assert r["cool_outside_ac_frac"] > O.OUTSIDE_AC_TOL
+    assert any("outside the AC hours" in p for p in O.consistency_problems(r))
+
+
+def check_unknown_day_type_rejected():
+    s = synthetic_year()
+    s[30 * 24] = s[30 * 24][:3] + ("SummerDesignDay",) + s[30 * 24][4:]
+    try:
+        O.classify_hours(s, OP)
+    except O.OutputError as e:
+        assert "day type" in str(e)
+        return
+    raise AssertionError("unknown day type accepted")
+
+
+# ---------------------------------------------------------------------------
+# Damaged SQL copies
+# ---------------------------------------------------------------------------
+
+def _dict_index(name: str, freq: str) -> int:
     con = sqlite3.connect(REAL)
-    v = con.execute("SELECT SUM(r.Value) FROM ReportData r JOIN ReportDataDictionary d ON "
-                    "r.ReportDataDictionaryIndex = d.ReportDataDictionaryIndex WHERE d.Name=? "
-                    "AND d.ReportingFrequency='Run Period'", (meter,)).fetchone()[0]
+    i = con.execute("SELECT ReportDataDictionaryIndex FROM ReportDataDictionary WHERE Name=? AND "
+                    "ReportingFrequency=?", (name, freq)).fetchone()[0]
     con.close()
-    return v
-
-
-def spiky_year(total: float) -> list[float]:
-    """Shares of the annual total placed in single hours (index = day*24 + hour_ending-1).
-    Excluded (transition): Mon 07 0.30, Mon 08 0.20, Fri 23 0.12, Sat 19 0.08.
-    Kept: Sun 07 0.18 (no setpoint change on Sunday) and Mon 10 0.12."""
-    v = [0.0] * 8760
-    for day, hour_ending, share in ((0, 7, 0.30), (0, 8, 0.20), (4, 23, 0.12), (5, 19, 0.08),
-                                    (6, 7, 0.18), (0, 10, 0.12)):
-        v[day * 24 + hour_ending - 1] = share * total
-    return v
-
-
-def check_hourly_and_steady_peaks():
-    H = annual_j("Heating:EnergyTransfer")
-    p = copy("hourly.sql")
-    add_hourly_meter(p, "Heating:EnergyTransfer", spiky_year(H))
-    r = O.parse_sql(p)
-    area = sum(a * m for a, m in sqlite3.connect(REAL).execute("SELECT FloorArea, Multiplier FROM Zones"))
-    assert abs(r["peak_heat_hourly_w_m2"] / (0.30 * H / 3600 / area) - 1) < 1e-9
-    assert r["peak_heat_hourly_at"] == "01-01 07", r["peak_heat_hourly_at"]
-    assert abs(r["peak_heat_steady_w_m2"] / (0.18 * H / 3600 / area) - 1) < 1e-9, \
-        "Mon 07/08, Fri 23, Sat 19 must be excluded; Sunday 06-07 must NOT be"
-    assert r["peak_heat_steady_at"] == "01-07 07", r["peak_heat_steady_at"]
-    assert math.isnan(r["peak_cool_hourly_w_m2"]) and r["peak_cool_steady_at"] == ""
-    assert abs(r["heat_meter_kwh_m2"] - 5.083) < 1e-3, "hourly rows must not leak into annual sums"
-
-
-def check_transition_rule():
-    T = O.is_transition_hour
-    for d in ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday"):
-        assert T(7, d) and T(8, d) and T(23, d), d
-        assert not T(6, d) and not T(19, d) and not T(22, d), d
-        assert T(9, d) == (d == "Monday"), "3rd recovery hour only after the full-setback Sunday"
-    assert T(7, "Saturday") and T(8, "Saturday") and T(19, "Saturday")
-    assert not T(23, "Saturday") and not T(18, "Saturday")
-    for h in range(1, 25):
-        assert not T(h, "Sunday") and not T(h, "Holiday"), h
-
-
-def check_transition_hours_match_schedules():
-    """The exclusion must follow the generator's setpoint schedules (step at HH:00 ->
-    exclude the hour(s) ending HH+1 [and HH+2 for a morning step-up])."""
-    from idf_generator.internal_loads import internal_loads as IL
-    for sched in (IL._HEATING_SETPOINT_SCHEDULE, IL._COOLING_SETPOINT_SCHEDULE):
-        for pat in sched.day_patterns:
-            steps = [iv.until_time for iv in pat.intervals[:-1]]          # times the value changes
-            if pat.day_types == IL._WEEKDAYS_AND_DESIGN:
-                days, expect = ("Tuesday",), {7, 8, 23}
-            elif pat.day_types == IL._SATURDAY:
-                days, expect = ("Saturday",), {7, 8, 19}
-            else:
-                assert steps == [], f"{sched.name}: unexpected transition on {pat.day_types}"
-                continue
-            up, down = (int(x[:2]) for x in steps)
-            assert expect == {up + 1, up + 2, down + 1}, (sched.name, pat.day_types, steps)
-            for d in days:
-                assert O.TRANSITION_HOURS[d] == expect
-    # Monday = weekday pattern + one extra recovery hour, because the day before
-    # (Sunday, _ALL_OTHER_DAYS) has no occupied period at all
-    sunday = [p for p in IL._HEATING_SETPOINT_SCHEDULE.day_patterns if p.day_types == IL._ALL_OTHER_DAYS][0]
-    assert len(sunday.intervals) == 1, "Sunday must be setback all day for the Monday rule"
-    assert O.TRANSITION_HOURS["Monday"] == O.TRANSITION_HOURS["Tuesday"] | {9}
-
-
-def check_targets_map_to_real_columns():
-    assert set(O.TARGETS.values()) <= set(O.COLUMNS)
-    assert not any(c.startswith("zone_heat") for c in O.TARGETS.values()), "zone heating is diagnostic only"
-    assert O.TARGETS["heating_demand_kwh_m2"] == "heat_sens_kwh_m2"        # T1
-    assert O.TARGETS["peak_cooling_w_m2"] == "peak_cool_steady_w_m2"       # T4
+    return i
 
 
 def check_hourly_must_sum_to_annual():
-    H = annual_j("Heating:EnergyTransfer")
-    p = copy("hourly_bad_sum.sql")
-    add_hourly_meter(p, "Heating:EnergyTransfer", [x * 1.01 for x in spiky_year(H)])
+    i = _dict_index(O.V_DCOOL, "Hourly")
+    p = damage("UPDATE ReportData SET Value = Value * 1.01 WHERE ReportDataDictionaryIndex = ?", i)
     expect_error(p, "sums to")
 
 
 def check_hourly_must_cover_the_year():
-    H = annual_j("Heating:EnergyTransfer")
-    p = copy("hourly_short.sql")
-    add_hourly_meter(p, "Heating:EnergyTransfer", spiky_year(H)[:8000])
+    i = _dict_index(O.V_DCOOL, "Hourly")
+    p = damage("DELETE FROM ReportData WHERE ReportDataDictionaryIndex = ? AND TimeIndex IN "
+               "(SELECT TimeIndex FROM Time WHERE Month = 12)", i)
     expect_error(p, "expected 8760")
 
 
+def check_missing_hourly_cooling_detected():
+    p = damage("DELETE FROM ReportDataDictionary WHERE Name=? AND ReportingFrequency='Hourly'", O.V_DCOOL)
+    expect_error(p, "needed for the peak target")
+
+
 def check_missing_zone_output_detected():
-    p = damage("DELETE FROM ReportDataDictionary WHERE KeyValue='ZONE_F2_WEST IDEAL LOADS AIR SYSTEM' "
-               "AND Name='Zone Ideal Loads Zone Sensible Cooling Energy'")
-    expect_error(p, "14 of 15 zones")
+    p = damage("DELETE FROM ReportDataDictionary WHERE KeyValue='ZONE_F1_WEST IDEAL LOADS AIR SYSTEM' "
+               "AND Name='Zone Ideal Loads Supply Air Total Cooling Energy'")
+    expect_error(p, "9 of 10 zones")
 
 
 def check_missing_meter_detected():
-    p = damage("DELETE FROM ReportDataDictionary WHERE Name='Heating:EnergyTransfer'")
-    expect_error(p, "Heating:EnergyTransfer")
+    p = damage("DELETE FROM ReportDataDictionary WHERE Name=? AND ReportingFrequency='Run Period'", O.V_DHEAT)
+    expect_error(p, O.V_DHEAT)
 
 
 def check_wrong_units_detected():
-    p = damage("UPDATE ReportDataDictionary SET Units='kWh' WHERE Name='Cooling:EnergyTransfer'")
+    p = damage("UPDATE ReportDataDictionary SET Units='kWh' WHERE Name=? AND ReportingFrequency='Run Period'",
+               O.V_DCOOL)
     expect_error(p, "unexpected units")
 
 
@@ -250,7 +366,7 @@ def check_unexpected_zone_name_detected():
 
 
 def check_broken_layout_detected():
-    p = damage("DELETE FROM Zones WHERE ZoneName='ZONE_F2_EAST'")
+    p = damage("DELETE FROM Zones WHERE ZoneName='ZONE_F1_EAST'")
     expect_error(p, "zone layout")
 
 
@@ -267,55 +383,92 @@ def check_missing_or_corrupt_file():
 
 
 def check_original_sql_never_modified():
-    before = md5(REAL)
+    before = {p: md5(p) for p in (REAL, REAL_NE)}
     O.parse_sql(REAL)
-    assert md5(REAL) == before
+    O.parse_sql(REAL_NE)
+    assert {p: md5(p) for p in before} == before
 
 
 def check_consistency_rules_fire():
     r = O.parse_sql(REAL)
-    assert O.consistency_problems({**r, "cool_total_kwh_m2": r["cool_sens_kwh_m2"] - 1})
-    assert O.consistency_problems({**r, "eui_site_kwh_m2": r["eui_site_kwh_m2"] + 5})
-    assert O.consistency_problems({**r, "elec_kwh_m2": r["elec_kwh_m2"] + 5})
-    assert O.consistency_problems({**r, "heat_sens_kwh_m2": -1.0})
+    cases = {
+        "supply vs DistrictCooling": {"sys_cool_kwh_m2": r["sys_cool_kwh_m2"] * 1.01},
+        "sensible + latent": {"cool_supply_latent_kwh_m2": r["cool_supply_latent_kwh_m2"] + 2},
+        "EUI parts": {"eui_site_kwh_m2": r["eui_site_kwh_m2"] + 5},
+        "electric end uses": {"elec_kwh_m2": r["elec_kwh_m2"] + 5},
+        "zone lights": {"_zone_lights_kwh_m2": r["lights_kwh_m2"] + 1},
+        "steady > hourly": {"peak_cool_steady_w_m2": r["peak_cool_hourly_w_m2"] + 1},
+        "no steady peak": {"peak_cool_steady_w_m2": math.nan, "peak_cool_steady_at": ""},
+        "outside AC": {"cool_outside_ac_frac": 0.01},
+        "negative": {"heat_sens_kwh_m2": -1.0},
+        "zone groups zero": {f"zone_cool_supply_{g}_kwh_m2": 0.0 for g in O.ZONE_GROUPS},
+    }
+    for name, change in cases.items():
+        assert O.consistency_problems({**r, **change}), name
+    assert O.consistency_problems(r) == []
+
+
+def check_warnings_fire_but_keep_the_run():
+    r = O.parse_sql(REAL)
+    assert O.consistency_warnings(r) == []
+    w = O.consistency_warnings({**r, "sys_heat_kwh_m2": 2.0, "unmet_cool_h": 25.0})
+    assert len(w) == 2 and "heating" in w[0] and "occupied" in w[1]
+    assert O.consistency_problems({**r, "sys_heat_kwh_m2": 2.0, "eui_site_kwh_m2": r["eui_site_kwh_m2"] + 2.0}) == []
 
 
 def check_batch_parses_only_ok_runs():
     b = Path(_TMP.name) / "batch"
     b.mkdir()
-    for rid in ("r_ok", "r_ok2", "r_broken", "r_failed"):
+    for rid in ("r_ok", "r_ok2", "r_broken", "r_failed", "r_warn"):
         (b / rid).mkdir()
     shutil.copy(REAL, b / "r_ok" / "eplusout.sql")
-    shutil.copy(REAL_90, b / "r_ok2" / "eplusout.sql")
+    shutil.copy(REAL_NODL, b / "r_ok2" / "eplusout.sql")
     (b / "r_broken" / "eplusout.sql").write_bytes(b"x" * 100)
+    shutil.copy(REAL_90, b / "r_warn" / "eplusout.sql")     # 0.17 occupied unmet hours
     with (b / "run_log.csv").open("w", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(["run_id", "status"])
         w.writerows([["r_ok", "ok"], ["r_ok2", "failed"], ["r_ok2", "ok"],     # rerun: latest wins
-                     ["r_broken", "ok"], ["r_failed", "failed"]])
-    results, errors = O.parse_batch(b)
-    assert [r["run_id"] for r in results] == ["r_ok", "r_ok2"]
+                     ["r_broken", "ok"], ["r_failed", "failed"], ["r_warn", "ok"]])
+    saved = O.UNMET_COOL_WARN_H
+    try:
+        O.UNMET_COOL_WARN_H = 0.1                   # all three runs exceed 0.1 occupied h
+        results, errors = O.parse_batch(b)
+    finally:
+        O.UNMET_COOL_WARN_H = saved
+    assert [r["run_id"] for r in results] == ["r_ok", "r_ok2", "r_warn"]
     assert [e["run_id"] for e in errors] == ["r_broken"]
     with (b / "results.csv").open() as fh:
         rows = list(csv.DictReader(fh))
-    assert list(rows[0]) == O.COLUMNS and len(rows) == 2
-    assert rows[0]["peak_heat_hourly_w_m2"] == "", "NaN written as empty"
-    assert abs(float(rows[0]["eui_site_kwh_m2"]) - 100.781) < 1e-3
+    assert list(rows[0]) == O.COLUMNS and len(rows) == 3
+    assert rows[1]["dl_power_mult_mean"] == "", "NaN written as empty"
+    assert close(float(rows[0]["eui_site_kwh_m2"]), 169.986)
+    assert "_zone_lights_kwh_m2" not in rows[0], "internal check value not written"
+    with (b / "results_warnings.csv").open() as fh:
+        warns = list(csv.DictReader(fh))
+    assert [w["run_id"] for w in warns] == ["r_ok", "r_ok2", "r_warn"] and "occupied" in warns[0]["warning"]
 
 
 ALL_CHECKS = [
     check_real_run_values,
     check_all_columns_present,
+    check_targets_schema,
     check_zone_groups_add_up_to_building,
-    check_physics_of_smoke_run,
+    check_physics_of_smoke_runs,
     check_orientation_changes_facade_split_not_totals,
-    check_hourly_peaks_nan_without_hourly_meters,
-    check_hourly_and_steady_peaks,
-    check_transition_rule,
-    check_transition_hours_match_schedules,
-    check_targets_map_to_real_columns,
+    check_daylighting_off_run,
+    check_peak_rule_on_real_run,
+    check_ac_hours_from_operation_yaml,
+    check_startup_hours_excluded_every_ac_day,
+    check_run_start_week_excluded,
+    check_day_after_holiday_gets_extra_hour,
+    check_peaks_pick_the_right_hours,
+    check_rule_follows_operation_yaml,
+    check_wrong_operation_detected,
+    check_unknown_day_type_rejected,
     check_hourly_must_sum_to_annual,
     check_hourly_must_cover_the_year,
+    check_missing_hourly_cooling_detected,
     check_missing_zone_output_detected,
     check_missing_meter_detected,
     check_wrong_units_detected,
@@ -325,6 +478,7 @@ ALL_CHECKS = [
     check_missing_or_corrupt_file,
     check_original_sql_never_modified,
     check_consistency_rules_fire,
+    check_warnings_fire_but_keep_the_run,
     check_batch_parses_only_ok_runs,
 ]
 
@@ -332,11 +486,14 @@ ALL_CHECKS = [
 def main():
     total = failed = 0
     print("=" * 72)
-    print("OUTPUT PARSER (2.5.3) - CHECKS")
+    print("OUTPUT PARSER - TESTS (Study 2, generator v2 smoke runs)")
     print("=" * 72)
-    if not REAL.exists():
-        print(f"  ERROR smoke-run SQL not found: {REAL}")
-        print("RESULTS: 0/1 passed, 1 failed")
+    missing = [p for p in (REAL, REAL_90, REAL_NE, REAL_NODL) if not p.exists()]
+    if missing:
+        for p in missing:
+            print(f"  ERROR smoke-run SQL not found: {p}")
+        print("  -> run:  python runner/make_smoke_runs.py")
+        print(f"RESULTS: 0/1 passed, 1 failed")
         sys.exit(1)
     for chk in ALL_CHECKS:
         total += 1

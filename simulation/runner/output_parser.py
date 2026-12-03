@@ -1,59 +1,74 @@
 #!/usr/bin/env python3
 """
-output_parser.py - Extract the ML targets from an EnergyPlus eplusout.sql (Sub-task 2.5.3).
+output_parser.py - Extract the ML targets from an EnergyPlus eplusout.sql
+(Study 2, Phase 2T.3; plan: claude/Phase2T.3_Execution_Plan.md).
 
-Extracts every candidate definition side by side. The CHOSEN targets (decisions
-T1 and T4, closed 8 Oct 2026 on the 2.5 smoke-run evidence) are listed in
-TARGETS; the other columns are kept as diagnostics for the thesis.
+Generator v2 (Sri Lankan office): ideal-loads AC on only in office hours
+(config/operation.yaml), dehumidification to 65 % RH, daylight dimming.
 
-    T1  demand      = Zone Ideal Loads ZONE SENSIBLE heating/cooling.
-                      "Total" adds moisture carried in by un-dehumidified outdoor air
-                      (Colombo: total heating 10.3 vs sensible 0.76 kWh/m2) - not a
-                      heating/cooling energy, and humidity control is out of scope.
-    T4  peak load   = STEADY-STATE hourly peak: the highest hour of the year excluding
-                      the setpoint-transition hours (TRANSITION_HOURS). Smoke run: the
-                      06:00 recovery lasts ~2 h (Minneapolis 32.8 / 19.4 W/m2 at hours
-                      ending 07 / 08 vs ~5-10 otherwise; all top-50 heating hours end at
-                      07:00), and the hour after an evening setback shows spurious
-                      "heating" from unconditioned outdoor air in hot climates.
-
-    T1  demand definition   (a) Zone Ideal Loads ZONE sensible / total energy   (Decision A: zone load)
-                            (b) Heating:/Cooling:EnergyTransfer meters
-    T4  peak definition     ts      highest 10-min (timestep) rate, SensibleHeatGainSummary -
-                                    dominated by 06:00 setback-recovery spikes (diagnostic only)
-                            hourly  highest hour of the year, hourly Heating:/Cooling:EnergyTransfer
-                            steady  highest hour EXCLUDING the setpoint-transition hours
-                                    (TRANSITION_HOURS)  <- the chosen peak target
-                            hourly/steady need the hourly meters (generator outputs.py, T4);
-                            older IDFs without them give NaN. The pilot picks the target.
-
-COLUMNS (all intensities per m2 of conditioned floor area, from the SQL Zones table)
+TARGETS (schema 2, decisions T-D8, 2T2-D11, 2T3-D1..D4)
 -------
-  cond_area_m2, n_zones, n_floors
-  heat_meter_kwh_m2, cool_meter_kwh_m2                          (b)
-  heat_sens_kwh_m2, heat_total_kwh_m2, cool_sens_kwh_m2, cool_total_kwh_m2   (a)
-  cool_latent_frac              (cool_total - cool_sens) / cool_total
-  lights_kwh_m2, equip_kwh_m2, elec_kwh_m2
-  sys_heat_kwh_m2, sys_cool_kwh_m2  ABUPS End Uses "District Heating Water"/"District Cooling": the
-                                ideal-loads SYSTEM energy, i.e. zone load PLUS outdoor-air (ventilation)
-                                conditioning. Differs from the zone-load targets by design (Decision A).
-  eui_site_kwh_m2               ABUPS Total Site Energy = elec + sys_heat + sys_cool (checked)
-  peak_heat_ts_w_m2, peak_cool_ts_w_m2          timestep peaks, Total Facility
-  peak_{heat,cool}_hourly_w_m2, _hourly_at   hourly peak and when ("MM-DD HH" = hour ENDING at HH:00)
-  peak_{heat,cool}_steady_w_m2, _steady_at   same, recovery hour(s) excluded
-  zone_cool_sens_<core|south|east|north|west>_kwh_m2   sensible cooling per m2 of that zone group,
-                                summed over floors. Façade names are the BUILDING's own sides
-                                (before the 'orientation' rotation).
-  zone_heat_sens_<group>_kwh_m2 same for sensible heating - DIAGNOSTIC (not an ML target): which
-                                facade drives heating in cold climates; web-tool facade view.
-  unmet_heat_h, unmet_cool_h    SystemSummary "Time Setpoint Not Met", Facility (QA, expected ~0)
-  ep_version
+  primary    cooling_total_kwh_m2   SUPPLY-SIDE total cooling: sum over zones of "Zone Ideal
+                                    Loads Supply Air Total Cooling Energy" (= DistrictCooling:
+                                    Facility). Includes moisture removal and outdoor-air
+                                    conditioning - what the AC plant delivers (Colombo smoke:
+                                    1.7 x the Study 1 zone-sensible target).
+             eui_kwh_m2             ABUPS Total Site Energy = lights + equipment + DistrictCooling
+                                    + DistrictHeatingWater (checked).
+             peak_cooling_w_m2      OPERATING peak: highest hourly DistrictCooling:Facility value,
+                                    excluding the AC start-up hours (2T3-D1, below).
+  secondary  lighting_kwh_m2        InteriorLights:Electricity (after daylight dimming).
+             zone_cooling_<g>_kwh_m2  supply-side total cooling of zone group g (core, south,
+                                    east, north, west) per m2 of that group, summed over floors.
+                                    Area-weighted groups add up to cooling_total exactly.
+                                    Facade names are the BUILDING's own sides (before rotation).
+  Heating and peak heating are DIAGNOSTICS (2T3-D3: 0.00 kWh/m2 in every smoke run).
 
-USAGE (from the repository root)
+PEAK RULE (2T3-D1)
+---------
+EnergyPlus labels an hourly value by the hour it ENDS (hour 9 = 08:00-09:00). Excluded:
+  (a) the first AC hour of every AC day - the ideal-loads system has unlimited capacity and
+      removes the heat stored overnight in one hour (Colombo smoke: hour 09 is 40-70 % above
+      the rest of the day; a real plant uses optimum start, EEBC s6.3.3.2.3);
+  (b) the second AC hour on the first AC day after a day with no AC (Monday; also a day after
+      a holiday) - a short tail (Colombo Monday mean 50.2 at hour 10 vs 48.7 at 11);
+  (c) the first RUN_START_DAYS days of the run period - EnergyPlus warms up by repeating
+      1 January (a Sunday, AC off), so the building starts the year hotter than after a normal
+      weekend; the excess fades over ~3 days (light office: 145 W/m2 on 2 Jan vs 79 on 9 Jan).
+AC hours come from config/operation.yaml (OperationConfig.ac_window), never hard-coded, and
+"a day with no AC" is read from the calendar in the SQL itself, so holidays are handled.
+The unfiltered maximum (peak_*_hourly) and the largest start-up hour (peak_cool_startup)
+are kept as diagnostics.
+
+COLUMNS (intensities per m2 of conditioned floor area from the SQL Zones table, unless noted)
+-------
+  identity      run_id, ep_version, operation_sha256, cond_area_m2, n_zones, n_floors
+  cooling       cool_supply_total/_sens/_latent_kwh_m2    Supply Air ... Cooling Energy
+                cool_oa_total_kwh_m2                      Outdoor Air Total Cooling Energy
+                cool_sens/_total_kwh_m2, cool_zone_latent_kwh_m2   Zone ... Cooling (Study 1 defs)
+                cool_latent_frac                          supply latent / supply total
+                sys_cool_kwh_m2                           DistrictCooling:Facility meter
+                cool_meter_kwh_m2                         Cooling:EnergyTransfer meter
+  heating       heat_sens/_total_kwh_m2 (zone), heat_supply_total_kwh_m2,
+                sys_heat_kwh_m2 (DistrictHeatingWater:Facility), heat_meter_kwh_m2
+  electricity   lights_kwh_m2, equip_kwh_m2, elec_kwh_m2
+  energy        eui_site_kwh_m2
+  peaks         peak_cool_{steady,hourly,startup}_w_m2 + _at ("MM-DD HH", hour ENDING at HH:00)
+                peak_heat_{steady,hourly}_w_m2 + _at (hourly Heating:EnergyTransfer)
+                cool_outside_ac_frac   share of annual cooling in non-AC hours (expected 0)
+  zone groups   zone_cool_supply_<g>_kwh_m2 (target), zone_cool_sens_<g>_kwh_m2,
+                zone_heat_sens_<g>_kwh_m2 (diagnostics)
+  daylighting   dl_power_mult_mean, dl_illuminance_mean_lux, dl_exceeded_h_mean
+                (means over the controlled zones; blank when daylighting is off)
+  comfort/QA    rh_mean_pct (whole-year mean over zones, information only),
+                unmet_heat_h, unmet_cool_h (SystemSummary "Time Setpoint Not Met", OCCUPIED hours)
+
+USAGE (from simulation/)
 -----
-  python runner/output_parser.py outputs/smoke_orient_000/eplusout.sql     # one run, printed
-  python runner/output_parser.py outputs/pilot                             # batch -> outputs/pilot/results.csv
-      (only runs logged "ok" in run_log.csv; failures go to results_errors.csv)
+  python runner/output_parser.py outputs/smoke_2T3/colombo_o000/eplusout.sql   # one run, printed
+  python runner/output_parser.py outputs/pilot      # batch -> results.csv, results_errors.csv,
+                                                    #          results_warnings.csv
+      (only runs logged "ok" in run_log.csv are parsed)
 """
 
 from __future__ import annotations
@@ -63,66 +78,89 @@ import math
 import re
 import sqlite3
 import sys
+from collections import OrderedDict
 from pathlib import Path
+from typing import Optional
+
+ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from idf_generator.operation.operation import OperationConfig, default_operation   # noqa: E402
 
 J_PER_KWH = 3.6e6
 ZONE_GROUPS = ("core", "south", "east", "north", "west")
 _ZONE_RE = re.compile(r"^ZONE_F(\d+)_(CORE|SOUTH|EAST|NORTH|WEST)$")
 AREA_TOL = 0.005                       # SQL zone area vs ABUPS conditioned area
 HOURLY_SUM_TOL = 0.001                 # sum of 8,760 hourly values vs annual meter
+SUPPLY_METER_TOL = 0.001               # supply-side total vs DistrictCooling meter
+OUTSIDE_AC_TOL = 0.001                 # max share of annual cooling outside AC hours
 
-# Setpoint-transition hours excluded from the steady-state peak (T4). EnergyPlus
-# labels an hourly value by the hour it ENDS (Hour 7 = 06:00-07:00). Setpoints
-# (internal_loads.py, DOE schedules):
-#   Mon-Fri  setback -> occupied at 06:00, occupied -> setback at 22:00
-#   Sat      setback -> occupied at 06:00, occupied -> setback at 18:00
-#   Sun      setback all day (no transition)
-# Excluded: the 2 hours after the morning step-up (recovery), and the 1 hour
-# after the evening step-down. MONDAY gets a 3rd recovery hour (09): it follows
-# 36 h of setback (Sat 18:00 -> Mon 06:00) instead of 8 h, and the re-run pilot
-# (F-factor slab) showed a decaying heating tail 07 > 08 > 09 > 10 on Mondays in
-# 33 of 35 runs whose steady peak fell at hour 09 (12 Oct 2026). Cooling showed
-# no tail (flat 09-11 plateau), so the rule is driven by heating physics.
-# Must change together with the schedules (test_output_parser checks this).
-_WEEKDAY_TRANSITIONS = frozenset({7, 8, 23})
-AFTER_FULL_SETBACK_DAY_EXTRA = frozenset({9})
-TRANSITION_HOURS: dict[str, frozenset] = {
-    "Monday": _WEEKDAY_TRANSITIONS | AFTER_FULL_SETBACK_DAY_EXTRA,
-    **{d: _WEEKDAY_TRANSITIONS for d in ("Tuesday", "Wednesday", "Thursday", "Friday")},
-    "Saturday": frozenset({7, 8, 19}),
-}
+# Peak rule (2T3-D1)
+STARTUP_HOURS = 1                      # (a) first AC hour of every AC day
+AFTER_OFF_DAY_EXTRA_HOURS = 1          # (b) one more on the first AC day after a day with no AC
+RUN_START_DAYS = 7                     # (c) warm-up artefact at the start of the run period
 
-# Chosen ML targets (T1, T4) -> parser column. Used by 2.7 to build the dataset.
+# Warning thresholds (reported, run kept; 2T3 plan item C)
+HEATING_WARN_KWH_M2 = 1.0              # 2T3-D3: heating expected ~0 at every Sri Lankan station
+UNMET_COOL_WARN_H = 10.0               # occupied hours; ideal loads should meet the set-point
+
+# EnergyPlus day type -> operation.yaml day type
+_DAY_TYPE = {**{d: "weekday" for d in ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday")},
+             "Saturday": "saturday", "Sunday": "off_day", "Holiday": "off_day",
+             "CustomDay1": "off_day", "CustomDay2": "off_day"}
+
+# Chosen ML targets: dataset name -> parser column (schema 2). Used by 2T.7 to build the dataset.
 TARGETS = {
-    "heating_demand_kwh_m2": "heat_sens_kwh_m2",
-    "cooling_demand_kwh_m2": "cool_sens_kwh_m2",
+    "cooling_total_kwh_m2": "cool_supply_total_kwh_m2",
     "eui_kwh_m2": "eui_site_kwh_m2",
-    "peak_heating_w_m2": "peak_heat_steady_w_m2",
     "peak_cooling_w_m2": "peak_cool_steady_w_m2",
-    **{f"zone_cooling_{g}_kwh_m2": f"zone_cool_sens_{g}_kwh_m2"
-       for g in ("core", "south", "east", "north", "west")},
+    "lighting_kwh_m2": "lights_kwh_m2",
+    **{f"zone_cooling_{g}_kwh_m2": f"zone_cool_supply_{g}_kwh_m2" for g in ZONE_GROUPS},
 }
+TARGET_ROLES = {name: ("primary" if name in ("cooling_total_kwh_m2", "eui_kwh_m2", "peak_cooling_w_m2")
+                       else "secondary") for name in TARGETS}
+PRIMARY_TARGETS = [t for t, r in TARGET_ROLES.items() if r == "primary"]
+SECONDARY_TARGETS = [t for t, r in TARGET_ROLES.items() if r == "secondary"]
 
 V_HEAT_METER, V_COOL_METER = "Heating:EnergyTransfer", "Cooling:EnergyTransfer"
+V_DCOOL, V_DHEAT = "DistrictCooling:Facility", "DistrictHeatingWater:Facility"
 V_ELEC, V_LIGHTS, V_EQUIP = "Electricity:Facility", "InteriorLights:Electricity", "InteriorEquipment:Electricity"
-V_IL = "Zone Ideal Loads Zone {} {} Energy"          # .format("Sensible"|"Total", "Heating"|"Cooling")
+V_ZONE = "Zone Ideal Loads Zone {} {} Energy"             # .format("Sensible"|"Total", "Heating"|"Cooling")
+V_SUP_COOL = "Zone Ideal Loads Supply Air {} Cooling Energy"   # Total | Sensible | Latent
+V_SUP_HEAT = "Zone Ideal Loads Supply Air Total Heating Energy"
+V_ZONE_LAT = "Zone Ideal Loads Zone Latent Cooling Energy"
+V_OA_COOL = "Zone Ideal Loads Outdoor Air Total Cooling Energy"
+V_ZONE_LIGHTS = "Zone Lights Electricity Energy"
+V_RH = "Zone Air Relative Humidity"
+V_DL = {"dl_power_mult_mean": "Daylighting Lighting Power Multiplier",
+        "dl_illuminance_mean_lux": "Daylighting Reference Point 1 Illuminance",
+        "dl_exceeded_h_mean": "Daylighting Reference Point 1 Daylight Illuminance Setpoint Exceeded Time"}
 
-COLUMNS = (["run_id", "ep_version", "cond_area_m2", "n_zones", "n_floors",
-            "heat_meter_kwh_m2", "cool_meter_kwh_m2",
-            "heat_sens_kwh_m2", "heat_total_kwh_m2", "cool_sens_kwh_m2", "cool_total_kwh_m2",
-            "cool_latent_frac", "lights_kwh_m2", "equip_kwh_m2", "elec_kwh_m2",
-            "sys_heat_kwh_m2", "sys_cool_kwh_m2", "eui_site_kwh_m2",
-            "peak_heat_ts_w_m2", "peak_cool_ts_w_m2",
-            "peak_heat_hourly_w_m2", "peak_heat_hourly_at", "peak_cool_hourly_w_m2", "peak_cool_hourly_at",
-            "peak_heat_steady_w_m2", "peak_heat_steady_at", "peak_cool_steady_w_m2", "peak_cool_steady_at"]
+COLUMNS = (["run_id", "ep_version", "operation_sha256", "cond_area_m2", "n_zones", "n_floors",
+            "cool_supply_total_kwh_m2", "cool_supply_sens_kwh_m2", "cool_supply_latent_kwh_m2",
+            "cool_oa_total_kwh_m2", "cool_sens_kwh_m2", "cool_total_kwh_m2", "cool_zone_latent_kwh_m2",
+            "cool_latent_frac", "sys_cool_kwh_m2", "cool_meter_kwh_m2",
+            "heat_sens_kwh_m2", "heat_total_kwh_m2", "heat_supply_total_kwh_m2", "sys_heat_kwh_m2",
+            "heat_meter_kwh_m2",
+            "lights_kwh_m2", "equip_kwh_m2", "elec_kwh_m2", "eui_site_kwh_m2",
+            "peak_cool_steady_w_m2", "peak_cool_steady_at", "peak_cool_hourly_w_m2", "peak_cool_hourly_at",
+            "peak_cool_startup_w_m2", "peak_cool_startup_at",
+            "peak_heat_steady_w_m2", "peak_heat_steady_at", "peak_heat_hourly_w_m2", "peak_heat_hourly_at",
+            "cool_outside_ac_frac"]
+           + [f"zone_cool_supply_{g}_kwh_m2" for g in ZONE_GROUPS]
            + [f"zone_cool_sens_{g}_kwh_m2" for g in ZONE_GROUPS]
            + [f"zone_heat_sens_{g}_kwh_m2" for g in ZONE_GROUPS]
-           + ["unmet_heat_h", "unmet_cool_h"])
+           + list(V_DL) + ["rh_mean_pct", "unmet_heat_h", "unmet_cool_h"])
 
 
 class OutputError(Exception):
     """The SQL file is missing something the targets need."""
 
+
+# ---------------------------------------------------------------------------
+# SQL helpers
+# ---------------------------------------------------------------------------
 
 def _connect(path: Path) -> sqlite3.Connection:
     if not path.is_file():
@@ -137,8 +175,8 @@ def _num(s) -> float:
         return math.nan
 
 
-def _runperiod_sum(con, name: str, *, required=True, by_key=False):
-    """Sum of a Run Period variable/meter (J). by_key -> {KeyValue: J}."""
+def _runperiod(con, name: str, *, unit: Optional[str] = "J", required=True) -> dict[str, float]:
+    """{KeyValue: value} of a Run Period variable/meter ({} if absent and not required)."""
     rows = con.execute(
         "SELECT d.KeyValue, d.Units, SUM(r.Value) FROM ReportData r JOIN ReportDataDictionary d "
         "ON r.ReportDataDictionaryIndex = d.ReportDataDictionaryIndex "
@@ -147,10 +185,14 @@ def _runperiod_sum(con, name: str, *, required=True, by_key=False):
     if not rows:
         if required:
             raise OutputError(f"output missing from SQL: '{name}' (Run Period)")
-        return {} if by_key else math.nan
-    if any(u != "J" for _, u, _ in rows):
-        raise OutputError(f"'{name}': unexpected units {sorted({u for _, u, _ in rows})}")
-    return {k: v for k, _, v in rows} if by_key else sum(v for _, _, v in rows)
+        return {}
+    if unit is not None and any(u != unit for _, u, _ in rows):
+        raise OutputError(f"'{name}': unexpected units {sorted({u for _, u, _ in rows})}, expected {unit}")
+    return {(k or "").upper(): v for k, _, v in rows}          # meters have no key (NULL)
+
+
+def _total(con, name: str) -> float:
+    return sum(_runperiod(con, name).values())
 
 
 def _hourly_series(con, name: str) -> list[tuple[int, int, int, str, float]]:
@@ -161,21 +203,6 @@ def _hourly_series(con, name: str) -> list[tuple[int, int, int, str, float]]:
         "JOIN Time t ON r.TimeIndex = t.TimeIndex "
         "WHERE d.Name = ? AND d.ReportingFrequency = 'Hourly' AND COALESCE(t.WarmupFlag, 0) = 0 "
         "ORDER BY r.TimeIndex", (name,)).fetchall()
-
-
-def is_transition_hour(hour_ending: int, day_type: str) -> bool:
-    return hour_ending in TRANSITION_HOURS.get(day_type, ())
-
-
-def hourly_peaks(series, area: float) -> dict:
-    """{'hourly': (W/m2, 'MM-DD HH'), 'steady': (...)}; NaN/'' when the series is empty."""
-    def best(rows):
-        if not rows:
-            return math.nan, ""
-        m, d, h, _, j = max(rows, key=lambda r: r[4])
-        return j / 3600.0 / area, f"{m:02d}-{d:02d} {h:02d}"
-    return {"hourly": best(series),
-            "steady": best([r for r in series if not is_transition_hour(r[2], r[3])])}
 
 
 def _tab(con, report: str, table: str, row: str, col: str, *, report_for="Entire Facility",
@@ -192,7 +219,7 @@ def _tab(con, report: str, table: str, row: str, col: str, *, report_for="Entire
 
 
 def _zones(con) -> dict[str, tuple[str, int, float]]:
-    """{zone: (group, floor_index, area_m2 incl. multiplier)} - validates naming and layout."""
+    """{ZONE: (group, floor_index, area_m2 incl. multiplier)} - validates naming and layout."""
     out = {}
     for name, area, mult in con.execute("SELECT ZoneName, FloorArea, Multiplier FROM Zones"):
         m = _ZONE_RE.match(name.upper())
@@ -207,9 +234,93 @@ def _zones(con) -> dict[str, tuple[str, int, float]]:
     return out
 
 
-def parse_sql(path: str | Path) -> dict:
-    """All target candidates for one run, as a flat dict (keys = COLUMNS minus run_id)."""
+def _per_zone(con, name: str, zones: dict) -> dict[str, float]:
+    """{ZONE: J} for a per-zone ideal-loads variable (key '<ZONE> IDEAL LOADS AIR SYSTEM')."""
+    raw = _runperiod(con, name)
+    out = {}
+    for z in zones:
+        for key in (f"{z} IDEAL LOADS AIR SYSTEM", z):
+            if key in raw:
+                out[z] = raw[key]
+                break
+    if len(out) != len(zones):
+        raise OutputError(f"'{name}' for {len(out)} of {len(zones)} zones")
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Peak rule (2T3-D1)
+# ---------------------------------------------------------------------------
+
+def _ac_hours(window: Optional[tuple[float, float]]) -> list[int]:
+    """Hours ENDING 1..24 that overlap the AC window (start, end) in decimal hours."""
+    if window is None:
+        return []
+    start, end = window
+    return [h for h in range(1, 25) if h - 1 < end and h > start]
+
+
+def classify_hours(series, operation: OperationConfig) -> list[str]:
+    """Label every value of an hourly series: 'ac', 'startup', 'run_start' or 'off'.
+
+    Days are taken in calendar order from the series itself, so a holiday (day type
+    'Holiday') counts as a day with no AC and the day after it gets the extra hour.
+    """
+    days: "OrderedDict[tuple[int, int], list[int]]" = OrderedDict()
+    for i, (m, d, _h, _dt, _v) in enumerate(series):
+        days.setdefault((m, d), []).append(i)
+    labels = ["off"] * len(series)
+    prev_had_ac = True                       # day 1 is inside the run-start exclusion anyway
+    for day_no, idx in enumerate(days.values()):
+        dt = series[idx[0]][3]
+        if dt not in _DAY_TYPE:
+            raise OutputError(f"unexpected day type {dt!r} in the hourly series")
+        ac = _ac_hours(operation.ac_window(_DAY_TYPE[dt]))
+        n_start = STARTUP_HOURS + (0 if prev_had_ac else AFTER_OFF_DAY_EXTRA_HOURS)
+        startup = set(ac[:n_start])
+        for i in idx:
+            h = series[i][2]
+            if h in ac:
+                labels[i] = "run_start" if day_no < RUN_START_DAYS else (
+                    "startup" if h in startup else "ac")
+        prev_had_ac = bool(ac)
+    return labels
+
+
+def hourly_peaks(series, area: float, operation: OperationConfig) -> dict:
+    """{'hourly'|'steady'|'startup': (W/m2, 'MM-DD HH')} and the share outside AC hours.
+
+    NaN / '' when the series is empty or has no value of that kind.
+    """
+    def best(rows):
+        if not rows:
+            return math.nan, ""
+        m, d, h, _, j = max(rows, key=lambda r: r[4])
+        if j <= 0:
+            return 0.0, ""                   # no load of this kind: no time to report
+        return j / 3600.0 / area, f"{m:02d}-{d:02d} {h:02d}"
+    if not series:
+        return {"hourly": best([]), "steady": best([]), "startup": best([]), "outside_ac_frac": math.nan}
+    labels = classify_hours(series, operation)
+    total = sum(r[4] for r in series)
+    outside = sum(r[4] for r, lab in zip(series, labels) if lab == "off")
+    return {"hourly": best(series),
+            "steady": best([r for r, lab in zip(series, labels) if lab == "ac"]),
+            "startup": best([r for r, lab in zip(series, labels) if lab == "startup"]),
+            "outside_ac_frac": outside / total if total > 0 else 0.0}
+
+
+# ---------------------------------------------------------------------------
+# One run
+# ---------------------------------------------------------------------------
+
+def parse_sql(path: str | Path, operation: Optional[OperationConfig] = None) -> dict:
+    """All columns for one run, as a flat dict (keys = COLUMNS minus run_id).
+
+    operation: the OperationConfig the run was generated with (None = config/operation.yaml).
+    """
     path = Path(path)
+    op = operation if operation is not None else default_operation()
     con = _connect(path)
     try:
         zones = _zones(con)
@@ -221,66 +332,84 @@ def parse_sql(path: str | Path) -> dict:
         to_kwh_m2 = lambda j: j / J_PER_KWH / area                                  # noqa: E731
 
         out: dict = {"cond_area_m2": round(area, 3), "n_zones": len(zones),
-                     "n_floors": len({f for _, f, _ in zones.values()})}
+                     "n_floors": len({f for _, f, _ in zones.values()}),
+                     "operation_sha256": op.sha256}
         ver = con.execute("SELECT EnergyPlusVersion FROM Simulations").fetchone()
         m = re.search(r"Version\s+([\d.]+)", ver[0] if ver else "")
         out["ep_version"] = m.group(1) if m else ""
 
-        out["heat_meter_kwh_m2"] = to_kwh_m2(_runperiod_sum(con, V_HEAT_METER))
-        out["cool_meter_kwh_m2"] = to_kwh_m2(_runperiod_sum(con, V_COOL_METER))
-        il = {}
-        for kind in ("Sensible", "Total"):
-            for mode in ("Heating", "Cooling"):
-                per_key = _runperiod_sum(con, V_IL.format(kind, mode), by_key=True)
-                if len(per_key) != len(zones):
-                    raise OutputError(f"'{V_IL.format(kind, mode)}' for {len(per_key)} "
-                                      f"of {len(zones)} zones")
-                il[(kind, mode)] = per_key
-                out[f"{mode[:4].lower()}_{'sens' if kind == 'Sensible' else 'total'}_kwh_m2"] = \
-                    to_kwh_m2(sum(per_key.values()))
-        ct, cs = out["cool_total_kwh_m2"], out["cool_sens_kwh_m2"]
-        out["cool_latent_frac"] = (ct - cs) / ct if ct > 0 else 0.0
+        # -- cooling -------------------------------------------------------
+        sup = {k: _per_zone(con, V_SUP_COOL.format(k), zones) for k in ("Total", "Sensible", "Latent")}
+        out["cool_supply_total_kwh_m2"] = to_kwh_m2(sum(sup["Total"].values()))
+        out["cool_supply_sens_kwh_m2"] = to_kwh_m2(sum(sup["Sensible"].values()))
+        out["cool_supply_latent_kwh_m2"] = to_kwh_m2(sum(sup["Latent"].values()))
+        out["cool_oa_total_kwh_m2"] = to_kwh_m2(sum(_per_zone(con, V_OA_COOL, zones).values()))
+        zone_cs = _per_zone(con, V_ZONE.format("Sensible", "Cooling"), zones)
+        out["cool_sens_kwh_m2"] = to_kwh_m2(sum(zone_cs.values()))
+        out["cool_total_kwh_m2"] = to_kwh_m2(sum(_per_zone(con, V_ZONE.format("Total", "Cooling"), zones).values()))
+        out["cool_zone_latent_kwh_m2"] = to_kwh_m2(sum(_per_zone(con, V_ZONE_LAT, zones).values()))
+        ct = out["cool_supply_total_kwh_m2"]
+        out["cool_latent_frac"] = out["cool_supply_latent_kwh_m2"] / ct if ct > 0 else 0.0
+        out["sys_cool_kwh_m2"] = to_kwh_m2(_total(con, V_DCOOL))
+        out["cool_meter_kwh_m2"] = to_kwh_m2(_total(con, V_COOL_METER))
 
-        out["lights_kwh_m2"] = to_kwh_m2(_runperiod_sum(con, V_LIGHTS))
-        out["equip_kwh_m2"] = to_kwh_m2(_runperiod_sum(con, V_EQUIP))
-        out["elec_kwh_m2"] = to_kwh_m2(_runperiod_sum(con, V_ELEC))
+        # -- heating (diagnostics, 2T3-D3) ---------------------------------
+        zone_hs = _per_zone(con, V_ZONE.format("Sensible", "Heating"), zones)
+        out["heat_sens_kwh_m2"] = to_kwh_m2(sum(zone_hs.values()))
+        out["heat_total_kwh_m2"] = to_kwh_m2(sum(_per_zone(con, V_ZONE.format("Total", "Heating"), zones).values()))
+        out["heat_supply_total_kwh_m2"] = to_kwh_m2(sum(_per_zone(con, V_SUP_HEAT, zones).values()))
+        out["sys_heat_kwh_m2"] = to_kwh_m2(_total(con, V_DHEAT))
+        out["heat_meter_kwh_m2"] = to_kwh_m2(_total(con, V_HEAT_METER))
+
+        # -- electricity and EUI -------------------------------------------
+        out["lights_kwh_m2"] = to_kwh_m2(_total(con, V_LIGHTS))
+        out["equip_kwh_m2"] = to_kwh_m2(_total(con, V_EQUIP))
+        out["elec_kwh_m2"] = to_kwh_m2(_total(con, V_ELEC))
+        out["_zone_lights_kwh_m2"] = to_kwh_m2(sum(_per_zone(con, V_ZONE_LIGHTS, zones).values()))
         site, unit = _tab(con, "AnnualBuildingUtilityPerformanceSummary", "Site and Source Energy",
                           "Total Site Energy", "Energy Per Conditioned Building Area")
         if unit != "MJ/m2":
             raise OutputError(f"ABUPS site energy in {unit!r}, expected MJ/m2")
         out["eui_site_kwh_m2"] = site / 3.6
-        for key, fuel in (("sys_heat_kwh_m2", "District Heating Water"), ("sys_cool_kwh_m2", "District Cooling")):
-            gj, unit = _tab(con, "AnnualBuildingUtilityPerformanceSummary", "End Uses",
-                            "Total End Uses", fuel)
-            if unit != "GJ":
-                raise OutputError(f"ABUPS {fuel} in {unit!r}, expected GJ")
-            out[key] = gj * 1e9 / J_PER_KWH / area
 
-        for mode, col in (("heat", "Heating"), ("cool", "Cooling")):
-            w, _ = _tab(con, "SensibleHeatGainSummary", f"Peak {col} Sensible Heat Gain Components",
-                        "Total Facility", f"HVAC Zone Eq & Other Sensible Air {col}")
-            out[f"peak_{mode}_ts_w_m2"] = abs(w) / area
-            meter = V_HEAT_METER if mode == "heat" else V_COOL_METER
+        # -- peaks (2T3-D1) -------------------------------------------------
+        for mode, meter, annual_col in (("cool", V_DCOOL, "sys_cool_kwh_m2"),
+                                        ("heat", V_HEAT_METER, "heat_meter_kwh_m2")):
             series = _hourly_series(con, meter)
             if series:
                 if len(series) not in (8760, 8784):
                     raise OutputError(f"hourly '{meter}': {len(series)} values, expected 8760")
-                annual = out[f"{mode}_meter_kwh_m2"] * J_PER_KWH * area
+                annual = out[annual_col] * J_PER_KWH * area
                 hsum = sum(r[4] for r in series)
                 if abs(hsum - annual) > HOURLY_SUM_TOL * max(annual, 1.0):
                     raise OutputError(f"hourly '{meter}' sums to {hsum:.4g} J, annual is {annual:.4g} J")
-            for kind, (w, at) in hourly_peaks(series, area).items():
-                out[f"peak_{mode}_{kind}_w_m2"], out[f"peak_{mode}_{kind}_at"] = w, at
+            elif mode == "cool":
+                raise OutputError(f"hourly '{meter}' missing (needed for the peak target)")
+            pk = hourly_peaks(series, area, op)
+            kinds = ("steady", "hourly", "startup") if mode == "cool" else ("steady", "hourly")
+            for kind in kinds:
+                out[f"peak_{mode}_{kind}_w_m2"], out[f"peak_{mode}_{kind}_at"] = pk[kind]
+            if mode == "cool":
+                out["cool_outside_ac_frac"] = pk["outside_ac_frac"]
 
-        for mode, prefix in (("Cooling", "zone_cool_sens"), ("Heating", "zone_heat_sens")):
-            per_zone = il[("Sensible", mode)]
+        # -- zone groups ----------------------------------------------------
+        for prefix, per_zone in (("zone_cool_supply", sup["Total"]), ("zone_cool_sens", zone_cs),
+                                 ("zone_heat_sens", zone_hs)):
             for g in ZONE_GROUPS:
                 names = [z for z, (grp, _, _) in zones.items() if grp == g]
                 g_area = sum(zones[z][2] for z in names)
-                g_j = sum(per_zone[f"{z} IDEAL LOADS AIR SYSTEM"] for z in names)
-                out[f"{prefix}_{g}_kwh_m2"] = g_j / J_PER_KWH / g_area
+                out[f"{prefix}_{g}_kwh_m2"] = sum(per_zone[z] for z in names) / J_PER_KWH / g_area
 
-        for mode, col in (("heat", "During Heating"), ("cool", "During Cooling")):
+        # -- daylighting and humidity (information) ------------------------
+        for col, name in V_DL.items():
+            vals = list(_runperiod(con, name, unit=None, required=False).values())
+            out[col] = sum(vals) / len(vals) if vals else math.nan
+        rh = list(_runperiod(con, V_RH, unit="%", required=False).values())
+        out["rh_mean_pct"] = sum(rh) / len(rh) if rh else math.nan
+
+        # OCCUPIED hours only: with the AC off at night the zones float above 25 C, so the
+        # all-hours count is meaningless (Colombo smoke: 4,686 h all hours, 0.5 h occupied).
+        for mode, col in (("heat", "During Occupied Heating"), ("cool", "During Occupied Cooling")):
             out[f"unmet_{mode}_h"], _ = _tab(con, "SystemSummary", "Time Setpoint Not Met",
                                              "Facility", col, required=False)
         return out
@@ -291,25 +420,59 @@ def parse_sql(path: str | Path) -> dict:
 
 
 def consistency_problems(r: dict) -> list[str]:
-    """Physics/bookkeeping checks that must hold for every valid run."""
+    """Physics/bookkeeping checks that must hold for every valid run (plan item C)."""
     p = []
     for k in COLUMNS:
         v = r.get(k)
         if isinstance(v, float) and not math.isnan(v) and v < -1e-9 and k.endswith(("_m2", "_h")):
             p.append(f"{k} negative ({v})")
-    if r["heat_total_kwh_m2"] + 1e-6 < r["heat_sens_kwh_m2"]:
-        p.append("total heating < sensible heating")
-    if r["cool_total_kwh_m2"] + 1e-6 < r["cool_sens_kwh_m2"]:
-        p.append("total cooling < sensible cooling")
+    # (1) supply-side total = DistrictCooling meter
+    if abs(r["cool_supply_total_kwh_m2"] - r["sys_cool_kwh_m2"]) > SUPPLY_METER_TOL * max(r["sys_cool_kwh_m2"], 1):
+        p.append(f"supply total cooling {r['cool_supply_total_kwh_m2']:.3f} != DistrictCooling "
+                 f"{r['sys_cool_kwh_m2']:.3f}")
+    # (2) supply total = sensible + latent
+    parts = r["cool_supply_sens_kwh_m2"] + r["cool_supply_latent_kwh_m2"]
+    if abs(r["cool_supply_total_kwh_m2"] - parts) > 0.001 * max(r["cool_supply_total_kwh_m2"], 1):
+        p.append(f"supply total cooling {r['cool_supply_total_kwh_m2']:.3f} != sensible + latent ({parts:.3f})")
+    # (3) EUI = electricity + district cooling + district heating
+    eui_parts = r["elec_kwh_m2"] + r["sys_cool_kwh_m2"] + r["sys_heat_kwh_m2"]
+    if abs(r["eui_site_kwh_m2"] - eui_parts) > max(0.005 * r["eui_site_kwh_m2"], 0.05):
+        p.append(f"EUI {r['eui_site_kwh_m2']:.2f} != elec + district cooling + district heating ({eui_parts:.2f})")
+    # (4) electricity = lights + equipment
     if abs(r["elec_kwh_m2"] - r["lights_kwh_m2"] - r["equip_kwh_m2"]) > 0.01 * max(r["elec_kwh_m2"], 1):
         p.append("electricity != lights + equipment (unexpected electric end use)")
-    eui_parts = r["elec_kwh_m2"] + r["sys_heat_kwh_m2"] + r["sys_cool_kwh_m2"]
-    if abs(r["eui_site_kwh_m2"] - eui_parts) > max(0.005 * r["eui_site_kwh_m2"], 0.05):
-        p.append(f"EUI {r['eui_site_kwh_m2']:.2f} != elec + sys heat + sys cool ({eui_parts:.2f})")
-    zone_sum = sum(r[f"zone_cool_sens_{g}_kwh_m2"] for g in ZONE_GROUPS)
-    if zone_sum <= 0 and r["cool_sens_kwh_m2"] > 0:
+    # (5) per-zone lights = InteriorLights meter
+    zl = r.get("_zone_lights_kwh_m2")
+    if zl is not None and abs(zl - r["lights_kwh_m2"]) > 0.001 * max(r["lights_kwh_m2"], 1):
+        p.append(f"zone lights {zl:.3f} != InteriorLights meter {r['lights_kwh_m2']:.3f}")
+    # (7) peaks: steady <= all hours; steady peak exists when there is cooling
+    if r["cool_supply_total_kwh_m2"] > 0:
+        if math.isnan(r["peak_cool_steady_w_m2"]) or r["peak_cool_steady_at"] == "":
+            p.append("no steady cooling peak although there is cooling")
+        elif r["peak_cool_steady_w_m2"] > r["peak_cool_hourly_w_m2"] + 1e-9:
+            p.append("steady cooling peak > all-hours peak")
+    # (7b) no cooling outside AC hours - the run used the same operation.yaml as the parser
+    f = r.get("cool_outside_ac_frac", math.nan)
+    if isinstance(f, float) and not math.isnan(f) and f > OUTSIDE_AC_TOL:
+        p.append(f"{100 * f:.2f} % of cooling outside the AC hours of operation.yaml "
+                 "(run made with other office hours?)")
+    if r["cool_supply_total_kwh_m2"] + 1e-6 < r["cool_supply_sens_kwh_m2"]:
+        p.append("total cooling < sensible cooling")
+    if r["heat_total_kwh_m2"] + 1e-6 < r["heat_sens_kwh_m2"]:
+        p.append("total heating < sensible heating")
+    if sum(r[f"zone_cool_supply_{g}_kwh_m2"] for g in ZONE_GROUPS) <= 0 and r["cool_supply_total_kwh_m2"] > 0:
         p.append("zone cooling all zero but building cooling > 0")
     return p
+
+
+def consistency_warnings(r: dict) -> list[str]:
+    """Unexpected but possible results: the run is kept, the pilot/campaign report shows them."""
+    w = []
+    if r["sys_heat_kwh_m2"] > HEATING_WARN_KWH_M2:
+        w.append(f"heating {r['sys_heat_kwh_m2']:.2f} kWh/m2 (expected ~0, decision 2T3-D3)")
+    if isinstance(r.get("unmet_cool_h"), float) and r["unmet_cool_h"] > UNMET_COOL_WARN_H:
+        w.append(f"cooling set-point not met {r['unmet_cool_h']:.1f} occupied h")
+    return w
 
 
 # ---------------------------------------------------------------------------
@@ -322,8 +485,10 @@ def _fmt(v):
     return v
 
 
-def parse_batch(batch_dir: str | Path) -> tuple[list[dict], list[dict]]:
-    """Parse every run logged 'ok' in <batch>/run_log.csv -> results.csv (+ results_errors.csv)."""
+def parse_batch(batch_dir: str | Path, operation: Optional[OperationConfig] = None
+                ) -> tuple[list[dict], list[dict]]:
+    """Parse every run logged 'ok' in <batch>/run_log.csv -> results.csv
+    (+ results_errors.csv, results_warnings.csv). Returns (results, errors)."""
     batch_dir = Path(batch_dir)
     log = batch_dir / "run_log.csv"
     if not log.exists():
@@ -331,13 +496,16 @@ def parse_batch(batch_dir: str | Path) -> tuple[list[dict], list[dict]]:
     with log.open(newline="") as fh:
         latest = {r["run_id"]: r for r in csv.DictReader(fh)}
     ok_ids = sorted(rid for rid, r in latest.items() if r["status"] == "ok")
-    results, errors = [], []
+    results, errors, warnings = [], [], []
     for rid in ok_ids:
         try:
-            r = {"run_id": rid, **parse_sql(batch_dir / rid / "eplusout.sql")}
+            r = {"run_id": rid, **parse_sql(batch_dir / rid / "eplusout.sql", operation)}
             probs = consistency_problems(r)
             if probs:
                 errors.append({"run_id": rid, "error": "; ".join(probs)})
+            warns = consistency_warnings(r)
+            if warns:
+                warnings.append({"run_id": rid, "warning": "; ".join(warns)})
             results.append(r)
         except OutputError as e:
             errors.append({"run_id": rid, "error": str(e)})
@@ -345,10 +513,12 @@ def parse_batch(batch_dir: str | Path) -> tuple[list[dict], list[dict]]:
         w = csv.DictWriter(fh, fieldnames=COLUMNS)
         w.writeheader()
         w.writerows({k: _fmt(r.get(k, math.nan)) for k in COLUMNS} for r in results)
-    with (batch_dir / "results_errors.csv").open("w", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=["run_id", "error"])
-        w.writeheader()
-        w.writerows(errors)
+    for name, rows, field in (("results_errors.csv", errors, "error"),
+                              ("results_warnings.csv", warnings, "warning")):
+        with (batch_dir / name).open("w", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=["run_id", field])
+            w.writeheader()
+            w.writerows(rows)
     return results, errors
 
 
@@ -363,8 +533,10 @@ def main(argv=None) -> int:
         for k in COLUMNS[1:]:
             v = r[k]
             print(f"  {k:30} {v:12.3f}" if isinstance(v, float) else f"  {k:30} {v!s:>12}")
-        probs = consistency_problems(r)
+        probs, warns = consistency_problems(r), consistency_warnings(r)
         print("consistency: OK" if not probs else "consistency PROBLEMS:\n  " + "\n  ".join(probs))
+        if warns:
+            print("warnings:\n  " + "\n  ".join(warns))
         return 0 if not probs else 1
     results, errors = parse_batch(target)
     print(f"{target}: {len(results)} runs parsed -> results.csv;  {len(errors)} problems -> results_errors.csv")
