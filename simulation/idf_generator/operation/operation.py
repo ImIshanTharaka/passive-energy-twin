@@ -3,9 +3,10 @@ operation.py - Load and validate config/operation.yaml (generator v2, Study 2).
 
 The operation file is the single source of truth for how the office is run:
 set-points, humidity limit, AC hours, occupancy/lighting/equipment profiles,
-infiltration multipliers and daylighting settings. internal_loads.py, hvac.py
-and the daylighting module read an OperationConfig; nothing is hard-coded
-there. Plan: claude/Phase2T.2_Execution_Plan.md (decisions 2T2-D2..D5, D8).
+infiltration multipliers, daylighting settings and the holiday calendar.
+internal_loads.py, hvac.py, the daylighting module and the generator read an
+OperationConfig; nothing is hard-coded there. Plans: claude/Phase2T.2_Execution_Plan.md
+(decisions 2T2-D2..D5, D8); holidays: claude/Study2_Execution_Plan.md (1T-D4).
 
 PUBLIC API
 ----------
@@ -17,6 +18,8 @@ PUBLIC API
     OperationConfig.profile(name, day_type) -> tuple[(until "HH:MM", value)]
     OperationConfig.active_day_types -> ("weekday", "saturday", "off_day")
         or ("weekday", "off_day") when saturday_mode = off
+    OperationConfig.start_weekday -> weekday name of 1 January of the reference year
+    OperationConfig.day_type_of(date) -> "weekday" | "saturday" | "off_day" (holidays off)
 
 Every rule that could silently change results is checked at load time and
 raises OperationConfigError with the offending key.
@@ -24,9 +27,11 @@ raises OperationConfigError with the offending key.
 
 from __future__ import annotations
 
+import calendar
+import datetime as _dt
 import hashlib
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace as _dc_replace
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Optional
@@ -35,7 +40,7 @@ import yaml
 
 DEFAULT_PATH = Path(__file__).resolve().parents[2] / "config" / "operation.yaml"
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2      # 2 (4 Dec 2026): calendar block (reference year + holidays, 1T-D4)
 DAY_TYPES = ("weekday", "saturday", "off_day")
 PROFILE_NAMES = ("occupancy", "lighting", "equipment")
 UNOCCUPIED_MODES = ("off", "setback")
@@ -70,6 +75,8 @@ class OperationConfig:
     daylight_sensor_depth_fraction: float
     daylight_min_power_fraction: float
     daylight_min_light_fraction: float
+    reference_year: int
+    holidays: tuple[tuple[_dt.date, str], ...]    # (date, name), sorted
     source_path: str
     sha256: str
 
@@ -83,6 +90,21 @@ class OperationConfig:
             return None
         start, end = self.ac_hours[day_type]
         return to_hours(start), to_hours(end)
+
+    @property
+    def start_weekday(self) -> str:
+        """Weekday of 1 January of the reference year (RunPeriod start day)."""
+        return calendar.day_name[_dt.date(self.reference_year, 1, 1).weekday()]
+
+    @property
+    def holiday_dates(self) -> tuple[_dt.date, ...]:
+        return tuple(d for d, _ in self.holidays)
+
+    def day_type_of(self, day: _dt.date) -> str:
+        """Day type of a calendar day: holidays and Sundays are off days."""
+        if day in self.holiday_dates or day.weekday() == 6:
+            return "off_day"
+        return "saturday" if day.weekday() == 5 else "weekday"
 
     def profile(self, name: str, day_type: str) -> Profile:
         """Profile used on that day; Saturday follows off_day when saturday_mode = off."""
@@ -171,10 +193,56 @@ def _parse(raw: dict[str, Any], src: str, sha: str) -> OperationConfig:
                                          lo=0.0, hi=1.0),
         daylight_min_light_fraction=_num(raw, "daylighting", "minimum_light_output_fraction",
                                          lo=0.0, hi=1.0),
+        reference_year=_reference_year(raw),
+        holidays=(),
         source_path=src, sha256=sha,
     )
+    cfg = _with_holidays(cfg, raw)
     _check_people_only_when_ac_on(cfg)
     return cfg
+
+
+def _reference_year(raw: dict[str, Any]) -> int:
+    y = _get(raw, "calendar", "reference_year")
+    if isinstance(y, bool) or not isinstance(y, int) or not 1990 <= y <= 2100:
+        raise OperationConfigError(f"calendar.reference_year must be an integer year, got {y!r}")
+    if calendar.isleap(y):
+        # TMYx weather files have 365 days; a leap reference year would shift
+        # every holiday after 28 Feb by one day.
+        raise OperationConfigError(f"calendar.reference_year {y} is a leap year; use a 365-day year")
+    return y
+
+
+def _with_holidays(cfg: OperationConfig, raw: dict[str, Any]) -> OperationConfig:
+    """Parse calendar.holidays: a list of {date: YYYY-MM-DD, name: text}."""
+    items = _get(raw, "calendar", "holidays")
+    if not isinstance(items, list):
+        raise OperationConfigError("calendar.holidays must be a list (may be empty)")
+    out: list[tuple[_dt.date, str]] = []
+    for it in items:
+        if not (isinstance(it, dict) and set(it) == {"date", "name"}):
+            raise OperationConfigError(f"calendar.holidays entry {it!r} must have exactly date and name")
+        d, name = it["date"], it["name"]
+        if isinstance(d, str):
+            try:
+                d = _dt.date.fromisoformat(d)
+            except ValueError:
+                raise OperationConfigError(f"calendar.holidays: {it['date']!r} is not YYYY-MM-DD") from None
+        if isinstance(d, _dt.datetime) or not isinstance(d, _dt.date):
+            raise OperationConfigError(f"calendar.holidays: {it['date']!r} is not a date")
+        if not isinstance(name, str) or not name.strip():
+            raise OperationConfigError(f"calendar.holidays {d}: name must be non-empty text")
+        if d.year != cfg.reference_year:
+            raise OperationConfigError(
+                f"calendar.holidays {d}: not in the reference year {cfg.reference_year}")
+        if d.weekday() == 6:
+            raise OperationConfigError(f"calendar.holidays {d} ({name}) is a Sunday - already an off day")
+        if any(d == prev for prev, _ in out):
+            raise OperationConfigError(f"calendar.holidays {d} listed twice (merge the names)")
+        out.append((d, name.strip()))
+    if out != sorted(out):
+        raise OperationConfigError("calendar.holidays must be in date order")
+    return _dc_replace(cfg, holidays=tuple(out))
 
 
 def _check_people_only_when_ac_on(cfg: OperationConfig) -> None:

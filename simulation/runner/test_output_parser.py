@@ -88,18 +88,19 @@ def operation_with(**ac_hours) -> OPM.OperationConfig:
 # ---------------------------------------------------------------------------
 
 def check_real_run_values():
-    """Pinned values of the Colombo smoke run (2 Dec 2026, EnergyPlus 24.1.0)."""
+    """Pinned values of the Colombo smoke run (4 Dec 2026, EnergyPlus 24.1.0; 1T.3: infiltration
+    q75 = 17, 2026 holidays, run starts Thursday)."""
     r = O.parse_sql(REAL)
-    pinned = {"cond_area_m2": 10000.0, "cool_supply_total_kwh_m2": 124.345, "cool_supply_sens_kwh_m2": 78.643,
-              "cool_supply_latent_kwh_m2": 45.703, "cool_oa_total_kwh_m2": 38.473,
-              "cool_sens_kwh_m2": 72.029, "sys_cool_kwh_m2": 124.345, "lights_kwh_m2": 14.234,
-              "equip_kwh_m2": 31.408, "eui_site_kwh_m2": 169.986, "peak_cool_steady_w_m2": 57.591,
-              "peak_cool_hourly_w_m2": 110.354, "peak_cool_startup_w_m2": 102.553}
+    pinned = {"cond_area_m2": 10000.0, "cool_supply_total_kwh_m2": 116.925, "cool_supply_sens_kwh_m2": 75.698,
+              "cool_supply_latent_kwh_m2": 41.228, "cool_oa_total_kwh_m2": 36.524,
+              "cool_sens_kwh_m2": 69.527, "sys_cool_kwh_m2": 116.925, "lights_kwh_m2": 13.658,
+              "equip_kwh_m2": 31.021, "eui_site_kwh_m2": 161.603, "peak_cool_steady_w_m2": 57.754,
+              "peak_cool_hourly_w_m2": 103.856, "peak_cool_startup_w_m2": 103.856}
     for k, v in pinned.items():
         assert close(r[k], v), f"{k}: {r[k]} != {v}"
     assert (r["n_zones"], r["n_floors"], r["ep_version"]) == (10, 2, "24.1.0")
     assert (r["peak_cool_steady_at"], r["peak_cool_hourly_at"], r["peak_cool_startup_at"]) == \
-        ("04-24 15", "01-02 09", "04-24 09")
+        ("04-20 12", "04-15 09", "04-15 09")
     assert r["sys_heat_kwh_m2"] == 0.0 and r["heat_supply_total_kwh_m2"] == 0.0
     assert r["operation_sha256"] == OP.sha256
     assert O.consistency_problems(r) == [] and O.consistency_warnings(r) == []
@@ -181,14 +182,21 @@ def check_peak_rule_on_real_run():
     series = O._hourly_series(con, O.V_DCOOL)
     con.close()
     labels = O.classify_hours(series, OP)
-    assert len(series) == 8760 and series[0][3] == "Sunday", "run starts on Sunday 1 Jan"
+    assert len(series) == 8760 and series[0][3] == "Thursday", "run starts on Thursday 1 Jan (2026)"
     r = O.parse_sql(REAL)
     m, d, h = int(r["peak_cool_steady_at"][:2]), int(r["peak_cool_steady_at"][3:5]), int(r["peak_cool_steady_at"][6:])
     i = next(k for k, s in enumerate(series) if s[:3] == (m, d, h))
     assert labels[i] == "ac" and h != 9
-    # the all-hours peak is the 2 January start-up hour (warm-up artefact) - excluded
-    j = next(k for k, s in enumerate(series) if s[:3] == (1, 2, 9))
-    assert labels[j] == "run_start" and r["peak_cool_hourly_at"] == "01-02 09"
+    # the all-hours peak is the start-up hour after the 3-day New Year closure - excluded,
+    # and the rest of that day is 'after_closure' (rule d); 1 Jan is in the run-start week
+    lab_at = {s[:3]: lab for s, lab in zip(series, labels)}
+    assert r["peak_cool_hourly_at"] == "04-15 09" and lab_at[(4, 15, 9)] == "startup"
+    assert lab_at[(4, 15, 12)] == "after_closure" and lab_at[(4, 16, 12)] == "ac"
+    assert lab_at[(1, 1, 12)] == "run_start"
+    # holidays: Holiday day type in the SQL, no cooling at all (AC off)
+    hol = {(m, d) for m, d, _h, dt, _v in series if dt == "Holiday"}
+    assert hol == {(x.month, x.day) for x in OP.holiday_dates} and len(hol) == 18
+    assert all(s[4] == 0 for s in series if (s[0], s[1]) in hol)
     # every value outside the AC hours is zero (AC off)
     assert all(s[4] == 0 for s, lab in zip(series, labels) if lab == "off")
     assert r["peak_cool_startup_w_m2"] > 1.5 * r["peak_cool_steady_w_m2"], "spike >> operating peak"
@@ -257,6 +265,43 @@ def check_day_after_holiday_gets_extra_hour():
     L = labels_of(s, [(1, 18, 12), (1, 19, 9), (1, 19, 10), (1, 19, 11), (1, 20, 10)])
     assert L[(1, 18, 12)] == "off" and L[(1, 19, 9)] == L[(1, 19, 10)] == "startup"
     assert L[(1, 19, 11)] == "ac" and L[(1, 20, 10)] == "ac"
+
+
+def check_long_closure_day_excluded():
+    """Rule (d): New Year Mon 10 + Tue 11 Apr 2017 holidays -> Sunday-Tuesday closed (3 days)
+    -> Wed 12 Apr: 2 start-up hours, then 'after_closure' all day; Thu 13 normal. A Saturday
+    holiday + Sunday (2 days) also counts; an ordinary weekend never does."""
+    s = synthetic_year(holidays={(4, 10), (4, 11), (1, 14)})
+    L = labels_of(s, [(4, 12, 9), (4, 12, 10), (4, 12, 11), (4, 12, 18), (4, 13, 9), (4, 13, 11),
+                      (1, 16, 11), (1, 23, 11), (4, 17, 11)])
+    assert L[(4, 12, 9)] == L[(4, 12, 10)] == "startup"
+    assert L[(4, 12, 11)] == L[(4, 12, 18)] == "after_closure"
+    assert L[(4, 13, 9)] == "startup" and L[(4, 13, 11)] == "ac"
+    assert L[(1, 16, 11)] == "after_closure", "Saturday holiday + Sunday = 2 no-AC days"
+    assert L[(1, 23, 11)] == L[(4, 17, 11)] == "ac", "ordinary Mondays are never excluded"
+
+
+def check_long_closure_follows_saturday_mode():
+    """With saturday_mode off the normal weekend is 2 no-AC days: ordinary Mondays stay 'ac',
+    a Friday holiday (3 days) makes the Monday 'after_closure'."""
+    import dataclasses
+    op_off = dataclasses.replace(OP, saturday_mode="off")
+    s = synthetic_year(holidays={(1, 20)})
+    lab = O.classify_hours(s, op_off)
+    idx = {r[:3]: i for i, r in enumerate(s)}
+    assert lab[idx[(1, 16, 11)]] == "ac" and lab[idx[(1, 23, 11)]] == "after_closure"
+
+
+def check_calendar_mismatch_detected():
+    """A run parsed with a holiday list other than the one it was built with is refused."""
+    import dataclasses
+    op_nohol = dataclasses.replace(OP, holidays=())
+    try:
+        O.parse_sql(REAL, operation=op_nohol)
+    except O.OutputError as e:
+        assert "Holiday days" in str(e), e
+        return
+    raise AssertionError("calendar mismatch accepted")
 
 
 def check_peaks_pick_the_right_hours():
@@ -442,7 +487,7 @@ def check_batch_parses_only_ok_runs():
         rows = list(csv.DictReader(fh))
     assert list(rows[0]) == O.COLUMNS and len(rows) == 3
     assert rows[1]["dl_power_mult_mean"] == "", "NaN written as empty"
-    assert close(float(rows[0]["eui_site_kwh_m2"]), 169.986)
+    assert close(float(rows[0]["eui_site_kwh_m2"]), 161.603)
     assert "_zone_lights_kwh_m2" not in rows[0], "internal check value not written"
     with (b / "results_warnings.csv").open() as fh:
         warns = list(csv.DictReader(fh))
@@ -462,6 +507,9 @@ ALL_CHECKS = [
     check_startup_hours_excluded_every_ac_day,
     check_run_start_week_excluded,
     check_day_after_holiday_gets_extra_hour,
+    check_long_closure_day_excluded,
+    check_long_closure_follows_saturday_mode,
+    check_calendar_mismatch_detected,
     check_peaks_pick_the_right_hours,
     check_rule_follows_operation_yaml,
     check_wrong_operation_detected,

@@ -43,13 +43,18 @@ DESIGN NOTES
   in the order above and mutate the IDF object in place.
 - n_floors is rounded to the nearest integer if not already int.
 - orientation is applied via Building.North_Axis.
-- infiltration_ach (ACH at 50 Pa) is converted to m^3/s per m^2 of
-  exterior surface for EnergyPlus's ZoneInfiltration object, using
-  zone volume and a standard pressure-corrected flow coefficient.
+- infiltration_q75 (air leakage at 75 Pa, m3/h per m2 of above-ground
+  envelope: walls + roof) is converted to EnergyPlus's design infiltration
+  with the PNNL method used for the DOE prototype buildings (Gowri et al.
+  2009, PNNL-18898): Flow/ExteriorArea = 0.112 x q75, wind term C = 0.224
+  (decision 1T-D1, 4 Dec 2026; replaces ACH50 / 20).
+- Holidays and the run-period start day come from the operation calendar
+  (RunPeriodControl:SpecialDays, decision 1T-D4).
 """
 
 from __future__ import annotations
 
+import re
 from io import StringIO
 from typing import Any, Optional
 
@@ -65,7 +70,7 @@ from ..fenestration.fenestration import (
     build_fenestration,
 )
 from ..internal_loads.internal_loads import InternalLoadsSet, build_internal_loads
-from ..operation.operation import OperationConfig
+from ..operation.operation import OperationConfig, default_operation
 from ..daylighting.daylighting import DaylightingSet, build_daylighting
 from ..hvac.hvac import HVACSet, ThermostatSpec, IdealLoadsZoneSpec, build_hvac
 from ..outputs.outputs import OutputSet, build_outputs
@@ -94,16 +99,21 @@ MIN_EPLUS_VERSION = (9, 6)
 # EnergyPlus timestep (timesteps per hour). 6 = 10-minute intervals.
 TIMESTEPS_PER_HOUR = 6
 
-# ACH50 to natural infiltration conversion factor.
-# The ACH50 value from the design space is measured at 50 Pa. Real
-# operating infiltration at natural pressure (~4 Pa) is approximately
-# ACH50 / N, where N is a divisor. The Sherman-Grimsrud correlation
-# and LBL model typically use N ~ 20 for commercial buildings.
-# So: ACH_natural ≈ ACH50 / 20.
-# EnergyPlus ZoneInfiltration uses flow rate per zone floor area or
-# per exterior surface area or ACH. We use AirChanges/Hour method
-# with the natural ACH value.
-ACH50_TO_NATURAL_DIVISOR = 20.0
+# Infiltration (decision 1T-D1, 4 Dec 2026; claude/Phase1T_Literature_Review.md s3.2).
+# Input: q75 = air leakage at 75 Pa per m2 of above-ground envelope (walls +
+# roof, "5-sided"), m3/(h.m2) - the metric of ASHRAE 90.1 air-barrier tests and
+# of the NIST commercial leakage database (Emmerich & Persily 2014).
+# PNNL method of the DOE prototype buildings (Gowri et al. 2009, PNNL-18898):
+#   I_design = q75 x 1.22 x (1.91 Pa / 75 Pa)^0.65 = 0.112 x q75
+# per m2 of exterior surface (EnergyPlus "Flow/ExteriorArea" = walls + roof of
+# each zone; ground slabs are not exterior), with the wind term
+#   I = I_design x schedule x (A + B|dT| + C*Ws + D*Ws^2),  A=B=D=0, C=0.224 s/m,
+# i.e. I_design applies at a wind speed of 1/0.224 = 4.47 m/s. Schedule: 0.25 while
+# the AC runs (pressurised), 1.0 otherwise (operation.yaml). Replaces the Study 1
+# input infiltration_ach (ACH50 / 20), which was volume-based and 3-10x too tight.
+Q75_TO_DESIGN_FACTOR = 0.112          # PNNL-18898
+INFILTRATION_WIND_COEFF = 0.224       # s/m, PNNL-18898 (C term)
+Q75_PHYSICAL_RANGE = (0.1, 150.0)     # m3/(h.m2) at 75 Pa; NIST database max ~ 78 (6-sided)
 
 # Ground floors (Decision G1, 11 Oct 2026): F-factor slab-on-grade, one
 # Construction:FfactorGroundFloor per ground-floor zone, outside boundary
@@ -196,7 +206,7 @@ def build_idf(params: dict[str, Any], idd_path: str,
         Geometry:    floor_area, aspect_ratio, n_floors, floor_height
         Envelope:    wall_u_value, roof_u_value (incl. films),
                      wall_solar_absorptance, roof_solar_absorptance,
-                     wall_thermal_mass, infiltration_ach
+                     wall_thermal_mass, infiltration_q75
         Fenestration: wwr_north, wwr_east, wwr_south, wwr_west,
                      glazing_u, glazing_shgc, vt_shgc_ratio
         Shading:     overhang_depth_n/e/s/w, sidefin_depth
@@ -212,6 +222,7 @@ def build_idf(params: dict[str, Any], idd_path: str,
     eppy IDF object. Call idf.saveas(path) to write to disk.
     """
     _validate_params(params)
+    op = operation if operation is not None else default_operation()
 
     # Initialize eppy; stamp the IDF with the IDD's own version
     version = _idd_version(idd_path)
@@ -223,7 +234,7 @@ def build_idf(params: dict[str, Any], idd_path: str,
     n_floors = int(round(params["n_floors"]))
 
     # --- 1. Skeleton ---
-    _add_skeleton(idf, orientation=params["orientation"])
+    _add_skeleton(idf, orientation=params["orientation"], operation=op)
 
     # --- 2. Geometry ---
     geom = build_geometry(
@@ -263,8 +274,8 @@ def build_idf(params: dict[str, Any], idd_path: str,
     _add_fenestration(idf, fen, constr)
 
     # --- 5. Internal loads ---
-    loads = build_internal_loads(operation)
-    _add_internal_loads(idf, loads, geom, params["infiltration_ach"])
+    loads = build_internal_loads(op)
+    _add_internal_loads(idf, loads, geom, params["infiltration_q75"])
 
     # --- 6. HVAC ---
     hvac_set = build_hvac(geom, loads)
@@ -285,9 +296,11 @@ def build_idf(params: dict[str, Any], idd_path: str,
 # Step 1: Skeleton IDF
 # ============================================================
 
-def _add_skeleton(idf: IDF, orientation: float) -> None:
+def _add_skeleton(idf: IDF, orientation: float, operation: OperationConfig) -> None:
     """
-    Add the minimal set of IDF objects that every simulation needs.
+    Add the minimal set of IDF objects that every simulation needs, including
+    the calendar: run period starting on the weekday of 1 January of the
+    operation reference year, and one Holiday special day per listed holiday.
     """
     # (Version is set in build_idf() from the IDD header.)
 
@@ -314,7 +327,7 @@ def _add_skeleton(idf: IDF, orientation: float) -> None:
         Temperature_Convergence_Tolerance_Value=0.4,
         Solar_Distribution="FullInteriorAndExterior",
         # 50 (was 25), decision 2T3-D5: with the AC off on the warm-up day (1 Jan,
-        # a Sunday) some well-insulated multi-storey designs need > 25 days for
+        # then a Sunday; a Thursday since 1T-D4) some well-insulated multi-storey designs need > 25 days for
         # the core zones to converge (2T.3 smoke run: light 5-storey office,
         # Colombo). Converged results change by < 0.1 %.
         Maximum_Number_of_Warmup_Days=MAX_WARMUP_DAYS,
@@ -324,19 +337,32 @@ def _add_skeleton(idf: IDF, orientation: float) -> None:
     # Timestep
     idf.newidfobject("Timestep", Number_of_Timesteps_per_Hour=TIMESTEPS_PER_HOUR)
 
-    # RunPeriod — full calendar year
+    # RunPeriod — full calendar year of the operation reference year (1T-D4).
+    # Weather-file holidays off: only the operation.yaml list applies (TMYx
+    # files carry none, so this changes nothing but makes the source explicit).
     idf.newidfobject(
         "RunPeriod",
         Name="AnnualRun",
         Begin_Month=1, Begin_Day_of_Month=1,
         End_Month=12, End_Day_of_Month=31,
-        Day_of_Week_for_Start_Day="Sunday",
-        Use_Weather_File_Holidays_and_Special_Days="Yes",
+        Day_of_Week_for_Start_Day=operation.start_weekday,
+        Use_Weather_File_Holidays_and_Special_Days="No",
         Use_Weather_File_Daylight_Saving_Period="No",
         Apply_Weekend_Holiday_Rule="No",
         Use_Weather_File_Rain_Indicators="Yes",
         Use_Weather_File_Snow_Indicators="Yes",
     )
+
+    # Holidays: AC off, off_day profiles (schedules send Holiday to AllOtherDays)
+    for i, (day, name) in enumerate(operation.holidays, start=1):
+        idf.newidfobject(
+            "RunPeriodControl:SpecialDays",
+            # IDF syntax: ',' ';' '!' end a field or start a comment -> replaced
+            Name=re.sub(r"[,;!]", " -", f"Holiday_{i:02d} {name}")[:100],
+            Start_Date=f"{day.month}/{day.day}",
+            Duration=1,
+            Special_Day_Type="Holiday",
+        )
 
     # GlobalGeometryRules — matches our vertex ordering convention
     idf.newidfobject(
@@ -553,9 +579,14 @@ def _add_internal_loads(
     idf: IDF,
     loads: InternalLoadsSet,
     geom: BuildingGeometry,
-    infiltration_ach50: float,
+    infiltration_q75: float,
 ) -> None:
     """Create schedules, then per-zone People/Lights/Equipment/Infiltration."""
+    lo, hi = Q75_PHYSICAL_RANGE
+    if not lo <= infiltration_q75 <= hi:
+        raise ValueError(f"infiltration_q75={infiltration_q75} m3/(h.m2) at 75 Pa outside "
+                         f"the physical range [{lo}, {hi}]")
+    flow_per_ext_area = Q75_TO_DESIGN_FACTOR * infiltration_q75 / 3600.0   # m3/s per m2
 
     # --- Schedule type limits ---
     for tl in loads.schedule_type_limits:
@@ -573,8 +604,6 @@ def _add_internal_loads(
         _add_schedule_compact(idf, sched)
 
     # --- Per-zone load objects ---
-    natural_ach = infiltration_ach50 / ACH50_TO_NATURAL_DIVISOR
-
     for zone in geom.zones:
         # People
         idf.newidfobject(
@@ -615,17 +644,21 @@ def _add_internal_loads(
             Fraction_Lost=0.0,
         )
 
-        # Infiltration
+        # Infiltration: only zones with outdoor surfaces (walls or roof). Core
+        # zones below the top floor have none; EnergyPlus would give them 0 flow
+        # anyway but warn about it, so no object is written for them.
+        if not any(srf.boundary_condition == "Outdoors" for srf in zone.surfaces):
+            continue
         idf.newidfobject(
             "ZoneInfiltration:DesignFlowRate",
             Name=f"{zone.name}_Infiltration",
             Zone_or_ZoneList_or_Space_or_SpaceList_Name=zone.name,
             Schedule_Name=loads.infiltration_schedule_name,
-            Design_Flow_Rate_Calculation_Method="AirChanges/Hour",
-            Air_Changes_per_Hour=natural_ach,
-            Constant_Term_Coefficient=1.0,
+            Design_Flow_Rate_Calculation_Method="Flow/ExteriorArea",
+            Flow_Rate_per_Exterior_Surface_Area=flow_per_ext_area,
+            Constant_Term_Coefficient=0.0,
             Temperature_Term_Coefficient=0.0,
-            Velocity_Term_Coefficient=0.0,
+            Velocity_Term_Coefficient=INFILTRATION_WIND_COEFF,
             Velocity_Squared_Term_Coefficient=0.0,
         )
 
@@ -809,7 +842,7 @@ _REQUIRED_PARAMS = {
     "floor_area", "aspect_ratio", "n_floors", "floor_height",
     "wall_u_value", "roof_u_value",
     "wall_solar_absorptance", "roof_solar_absorptance",
-    "wall_thermal_mass", "infiltration_ach",
+    "wall_thermal_mass", "infiltration_q75",
     "wwr_north", "wwr_east", "wwr_south", "wwr_west",
     "glazing_u", "glazing_shgc", "vt_shgc_ratio",
     "overhang_depth_n", "overhang_depth_e",
@@ -825,6 +858,7 @@ _REMOVED_PARAMS = {
     "roof_r_value": "use roof_u_value (assembly U incl. films)",
     "floor_r_value": "ground slab is fixed (uninsulated) in Study 2",
     "glazing_vt": "VT is derived from vt_shgc_ratio x glazing_shgc",
+    "infiltration_ach": "use infiltration_q75 (m3/h.m2 of walls + roof at 75 Pa, 1T-D1)",
 }
 
 

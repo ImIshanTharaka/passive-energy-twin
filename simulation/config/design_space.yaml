@@ -1,50 +1,47 @@
-# Design Space Configuration
-# Phase 2 - Parametric EnergyPlus Simulation
-# All parameter bounds for Latin Hypercube Sampling
-#
-# Units and notes are documented inline.
-# Parameters are grouped by category.
+# Design Space Configuration - Study 2 (air-conditioned offices in Sri Lanka)
+# Phase 1T lock, 4 Dec 2026. Evidence for every range:
+#   claude/Phase1T_Literature_Review.md ; values: claude/Study2_Design_Space_Specification.md s4
 #
 # Read by sampling/transform.py (the single consumer). Per-parameter fields:
-#   min, max   closed bounds of the sampled range
+#   min, max   closed bounds of the sampled range (sampled UNIFORMLY)
 #   decimals   rounding applied before a value is written to the sample CSV,
 #              so the CSV holds exactly what EnergyPlus and the surrogate see
 #   type       "integer" -> uniform over the integers min..max (Decision S3):
-#              value = min + floor(u * (max - min + 1)). Plain rounding of a
-#              continuous draw would give the end values half the probability
-#              of the interior ones.
+#              value = min + floor(u * (max - min + 1)).
 #
 # The ORDER of continuous_parameters is the column order of the unit-cube
 # design and of the sample CSVs. Changing order, bounds or decimals changes
 # every sample: rebuild with  python sampling/sampler.py --build
+#
+# Names = the 23 inputs of generator v2 (idf_generator.generator._REQUIRED_PARAMS).
+# Operating assumptions (set-points, hours, holidays, loads) are NOT here: they
+# live in config/operation.yaml and are fixed across the campaign.
 
 metadata:
-  schema_version: 2       # 2 (1 Oct 2026): decimals added, glazing_vt derived,
-                          #   integer sampling rule, orientation text corrected
+  schema_version: 3       # 3 (4 Dec 2026): Study 2 inputs and ranges (Phase 1T,
+                          #   decisions 1T-D1..D5); no derived parameters (VT from
+                          #   vt_shgc_ratio inside the generator)
+                          # 2 (1 Oct 2026): Study 1 (archived: _archive/design_space_study1_schema2.yaml)
 
 continuous_parameters:
 
   # ── Geometry ──────────────────────────────────────────────────────────────
   floor_area:
-    min: 1500
-    max: 10000
+    min: 500
+    max: 5000
     decimals: 1
     unit: "m²"
     description: "Floor area PER STOREY (footprint), not total building area"
-    # DECISION (27 Sep 2026): per storey, matching idf_generator/geometry.py.
-    # Total building area = floor_area x n_floors, so the sampled range is
-    # 1,500-50,000 m2 total - wider than the DOE Medium Office (~5,000 m2).
-    # Chosen over a total-area definition because every sampled combination
-    # then yields valid geometry; with total area, small tall narrow
-    # buildings (1,500 m2 / 5 floors / 1:3) would have cores < 1 m wide.
-    # State this definition explicitly in the methodology chapter.
+    # Colombo shallow-plan offices ~600 m2 plates (Rajapaksha 2019). Totals 500-25,000 m2.
 
   aspect_ratio:
     min: 1.0
-    max: 3.0
+    max: 4.0
     decimals: 4
     unit: "dimensionless"
     description: "Building footprint length:width ratio (long axis / short axis)"
+    # 1T-D5: linear plans are 62 % of Colombo offices (case buildings 2.4 and 4.2).
+    # Geometry valid at 500 m2 and ratio 4: width 11.2 m, core 2.0 m wide.
 
   n_floors:
     min: 1
@@ -52,7 +49,7 @@ continuous_parameters:
     decimals: 0
     unit: "count"
     type: "integer"         # S3: uniform over 1..5 (20% each)
-    description: "Number of above-ground floors"
+    description: "Number of above-ground floors, every floor simulated"
 
   floor_height:
     min: 3.0
@@ -61,43 +58,55 @@ continuous_parameters:
     unit: "m"
     description: "Floor-to-floor height (same for all floors)"
 
-  # ── Envelope ──────────────────────────────────────────────────────────────
-  wall_r_value:
-    min: 1.0
-    max: 8.0
+  # ── Opaque envelope ───────────────────────────────────────────────────────
+  wall_u_value:
+    min: 0.3
+    max: 3.5
     decimals: 3
-    unit: "m²·K/W"
-    description: "Effective wall insulation R-value (U = 1/R)"
+    unit: "W/m²·K"
+    description: "Wall assembly U incl. air films (ASHRAE 90.1-2019 A9.4.1)"
+    # EEBC App. 4 masonry 2.47-3.39 inside; EEBC limit 3.25; buildable at every mass.
 
-  roof_r_value:
-    min: 2.0
-    max: 12.0
+  roof_u_value:
+    min: 0.3
+    max: 4.15
     decimals: 3
-    unit: "m²·K/W"
-    description: "Effective roof insulation R-value"
+    unit: "W/m²·K"
+    description: "Roof assembly U incl. air films"
+    # 1T-D3: bare 125 mm RC slab roof = 4.11; largest buildable 4.19; EEBC limit 1.30.
 
-  floor_r_value:
-    min: 0.5
-    max: 5.0
+  wall_solar_absorptance:
+    min: 0.2
+    max: 0.9
     decimals: 3
-    unit: "m²·K/W"
-    description: "Ground floor / slab insulation R-value"
+    unit: "fraction"
+    description: "Solar absorptance of the outer wall plaster (cool white to dark)"
+
+  roof_solar_absorptance:
+    min: 0.2
+    max: 0.9
+    decimals: 3
+    unit: "fraction"
+    description: "Solar absorptance of the roof screed (EEBC cool roof <= 0.45; default 0.70)"
 
   wall_thermal_mass:
     min: 50
     max: 400
     decimals: 2
     unit: "kJ/m²·K"
-    description: "Effective wall heat capacity (lightweight steel=~50 to heavy concrete=~400)"
+    description: "Heat capacity of the wall mass layer only (plasters add ~42 kJ/m2K)"
 
-  infiltration_ach:
-    min: 0.1
-    max: 2.0
-    decimals: 4
-    unit: "ACH at 50 Pa"
-    description: "Air infiltration rate at 50 Pa pressure differential"
+  infiltration_q75:
+    min: 1.8
+    max: 33.0
+    decimals: 3
+    unit: "m³/(h·m²) at 75 Pa"
+    description: "Air leakage per m2 of above-ground envelope (walls + roof) at 75 Pa"
+    # 1T-D1: very tight tested building (0.10 cfm/ft2) to the DOE reference
+    # building (1.80 cfm/ft2); NIST database mean 19.5 (5-sided). Converted with
+    # the PNNL method (Flow/ExteriorArea = 0.112 x q75, wind term 0.224).
 
-  # ── Fenestration — per façade (N / E / S / W) ─────────────────────────────
+  # ── Fenestration — per façade (building-relative N / E / S / W) ──────────
   wwr_north:
     min: 0.10
     max: 0.80
@@ -127,18 +136,27 @@ continuous_parameters:
     description: "Window-to-wall ratio on the West façade"
 
   glazing_u:
-    min: 0.8
+    min: 1.2
     max: 5.8
     decimals: 3
     unit: "W/m²·K"
-    description: "Glazing U-value (same all façades). Range: triple low-e (0.8) to single-pane (5.8)"
+    description: "Glazing U-value, glass only (double low-e 1.2 to single clear 5.8)"
 
   glazing_shgc:
-    min: 0.10
-    max: 0.80
+    min: 0.15
+    max: 0.85
     decimals: 4
     unit: "fraction"
     description: "Solar heat gain coefficient (same all façades)"
+
+  vt_shgc_ratio:
+    min: 0.4
+    max: 2.2
+    decimals: 4
+    unit: "dimensionless"
+    description: "Visible transmittance / SHGC (light-to-solar-gain); VT = ratio x SHGC, max 0.90"
+    # 1T-D2: 0.4 covers reflective and dark-tinted glass (common in Colombo);
+    # 2.2 = triple-silver selective glass. VLT < 0.3 is flagged by the EEBC check.
 
   # ── Shading — per façade ───────────────────────────────────────────────────
   overhang_depth_n:
@@ -183,45 +201,5 @@ continuous_parameters:
     decimals: 2
     unit: "degrees"
     description: "Building North Axis (deg, clockwise). 0 = long axis E-W, long facades facing N and S; 90 = long axis N-S"
-    # Facade parameters (wwr_north, overhang_depth_n, ...) are BUILDING-RELATIVE:
-    # "north" is the facade that faces north when orientation = 0; at 90 it
-    # faces east. 0-180 covers every configuration because the four facades
-    # are sampled independently (a 180-degree turn = swapping N<->S and E<->W).
-    # Phase 3: consider features combining orientation with facade direction.
-
-
-# ── Fixed parameters (not sampled) ─────────────────────────────────────────
-# These are held constant at DOE Medium Office reference values across all runs.
-fixed_parameters:
-  # DOCUMENTATION ONLY - no code reads this block. The values actually used
-  # live in idf_generator/internal_loads/internal_loads.py (loads, schedules,
-  # setpoints) and idf_generator/geometry/geometry.py (perimeter depth).
-  # Corrected 27 Sep 2026: lighting/equipment previously read 10.76 W/m2
-  # (the old 1 W/ft2 figure), but the generator has always used the values
-  # below. Report THESE in the methodology chapter.
-  perimeter_zone_depth_m: 4.57        # DOE standard (15 ft)
-  people_density_m2_per_person: 18.58 # DOE Medium Office (200 ft²/person)
-  lighting_w_per_m2: 6.9              # internal_loads.LIGHTING_POWER_DENSITY
-  equipment_w_per_m2: 6.78            # internal_loads.EQUIPMENT_POWER_DENSITY
-  heating_setpoint_c: 21.0            # °C occupied
-  cooling_setpoint_c: 24.0            # °C occupied
-  heating_setback_c: 15.6             # °C unoccupied
-  cooling_setup_c: 26.7               # °C unoccupied
-  simulation_year: 2013               # EnergyPlus default reference year
-
-
-# ── Derived parameters (inputs to the IDF, NOT sampled, NOT model inputs) ──
-derived_parameters:
-  glazing_vt:
-    equal_to: glazing_shgc
-    unit: "fraction"
-    description: "Visible transmittance, written to WindowMaterial:SimpleGlazingSystem"
-    # DECISION S2 (1 Oct 2026). The generator has no Daylighting:Controls and
-    # lighting follows a fixed schedule, so VT affects no heating, cooling or
-    # EUI target; sampling it would add a dimension the surrogate must learn
-    # to ignore and a Phase 5 control that changes nothing. VT = SHGC (light-
-    # to-solar-gain ratio 1, typical of clear/tinted double glazing) keeps the
-    # IDF realistic. The old rule "VT <= SHGC" was physically backwards:
-    # spectrally selective low-e glass has VT > SHGC (e.g. 0.70 / 0.27).
-    # The generator still clips VT to SHGC; with VT = SHGC that is a no-op.
-    # Future work: add daylighting controls and sample VT (and LSG) properly.
+    # Facade parameters are BUILDING-RELATIVE; 0-180 covers every configuration
+    # because the four facades are sampled independently.

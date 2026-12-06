@@ -31,7 +31,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_DESIGN_SPACE = ROOT / "config" / "design_space.yaml"
-SUPPORTED_SCHEMA = 2
+SUPPORTED_SCHEMA = 3          # 3 = Study 2 inputs (Phase 1T, 4 Dec 2026)
 
 
 class DesignSpaceError(Exception):

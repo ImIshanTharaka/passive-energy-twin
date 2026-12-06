@@ -52,7 +52,7 @@ def _default_params(**overrides) -> dict:
         "wall_solar_absorptance": 0.6,
         "roof_solar_absorptance": 0.4,
         "wall_thermal_mass": 200.0,
-        "infiltration_ach": 1.0,
+        "infiltration_q75": 15.0,
         "wwr_north": 0.3,
         "wwr_east": 0.4,
         "wwr_south": 0.5,
@@ -222,15 +222,16 @@ def check_hvac_ideal_loads_count():
 
 
 def check_per_zone_loads_count():
-    """One People, Lights, Equipment, Infiltration per zone."""
-    params = _default_params(n_floors=2)
+    """One People, Lights, Equipment per zone; Infiltration per zone with an outdoor
+    surface (1T-D1): 3 floors -> 15 zones, the 2 cores below the roof have none."""
+    params = _default_params(n_floors=3)
     idf = GEN.build_idf(params, IDD_PATH)
-    n_zones = 10
-    for obj_type in ["People", "Lights", "ElectricEquipment",
-                     "ZoneInfiltration:DesignFlowRate"]:
+    n_zones = 15
+    for obj_type in ["People", "Lights", "ElectricEquipment"]:
         objs = idf.idfobjects[obj_type]
         assert len(objs) == n_zones, \
             f"Expected {n_zones} {obj_type}, got {len(objs)}"
+    assert len(idf.idfobjects["ZoneInfiltration:DesignFlowRate"]) == n_zones - 2
 
 
 def check_output_variables_present():
@@ -278,14 +279,83 @@ def check_n_floors_rounding():
     assert len(zones) == 15, f"Expected 15 zones (3 floors), got {len(zones)}"
 
 
-def check_infiltration_rate_converted():
-    """ACH50=1.0 -> natural ACH = 1.0/20 = 0.05."""
-    params = _default_params(infiltration_ach=1.0)
-    idf = GEN.build_idf(params, IDD_PATH)
+def check_infiltration_q75_converted():
+    """1T-D1: q75 = 15 m3/(h.m2) at 75 Pa -> Flow/ExteriorArea = 0.112 x 15 / 3600 m3/(s.m2),
+    PNNL wind term (A = B = D = 0, C = 0.224), on every zone, schedule from operation.yaml."""
+    idf = GEN.build_idf(_default_params(infiltration_q75=15.0), IDD_PATH)
     infils = idf.idfobjects["ZoneInfiltration:DesignFlowRate"]
+    # 2 floors x 5 zones; the ground-floor core has no outdoor surface -> no object
+    assert len(idf.idfobjects["Zone"]) == 10 and len(infils) == 9, len(infils)
+    assert {i.Zone_or_ZoneList_or_Space_or_SpaceList_Name for i in infils} == \
+        {z.Name for z in idf.idfobjects["Zone"]} - {"Zone_F0_Core"}
+    expected = 0.112 * 15.0 / 3600.0
     for inf in infils:
-        assert abs(inf.Air_Changes_per_Hour - 0.05) < 1e-6, \
-            f"Expected ACH 0.05, got {inf.Air_Changes_per_Hour}"
+        assert inf.Design_Flow_Rate_Calculation_Method == "Flow/ExteriorArea"
+        assert abs(inf.Flow_Rate_per_Exterior_Surface_Area - expected) < 1e-12, \
+            inf.Flow_Rate_per_Exterior_Surface_Area
+        assert inf.Air_Changes_per_Hour in ("", None), inf.Air_Changes_per_Hour
+        assert (inf.Constant_Term_Coefficient, inf.Temperature_Term_Coefficient,
+                inf.Velocity_Term_Coefficient, inf.Velocity_Squared_Term_Coefficient) == (0.0, 0.0, 0.224, 0.0)
+        assert inf.Schedule_Name == "InfiltrationSchedule"
+
+
+def check_infiltration_scales_linearly():
+    """Doubling q75 doubles the design flow (uniform sampling stays meaningful)."""
+    a = GEN.build_idf(_default_params(infiltration_q75=5.0), IDD_PATH)
+    b = GEN.build_idf(_default_params(infiltration_q75=10.0), IDD_PATH)
+    fa = a.idfobjects["ZoneInfiltration:DesignFlowRate"][0].Flow_Rate_per_Exterior_Surface_Area
+    fb = b.idfobjects["ZoneInfiltration:DesignFlowRate"][0].Flow_Rate_per_Exterior_Surface_Area
+    assert abs(fb / fa - 2.0) < 1e-12
+
+
+def check_infiltration_out_of_range_refused():
+    for bad in (0.0, -1.0, 500.0):
+        try:
+            GEN.build_idf(_default_params(infiltration_q75=bad), IDD_PATH)
+            raise AssertionError(f"q75={bad} accepted")
+        except ValueError as e:
+            assert "infiltration_q75" in str(e), e
+
+
+def _operation_with(**changes):
+    """OperationConfig from the default file with top-level keys replaced."""
+    import tempfile
+    import yaml
+    import idf_generator.operation.operation as OP
+    raw = yaml.safe_load(OP.DEFAULT_PATH.read_text())
+    for k, v in changes.items():
+        raw[k] = v
+    with tempfile.NamedTemporaryFile("w", suffix=".yaml", delete=False) as f:
+        yaml.safe_dump(raw, f)
+    return OP.load_operation(f.name)
+
+
+def check_calendar_in_idf():
+    """1T-D4: run period starts on the weekday of 1 Jan 2026 (Thursday), weather-file
+    holidays off, one Holiday special day per operation.yaml holiday (18 in 2026)."""
+    import idf_generator.operation.operation as OP
+    op = OP.default_operation()
+    idf = GEN.build_idf(_default_params(), IDD_PATH)
+    rp = idf.idfobjects["RunPeriod"][0]
+    assert rp.Day_of_Week_for_Start_Day == "Thursday" == op.start_weekday
+    assert rp.Use_Weather_File_Holidays_and_Special_Days == "No"
+    sd = idf.idfobjects["RunPeriodControl:SpecialDays"]
+    assert len(sd) == len(op.holidays) == 18, len(sd)
+    dates = [s.Start_Date for s in sd]
+    assert dates == [f"{d.month}/{d.day}" for d in op.holiday_dates], dates
+    assert "1/15" in dates and "12/25" in dates and "4/3" not in dates     # Good Friday: public sector only
+    assert all(s.Duration == 1 and s.Special_Day_Type == "Holiday" for s in sd)
+    assert all(len(s.Name) <= 100 and not set(s.Name) & set(",;!") for s in sd), [s.Name for s in sd]
+    text = idf.idfstr()                     # names with ';' would split the object (smoke-run bug)
+    assert text.upper().count("RUNPERIODCONTROL:SPECIALDAYS,") == 18
+
+
+def check_calendar_follows_config():
+    """Another reference year moves the start day; an empty list writes no special days."""
+    op = _operation_with(calendar={"reference_year": 2023, "holidays": []})
+    idf = GEN.build_idf(_default_params(), IDD_PATH, operation=op)
+    assert idf.idfobjects["RunPeriod"][0].Day_of_Week_for_Start_Day == "Sunday"
+    assert not idf.idfobjects["RunPeriodControl:SpecialDays"]
 
 
 def check_glazing_material_created():
@@ -406,7 +476,8 @@ def check_daylighting_switch_off():
 
 def check_rejects_study1_params():
     """An old Study 1 sample row must not be silently accepted."""
-    for old, val in (("wall_r_value", 4.0), ("floor_r_value", 2.5), ("glazing_vt", 0.3)):
+    for old, val in (("wall_r_value", 4.0), ("floor_r_value", 2.5), ("glazing_vt", 0.3),
+                     ("infiltration_ach", 1.0)):
         try:
             GEN.build_idf(_default_params(**{old: val}), IDD_PATH)
             raise AssertionError(f"Expected ValueError for {old}")
@@ -610,7 +681,11 @@ ALL_CHECKS = [
     check_sqlite_enabled,
     check_building_orientation,
     check_n_floors_rounding,
-    check_infiltration_rate_converted,
+    check_infiltration_q75_converted,
+    check_infiltration_scales_linearly,
+    check_infiltration_out_of_range_refused,
+    check_calendar_in_idf,
+    check_calendar_follows_config,
     check_glazing_material_created,
     check_shading_surfaces_created,
     check_no_shading_when_zero,

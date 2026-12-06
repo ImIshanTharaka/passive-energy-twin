@@ -40,7 +40,7 @@ MID_DESIGN = {
     "floor_area": 5000.0, "aspect_ratio": 1.5, "n_floors": 2, "floor_height": 3.5,
     "wall_u_value": 1.0, "roof_u_value": 0.8,
     "wall_solar_absorptance": 0.6, "roof_solar_absorptance": 0.4,
-    "wall_thermal_mass": 200.0, "infiltration_ach": 1.0,
+    "wall_thermal_mass": 200.0, "infiltration_q75": 17.0,
     "wwr_north": 0.3, "wwr_east": 0.4, "wwr_south": 0.5, "wwr_west": 0.6,
     "glazing_u": 2.5, "glazing_shgc": 0.4, "vt_shgc_ratio": 1.5,
     "overhang_depth_n": 0.0, "overhang_depth_e": 0.5, "overhang_depth_s": 1.0,

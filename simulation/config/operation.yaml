@@ -19,7 +19,8 @@
 #   off_day  = Sunday and holidays (and Saturday when saturday_mode = off)
 
 metadata:
-  schema_version: 1        # 2 Dec 2026: first version (generator v2)
+  schema_version: 2        # 2 Dec 2026: 1 = first version (generator v2)
+                           # 4 Dec 2026: 2 = calendar block (holidays, 1T-D4)
 
 # ── Thermostat (EEBC 2021 s6.3.2.2: cooled 25 +/- 1.5 C, heated 20 +/- 1.5 C) ──
 setpoints:
@@ -47,6 +48,38 @@ saturday_mode: "half_day"  # half_day | off   (decision 2T2-D5, pilot check)
 ac_hours:
   weekday:  ["08:00", "17:30"]
   saturday: ["08:00", "13:00"]
+
+# ── Calendar: reference year and holidays (decision 1T-D4, 4 Dec 2026) ──────
+# The run period starts on the weekday of 1 January of the reference year
+# (2026: Thursday) and the dates below become EnergyPlus Holiday days
+# (RunPeriodControl:SpecialDays): AC off and the off_day profiles. TMYx weather
+# files carry no holidays. List = days private-sector offices close in 2026:
+# full moon Poya days (common holidays for all employees) + mercantile
+# holidays, from the Department of Government Printing 2026 calendar.
+# Public-sector-only days left out: 21 Mar (Id-Ul-Fitr), 3 Apr (Good Friday),
+# 28 May (Id-Ul-Alha). Sundays are off days already and are not listed
+# (1 Feb, 15 Feb, 25 Oct, 8 Nov 2026). Evidence: claude/Phase1T_Literature_Review.md
+calendar:
+  reference_year: 2026
+  holidays:
+    - {date: 2026-01-03, name: "Duruthu Full Moon Poya Day"}          # Saturday
+    - {date: 2026-01-15, name: "Tamil Thai Pongal Day"}
+    - {date: 2026-02-04, name: "Independence Day"}
+    - {date: 2026-03-02, name: "Medin Full Moon Poya Day"}
+    - {date: 2026-04-01, name: "Bak Full Moon Poya Day"}
+    - {date: 2026-04-13, name: "Day prior to Sinhala and Tamil New Year Day"}
+    - {date: 2026-04-14, name: "Sinhala and Tamil New Year Day"}
+    - {date: 2026-05-01, name: "Vesak Full Moon Poya Day; May Day"}
+    - {date: 2026-05-02, name: "Day following Vesak Full Moon Poya Day"}  # Saturday
+    - {date: 2026-05-30, name: "Adhi Poson Full Moon Poya Day"}       # Saturday
+    - {date: 2026-06-29, name: "Poson Full Moon Poya Day"}
+    - {date: 2026-07-29, name: "Esala Full Moon Poya Day"}
+    - {date: 2026-08-26, name: "Milad-Un-Nabi (Holy Prophet's Birthday)"}
+    - {date: 2026-08-27, name: "Nikini Full Moon Poya Day"}
+    - {date: 2026-09-26, name: "Binara Full Moon Poya Day"}           # Saturday
+    - {date: 2026-11-24, name: "Il Full Moon Poya Day"}
+    - {date: 2026-12-23, name: "Unduvap Full Moon Poya Day"}
+    - {date: 2026-12-25, name: "Christmas Day"}
 
 # ── Profiles (fractions of design) ─────────────────────────────────────────
 # Shape follows the DOE Medium Office (peak 0.95 people / 0.90 lights and

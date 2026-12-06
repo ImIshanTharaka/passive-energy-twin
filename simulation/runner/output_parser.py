@@ -32,11 +32,19 @@ EnergyPlus labels an hourly value by the hour it ENDS (hour 9 = 08:00-09:00). Ex
       the rest of the day; a real plant uses optimum start, EEBC s6.3.3.2.3);
   (b) the second AC hour on the first AC day after a day with no AC (Monday; also a day after
       a holiday) - a short tail (Colombo Monday mean 50.2 at hour 10 vs 48.7 at 11);
-  (c) the first RUN_START_DAYS days of the run period - EnergyPlus warms up by repeating
-      1 January (a Sunday, AC off), so the building starts the year hotter than after a normal
-      weekend; the excess fades over ~3 days (light office: 145 W/m2 on 2 Jan vs 79 on 9 Jan).
+  (c) the first RUN_START_DAYS days of the run period - the start-of-year state depends on the
+      warm-up (measured in 2T.3 with 1 Jan a Sunday, AC off: light office 145 W/m2 on 2 Jan vs
+      79 on 9 Jan; since 1T-D4 the run starts on Thursday 1 Jan 2026, kept as a safe margin).
+  (d) every AC hour of the first AC day after a closure LONGER than the normal weekend
+      (holiday-extended closures, 1T-D4/1T-D6): the building heat-soaks while the AC is off
+      and the whole next day runs high (Colombo smoke: 63.9 W/m2 on Wed 15 Apr after the
+      3-day New Year closure vs 56-58 after a normal weekend); a real plant pre-cools
+      (EEBC s6.3.3.2.3 optimum start). The normal weekend = 1 no-AC day (Sunday) with the
+      Saturday half day, 2 with saturday_mode off, so ordinary Mondays are never excluded.
 AC hours come from config/operation.yaml (OperationConfig.ac_window), never hard-coded, and
-"a day with no AC" is read from the calendar in the SQL itself, so holidays are handled.
+"a day with no AC" is read from the calendar in the SQL itself, so holidays are handled. The
+SQL's Holiday days must equal the operation.yaml holiday list (1T-D4), else the run was made
+with another calendar and is refused.
 The unfiltered maximum (peak_*_hourly) and the largest start-up hour (peak_cool_startup)
 are kept as diagnostics.
 
@@ -261,16 +269,20 @@ def _ac_hours(window: Optional[tuple[float, float]]) -> list[int]:
 
 
 def classify_hours(series, operation: OperationConfig) -> list[str]:
-    """Label every value of an hourly series: 'ac', 'startup', 'run_start' or 'off'.
+    """Label every value of an hourly series: 'ac', 'startup', 'after_closure',
+    'run_start' or 'off'.
 
     Days are taken in calendar order from the series itself, so a holiday (day type
-    'Holiday') counts as a day with no AC and the day after it gets the extra hour.
+    'Holiday') counts as a day with no AC and the day after it gets the extra hour;
+    after a closure longer than the normal weekend the whole day is 'after_closure'.
     """
+    normal_off_days = 1 if operation.ac_window("saturday") is not None else 2
     days: "OrderedDict[tuple[int, int], list[int]]" = OrderedDict()
     for i, (m, d, _h, _dt, _v) in enumerate(series):
         days.setdefault((m, d), []).append(i)
     labels = ["off"] * len(series)
     prev_had_ac = True                       # day 1 is inside the run-start exclusion anyway
+    off_run = 0                              # consecutive no-AC days before this day
     for day_no, idx in enumerate(days.values()):
         dt = series[idx[0]][3]
         if dt not in _DAY_TYPE:
@@ -281,10 +293,22 @@ def classify_hours(series, operation: OperationConfig) -> list[str]:
         for i in idx:
             h = series[i][2]
             if h in ac:
-                labels[i] = "run_start" if day_no < RUN_START_DAYS else (
-                    "startup" if h in startup else "ac")
+                labels[i] = ("run_start" if day_no < RUN_START_DAYS else
+                             "startup" if h in startup else
+                             "after_closure" if off_run > normal_off_days else "ac")
         prev_had_ac = bool(ac)
+        off_run = 0 if ac else off_run + 1
     return labels
+
+
+def _check_calendar(series, operation: OperationConfig, meter: str) -> None:
+    """Holiday days in the SQL must be exactly the operation.yaml holidays (1T-D4)."""
+    in_sql = sorted({(m, d) for m, d, _h, dt, _v in series if dt == "Holiday"})
+    expected = sorted((x.month, x.day) for x in operation.holiday_dates)
+    if in_sql != expected:
+        raise OutputError(
+            f"hourly '{meter}': Holiday days {in_sql} differ from operation.yaml {expected} "
+            "(run generated with another calendar?)")
 
 
 def hourly_peaks(series, area: float, operation: OperationConfig) -> dict:
@@ -379,6 +403,7 @@ def parse_sql(path: str | Path, operation: Optional[OperationConfig] = None) -> 
             if series:
                 if len(series) not in (8760, 8784):
                     raise OutputError(f"hourly '{meter}': {len(series)} values, expected 8760")
+                _check_calendar(series, op, meter)
                 annual = out[annual_col] * J_PER_KWH * area
                 hsum = sum(r[4] for r in series)
                 if abs(hsum - annual) > HOURLY_SUM_TOL * max(annual, 1.0):

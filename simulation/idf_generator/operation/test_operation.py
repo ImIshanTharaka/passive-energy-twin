@@ -169,7 +169,51 @@ def check_rejects_sensor_outside_zone():
 
 
 def check_rejects_wrong_schema_and_missing_key():
-    _expect_error(lambda r: r["metadata"].__setitem__("schema_version", 2), "schema_version")
+    _expect_error(lambda r: r["metadata"].__setitem__("schema_version", 1), "schema_version")
+    _expect_error(lambda r: r.pop("calendar"), "calendar")
+
+
+# ---------- Calendar (1T-D4) ----------
+
+def check_default_calendar():
+    """2026 Poya + mercantile holidays: 18 dates (14 weekdays, 4 Saturdays), start Thursday."""
+    import datetime as dt
+    cfg = OP.default_operation()
+    assert cfg.reference_year == 2026 and cfg.start_weekday == "Thursday"
+    days = cfg.holiday_dates
+    assert len(days) == 18 and list(days) == sorted(days)
+    assert sum(d.weekday() < 5 for d in days) == 14
+    assert sum(d.weekday() == 5 for d in days) == 4
+    assert dt.date(2026, 4, 14) in days and dt.date(2026, 4, 3) not in days   # New Year in, Good Friday out
+    assert cfg.day_type_of(dt.date(2026, 1, 15)) == "off_day"      # Thai Pongal, Thursday
+    assert cfg.day_type_of(dt.date(2026, 1, 16)) == "weekday"
+    assert cfg.day_type_of(dt.date(2026, 1, 3)) == "off_day"       # Poya on a Saturday
+    assert cfg.day_type_of(dt.date(2026, 1, 10)) == "saturday"
+    assert cfg.day_type_of(dt.date(2026, 1, 4)) == "off_day"       # Sunday
+
+
+def _set_holidays(items, year=2026):
+    return lambda r: r.__setitem__("calendar", {"reference_year": year, "holidays": items})
+
+
+def check_rejects_bad_holidays():
+    _expect_error(_set_holidays([{"date": "2025-12-25", "name": "x"}]), "not in the reference year")
+    _expect_error(_set_holidays([{"date": "2026-02-01", "name": "Navam Poya"}]), "Sunday")
+    _expect_error(_set_holidays([{"date": "2026-01-15", "name": "a"},
+                                 {"date": "2026-01-15", "name": "b"}]), "listed twice")
+    _expect_error(_set_holidays([{"date": "2026-02-04", "name": "a"},
+                                 {"date": "2026-01-15", "name": "b"}]), "date order")
+    _expect_error(_set_holidays([{"date": "2026-13-01", "name": "x"}]), "YYYY-MM-DD")
+    _expect_error(_set_holidays([{"date": "2026-01-15"}]), "exactly date and name")
+    _expect_error(_set_holidays([{"date": "2026-01-15", "name": " "}]), "name")
+    _expect_error(_set_holidays([], year=2024), "leap year")
+    _expect_error(_set_holidays([], year="2026"), "reference_year")
+    _expect_error(lambda r: r["calendar"].__setitem__("holidays", None), "must be a list")
+
+
+def check_empty_holiday_list_allowed():
+    cfg = _load_modified(_set_holidays([], year=2023))
+    assert cfg.holidays == () and cfg.start_weekday == "Sunday"
     _expect_error(lambda r: r["humidity"].pop("dehumidify_above_rh"), "humidity.dehumidify_above_rh")
 
 
@@ -193,6 +237,9 @@ ALL_CHECKS = [
     check_rejects_sensor_outside_zone,
     check_daylighting_switch,
     check_rejects_wrong_schema_and_missing_key,
+    check_default_calendar,
+    check_rejects_bad_holidays,
+    check_empty_holiday_list_allowed,
 ]
 
 
