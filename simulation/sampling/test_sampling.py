@@ -1,15 +1,16 @@
 """
-test_sampling.py - Checks for Sub-task 2.4 (sampling).
+test_sampling.py - Checks for sampling (Study 2, Sub-task 2T.4; Study 1: 2.4).
 
 Tests verify:
   1. lhs.py       plain and sliced Latin hypercubes have the stratification
                   they claim; decorrelation keeps it; seeds are deterministic
-  2. transform.py integer levels equally likely; rounding; VT derived;
-                  design_space.yaml validation; parameters match build_idf()
+  2. transform.py integer levels equally likely; rounding; no derived columns
+                  in schema 3; design_space.yaml validation; parameters match build_idf()
   3. sampler.py   the real samples: counts, replication, per-climate slices,
                   LEAKAGE (each guard is shown to catch an injected violation),
+                  the three holdout batches (new design / new station / both),
                   reproducibility (files on disk == fresh rebuild), CSV round trip
-  4. pre-flight   the 8 edge-case designs build valid IDFs (EnergyPlus IDD)
+  4. pre-flight   the 10 edge-case designs build valid IDFs (EnergyPlus IDD)
 
 Run:  python sampling/test_sampling.py
 The IDD is found like the generator suite: $EPLUS_IDD, else energyplus_path.txt.
@@ -35,6 +36,7 @@ from sampling.transform import (                    # noqa: E402
 )
 
 SPACE = load_design_space()
+HOLDOUT_STATIONS = ["badulla", "kurunegala", "mannar"]
 _BUILT: S.Samples | None = None
 
 
@@ -63,7 +65,7 @@ def check_plain_lhs_is_latin():
 
 
 def check_sliced_lhs_whole_and_every_slice_latin():
-    for t, m, d in ((2, 3, 2), (2, 4, 2), (10, 30, 21), (4, 7, 5)):
+    for t, m, d in ((2, 3, 2), (2, 4, 2), (10, 30, 21), (3, 20, 23), (4, 7, 5)):
         for seed in range(3):
             p = L.sliced_lhs(t, m, d, np.random.default_rng(seed))
             assert is_sliced_lhs(p, t, m), (t, m, d, seed)
@@ -117,10 +119,12 @@ def check_best_design_picks_lowest_discrepancy_candidate():
 # ---------------------------------------------------------------------------
 
 def check_space_shape():
-    assert SPACE.dim == 21
-    assert "glazing_vt" not in SPACE.sampled_names
-    names = SPACE.idf_names
-    assert len(names) == 22 and names.index("glazing_vt") == names.index("glazing_shgc") + 1
+    assert SPACE.dim == 23
+    assert SPACE.derived == ()                      # schema 3: VT from vt_shgc_ratio in the generator
+    assert SPACE.idf_names == SPACE.sampled_names
+    for n in ("vt_shgc_ratio", "wall_solar_absorptance", "roof_solar_absorptance", "infiltration_q75"):
+        assert n in SPACE.sampled_names, n
+    assert "glazing_vt" not in SPACE.idf_names
 
 
 def check_parameters_match_build_idf():
@@ -150,9 +154,9 @@ def check_continuous_mapping_and_rounding():
         raise AssertionError(f"u={bad} accepted")
 
 
-def check_vt_derived_equals_shgc():
+def check_rows_have_exactly_the_sampled_parameters():
     rows = SPACE.to_physical(np.random.default_rng(0).random((50, SPACE.dim)))
-    assert all(r["glazing_vt"] == r["glazing_shgc"] for r in rows)
+    assert all(list(r) == SPACE.sampled_names for r in rows)
     assert all(isinstance(r["n_floors"], int) for r in rows)
 
 
@@ -180,7 +184,9 @@ def check_design_space_validation_rejects_bad_files():
         "min >= max": lambda c: c["continuous_parameters"]["wwr_north"].update(min=0.9),
         "missing decimals": lambda c: c["continuous_parameters"]["glazing_u"].pop("decimals"),
         "wrong schema": lambda c: c["metadata"].update(schema_version=1),
-        "bad derived source": lambda c: c["derived_parameters"]["glazing_vt"].update(equal_to="nope"),
+        "bad derived source": lambda c: c.update(derived_parameters={"x": {"equal_to": "nope"}}),
+        "derived name is sampled": lambda c: c.update(
+            derived_parameters={"glazing_shgc": {"equal_to": "glazing_u"}}),
         "non-integer bounds": lambda c: c["continuous_parameters"]["n_floors"].update(max=5.5),
     }
     for label, mutate in cases.items():
@@ -197,10 +203,12 @@ def check_design_space_validation_rejects_bad_files():
 
 def check_counts():
     s = built()
-    assert len(s.main) == 3000, len(s.main)
-    assert Counter(r["batch"] for r in s.holdout_rows) == {"holdout_id": 300, "holdout_ood": 100}
-    assert len(s.pilot) == 200
-    assert len(s.designs) == 100 + 2000 + 300 + 42 + 8
+    assert len(s.main) == 4000, len(s.main)
+    assert Counter(r["batch"] for r in s.holdout_rows) == {
+        "holdout_id": 200, "holdout_ood": 300, "holdout_both": 60}
+    assert len(s.pilot) == 220
+    assert len(s.designs) == 100 + 3000 + 200 + 60 + 45 + 10
+    assert Counter(r["climate_key"] for r in s.main) == {c: 400 for c in s.training}
 
 
 def check_invariants_hold():
@@ -212,46 +220,70 @@ def check_invariants_hold():
 
 def check_training_and_holdout_climates():
     s = built()
-    assert len(s.training) == 10 and s.holdout == ["london"]
+    assert set(s.training) == {"colombo", "galle", "jaffna", "batticaloa", "hambantota",
+                               "trincomalee", "kandy", "ratnapura", "diyatalawa", "nuwara_eliya"}
+    assert s.holdout == HOLDOUT_STATIONS
     assert {r["climate_key"] for r in s.main} == set(s.training)
-    assert {r["climate_key"] for r in s.holdout_rows if r["batch"] == "holdout_ood"} == {"london"}
+    for batch in ("holdout_ood", "holdout_both"):
+        assert {r["climate_key"] for r in s.holdout_rows if r["batch"] == batch} == set(HOLDOUT_STATIONS)
+    assert {r["climate_key"] for r in s.holdout_rows if r["batch"] == "holdout_id"} == set(s.training)
 
 
 def check_every_set_is_lhs_and_every_climate_slice_too():
     s = built()
     t = len(s.training)
-    for name, (slices, per) in {"A": (1, 100), "B": (t, 200), "C": (t, 30), "P": (1, 42)}.items():
+    h = len(s.holdout)
+    for name, (slices, per) in {"A": (1, 100), "B": (t, 300), "C": (t, 20),
+                                "D": (h, 20), "P": (1, 45)}.items():
         assert is_sliced_lhs(s.unit[name], slices, per), name
 
 
 def check_slices_land_in_their_climate():
-    """Slice s of B (and C) must be exactly the designs run in training climate s."""
+    """Slice s of B and C runs at training station s; slice s of D at held-out station s."""
     s = built()
-    for name, per, rows in (("B", 200, s.main), ("C", 30, s.holdout_rows)):
-        for i, c in enumerate(s.training):
+    for name, per, rows, stations in (("B", 300, s.main, s.training),
+                                      ("C", 20, s.holdout_rows, s.training),
+                                      ("D", 20, s.holdout_rows, s.holdout)):
+        for i, c in enumerate(stations):
             ids = {r["design_id"] for r in rows if r["climate_key"] == c and r["design_id"].startswith(name)}
-            expected = set(S._ids(name, per * len(s.training))[i * per:(i + 1) * per])
+            expected = set(S._ids(name, per * len(stations))[i * per:(i + 1) * per])
             assert ids == expected, (name, c)
 
 
 def check_design_correlation_removed():
+    """Training sets (A, B incl. every 300-point slice) and the pilot: max |r| < 0.02.
+
+    Holdout sets C and D have 20-point slices in 23 dimensions. With fewer points
+    than inputs the slice correlation matrix is singular, so its off-diagonal
+    entries cannot all be near zero (~0.25 is the practical floor). That is
+    acceptable for TEST designs (correlation only confounds what a model
+    learns); the pooled sets must still be well decorrelated.
+    """
     s = built()
     for name, d in s.chosen.items():
-        limit = 0.1 if name == "C" else 0.02      # C slices have only 30 points
-        assert d.max_abs_corr_after < limit, (name, d.max_abs_corr_after)
-        assert d.max_abs_corr_after < d.max_abs_corr_before
+        assert d.max_abs_corr_after < d.max_abs_corr_before, name
+        if name in ("C", "D"):
+            pooled = L.max_abs_corr(d.points)
+            assert pooled < 0.15, (name, pooled)
+            assert d.max_abs_corr_after < 0.35, (name, d.max_abs_corr_after)
+        else:
+            assert d.max_abs_corr_after < 0.02, (name, d.max_abs_corr_after)
 
 
 def check_floor_counts_balanced():
     s = built()
-    for prefix, per_level in (("A", 20), ("B", 400), ("C", 60)):
+    for prefix, per_level in (("A", 20), ("B", 600), ("C", 40), ("D", 12)):
         cnt = Counter(p["n_floors"] for d, p in s.designs.items() if d.startswith(prefix))
         assert set(cnt.values()) == {per_level}, (prefix, cnt)
     for c in s.training:                           # and within every climate's slice
         cnt = Counter(r["n_floors"] for r in s.main if r["climate_key"] == c and r["design_set"] == "specific")
-        assert set(cnt.values()) == {40}, (c, cnt)
+        assert set(cnt.values()) == {60}, (c, cnt)
+    for c in s.holdout:                            # every held-out station's new designs
+        cnt = Counter(r["n_floors"] for r in s.holdout_rows
+                      if r["climate_key"] == c and r["batch"] == "holdout_both")
+        assert set(cnt.values()) == {4}, (c, cnt)
     cnt = Counter(p["n_floors"] for d, p in s.designs.items() if d.startswith("P"))
-    assert max(cnt.values()) - min(cnt.values()) <= 1, cnt
+    assert set(cnt.values()) == {9}, cnt          # 45 pilot designs = 9 per level
 
 
 def check_edge_cases():
@@ -260,18 +292,32 @@ def check_edge_cases():
     hi = {p.name: p.hi for p in SPACE.params}
     e1, e2 = s.designs["E01"], s.designs["E02"]
     assert all(e1[n] == lo[n] for n in lo) and all(e2[n] == hi[n] for n in hi)
-    assert s.designs["E03"]["floor_area"] == 1500 and s.designs["E03"]["n_floors"] == 5
+    e3 = s.designs["E03"]
+    assert (e3["floor_area"], e3["aspect_ratio"], e3["n_floors"]) == (lo["floor_area"], hi["aspect_ratio"], 5)
     assert s.designs["E05"]["n_floors"] == 1
+    e9 = s.designs["E09"]                          # 2T4-D5: existing Colombo office
+    for n in ("roof_u_value", "roof_solar_absorptance", "wall_u_value",
+              "wall_thermal_mass", "infiltration_q75"):
+        assert e9[n] == hi[n], n
+    e10 = s.designs["E10"]                         # 2T4-D5: reflective glass, fully glazed
+    assert e10["glazing_shgc"] == lo["glazing_shgc"] and e10["vt_shgc_ratio"] == lo["vt_shgc_ratio"]
+    assert e10["vt_shgc_ratio"] * e10["glazing_shgc"] < 0.3          # VLT flag case
+    assert all(e10[f"wwr_{f}"] == hi[f"wwr_{f}"] for f in ("north", "east", "south", "west"))
+    assert all(e10[f"overhang_depth_{f}"] == 0 for f in "nesw") and e10["sidefin_depth"] == 0
+    edge_ids = {f"E{i:02d}" for i in range(1, 11)}
+    assert {d for d in s.designs if d.startswith("E")} == edge_ids
     for c in s.config["pilot_climates"]:
         ids = {r["design_id"] for r in s.pilot if r["climate_key"] == c}
-        assert {f"E0{i}" for i in range(1, 9)} <= ids and len(ids) == 50
+        assert edge_ids <= ids and len(ids) == 55
 
 
 def check_run_id_format():
     s = built()
     for r in s.main[:5] + s.holdout_rows[-5:] + s.pilot[:5]:
         assert r["run_id"] == f"{r['batch']}_{r['design_id']}_{r['climate_key']}"
-    assert s.holdout_rows[-1]["run_id"] == "holdout_ood_A100_london"
+    assert s.holdout_rows[-1]["run_id"] == "holdout_both_D60_mannar"
+    assert next(r for r in s.holdout_rows if r["batch"] == "holdout_ood")["run_id"] == \
+        "holdout_ood_A001_badulla"
 
 
 def _violations(mutate) -> list[str]:
@@ -284,8 +330,8 @@ def _violations(mutate) -> list[str]:
 def check_leakage_guards_catch_injected_violations():
     s = built()
 
-    def london_in_main(m, h, p):
-        r = dict(m[0], climate_key="london", run_id="main_A001_london")
+    def holdout_station_in_main(m, h, p):
+        r = dict(m[0], climate_key="badulla", run_id="main_A001_badulla")
         m.append(r)
 
     def holdout_equals_training(m, h, p):
@@ -303,24 +349,52 @@ def check_leakage_guards_catch_injected_violations():
     def anchor_missing_a_climate(m, h, p):
         m.pop(0)
 
-    def london_in_pilot(m, h, p):
-        p[0]["climate_key"] = "london"
+    def holdout_station_in_pilot(m, h, p):
+        p[0]["climate_key"] = "mannar"
+
+    def both_equals_training(m, h, p):
+        i = next(i for i, r in enumerate(h) if r["batch"] == "holdout_both")
+        donor = next(r for r in m if r["design_set"] == "specific")
+        for n in SPACE.idf_names:
+            h[i][n] = donor[n]
+
+    def both_equals_holdout_id(m, h, p):
+        i = next(i for i, r in enumerate(h) if r["batch"] == "holdout_both")
+        donor = next(r for r in h if r["batch"] == "holdout_id")
+        for n in SPACE.idf_names:
+            h[i][n] = donor[n]
+
+    def both_at_training_station(m, h, p):
+        i = next(i for i, r in enumerate(h) if r["batch"] == "holdout_both")
+        h[i]["climate_key"] = "colombo"
+
+    def both_reuses_main_id(m, h, p):
+        i = next(i for i, r in enumerate(h) if r["batch"] == "holdout_both")
+        h[i]["design_id"] = m[-1]["design_id"]
+
+    def both_station_missing(m, h, p):
+        h[:] = [r for r in h if not (r["batch"] == "holdout_both" and r["climate_key"] == "kurunegala")]
+
+    def unknown_holdout_batch(m, h, p):
+        h[0]["batch"] = "holdout_extra"
 
     def out_of_bounds(m, h, p):
         m[5]["wwr_south"] = 0.95
 
-    def vt_not_shgc(m, h, p):
-        m[5]["glazing_vt"] = m[5]["glazing_shgc"] + 0.01
+    def floors_out_of_range(m, h, p):
+        m[5]["n_floors"] = 6
 
     def duplicate_run(m, h, p):
         m.append(dict(m[0]))
 
-    for case in (london_in_main, holdout_equals_training, holdout_id_reuses_main_id,
-                 pilot_id_in_main, anchor_missing_a_climate, london_in_pilot,
-                 out_of_bounds, vt_not_shgc, duplicate_run):
+    for case in (holdout_station_in_main, holdout_equals_training, holdout_id_reuses_main_id,
+                 pilot_id_in_main, anchor_missing_a_climate, holdout_station_in_pilot,
+                 both_equals_training, both_equals_holdout_id, both_at_training_station,
+                 both_reuses_main_id, both_station_missing, unknown_holdout_batch,
+                 out_of_bounds, floors_out_of_range, duplicate_run):
         assert _violations(case), f"not caught: {case.__name__}"
     assert not _violations(lambda m, h, p: None)
-    assert s.holdout == ["london"]
+    assert s.holdout == HOLDOUT_STATIONS
 
 
 def check_files_on_disk_match_fresh_build():
@@ -349,7 +423,7 @@ def check_manifest_records_outputs():
 
 def check_csv_round_trip():
     rows = S.load_samples(S.SAMPLING_DIR / S.PILOT_CSV, SPACE)
-    assert len(rows) == 200
+    assert len(rows) == 220
     assert all(isinstance(r["n_floors"], int) for r in rows)
     s = built()
     for r in rows[:60]:
@@ -382,7 +456,7 @@ ALL_CHECKS = [
     check_parameters_match_build_idf,
     check_integer_levels_equally_likely,
     check_continuous_mapping_and_rounding,
-    check_vt_derived_equals_shgc,
+    check_rows_have_exactly_the_sampled_parameters,
     check_from_values_rejects_out_of_bounds,
     check_design_space_validation_rejects_bad_files,
     check_counts,
@@ -406,7 +480,7 @@ ALL_CHECKS = [
 def main():
     total = failed = 0
     print("=" * 72)
-    print("SAMPLING (2.4) - CHECKS")
+    print("SAMPLING (2T.4) - CHECKS")
     print("=" * 72)
     for chk in ALL_CHECKS:
         total += 1

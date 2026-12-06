@@ -1,37 +1,39 @@
 """
-sampler.py - Build the simulation sample files for Phase 2 (Sub-task 2.4).
+sampler.py - Build the simulation sample files (Study 2, Sub-task 2T.4).
 
-Every row of a sample file is ONE EnergyPlus run: a building design (the 22
-values build_idf() needs) paired with a climate key. The batch runner (2.6)
-reads a row, builds the IDF and runs it with registry[climate_key].epw_path.
-Climate FEATURES are not copied here: 2.7 joins them from
+Every row of a sample file is ONE EnergyPlus run: a building design (the 23
+values build_idf() needs) paired with a climate key. The batch runner reads a
+row, builds the IDF and runs it with registry[climate_key].epw_path. Climate
+FEATURES are not copied here: dataset assembly joins them from
 climate/climate_metadata.csv on climate_key, so they live in one place.
 
-DESIGN SETS (Decisions S1-S4, see config/climate_config.yaml -> sampling)
+DESIGN SETS (decisions in config/climate_config.yaml -> sampling;
+claude/Phase2T.4_Execution_Plan.md)
 -----------
-    A  anchors      100 designs, plain LHS     -> every training climate + London
-    B  specific     10 x 200, sliced LHS       -> slice s runs in training climate s
-    C  holdout_id   10 x 30, sliced LHS        -> slice s runs in training climate s
-    P  pilot LHS    42 designs, plain LHS      -> the 4 pilot climates
-    E  edge cases   8 fixed designs            -> the 4 pilot climates
+    A  anchors       100 designs, plain LHS   -> every training station (main)
+                                                 + every held-out station (holdout_ood)
+    B  specific      10 x 300, sliced LHS     -> slice s runs at training station s
+    C  holdout_id    10 x 20, sliced LHS      -> slice s runs at training station s
+    D  holdout_both  3 x 20, sliced LHS       -> slice s runs at held-out station s
+    P  pilot LHS     45 designs, plain LHS    -> the 4 pilot stations
+    E  edge cases    10 fixed designs         -> the 4 pilot stations
 
 OUTPUT FILES (sampling/)
 ------------
-    samples_main.csv      batch=main         A x 10 training + B      = 3,000 rows
-    samples_holdout.csv   batch=holdout_id   C                        =   300
-                          batch=holdout_ood  A x London               =   100
-    samples_pilot.csv     batch=pilot        (P + E) x 4 pilot        =   200
+    samples_main.csv      batch=main          A x 10 training + B        = 4,000 rows
+    samples_holdout.csv   batch=holdout_id    C  (new design, seen station)  200
+                          batch=holdout_ood   A x 3 held-out (seen design, new station) 300
+                          batch=holdout_both  D  (new design, new station)    60
+    samples_pilot.csv     batch=pilot         (P + E) x 4 pilot          =   220
     samples_manifest.json seeds, chosen candidates, input/output SHA-256s
 
-Columns: run_id, batch, design_set, design_id, climate_key, then the 22 IDF
-parameters in design_space.yaml order (glazing_vt right after glazing_shgc).
-The surrogate's design inputs are the 21 SAMPLED parameters
-(manifest["parameters"]["model_inputs"]); glazing_vt is a copy of
-glazing_shgc and must not be a model input.
+Columns: run_id, batch, design_set, design_id, climate_key, then the 23 IDF
+parameters in design_space.yaml order. All 23 are model inputs (schema 3 has
+no derived parameters; the derived-parameter machinery is kept for safety).
 
-Phase 3 WARNING: an anchor design appears in 10 training climates. Split and
+Phase 3T WARNING: an anchor design appears at 10 training stations. Split and
 cross-validate by design_id (GroupKFold), never by row, or the same building
-lands in both train and test.
+lands in both train and test. The holdout file is not opened until 3T.7.
 
 USAGE (from the repository root)
 -----
@@ -84,16 +86,17 @@ MANIFEST_VERSION = 1
 
 # Child-seed index of each LHS design set. Never renumber: it would change
 # every sample. Add new sets with new numbers.
-SET_SEED_INDEX = {"A": 1, "B": 2, "C": 3, "P": 4}
-SET_LABEL = {"A": "anchor", "B": "specific", "C": "holdout", "P": "pilot_lhs", "E": "edge"}
+SET_SEED_INDEX = {"A": 1, "B": 2, "C": 3, "P": 4, "D": 5}
+SET_LABEL = {"A": "anchor", "B": "specific", "C": "holdout", "D": "holdout_both",
+             "P": "pilot_lhs", "E": "edge"}
 
 
 # ---------------------------------------------------------------------------
-# Edge cases for the pilot (2.5). Values not listed stay at mid-range.
+# Edge cases for the pilot (2T.5). Values not listed stay at mid-range.
 # ---------------------------------------------------------------------------
 
 def edge_cases(space: DesignSpace) -> dict[str, tuple[str, dict[str, float]]]:
-    """E01-E08: id -> (what it stresses, full sampled-parameter values)."""
+    """E01-E10: id -> (what it stresses, full sampled-parameter values)."""
     lo = {p.name: p.lo for p in space.params}
     hi = {p.name: p.hi for p in space.params}
     mid = space.midpoint()
@@ -106,7 +109,7 @@ def edge_cases(space: DesignSpace) -> dict[str, tuple[str, dict[str, float]]]:
     return {
         "E01": ("every parameter at its minimum", dict(lo)),
         "E02": ("every parameter at its maximum", dict(hi)),
-        "E03": ("most slender: smallest footprint, aspect 3, 5 tall floors (narrowest core)",
+        "E03": ("most slender: smallest footprint, max aspect ratio, 5 tall floors (narrowest core)",
                 mid_with(floor_area=lo["floor_area"], aspect_ratio=hi["aspect_ratio"],
                          n_floors=hi["n_floors"], floor_height=hi["floor_height"])),
         "E04": ("largest: biggest square footprint, 5 floors",
@@ -121,6 +124,18 @@ def edge_cases(space: DesignSpace) -> dict[str, tuple[str, dict[str, float]]]:
                 mid_with(sidefin_depth=lo["sidefin_depth"],
                          **{w: lo[w] for w in wwr}, **{o: lo[o] for o in ovh})),
         "E08": ("reference: every parameter mid-range", dict(mid)),
+        # Study 2 (2T4-D5): the two Sri Lankan corners E01-E08 do not reach
+        "E09": ("typical existing Colombo office: bare RC roof, dark roof, uninsulated "
+                "heavy walls, leaky envelope",
+                mid_with(roof_u_value=hi["roof_u_value"],
+                         roof_solar_absorptance=hi["roof_solar_absorptance"],
+                         wall_u_value=hi["wall_u_value"],
+                         wall_thermal_mass=hi["wall_thermal_mass"],
+                         infiltration_q75=hi["infiltration_q75"])),
+        "E10": ("reflective glass (lowest SHGC and VT/SHGC), fully glazed, no shading",
+                mid_with(glazing_shgc=lo["glazing_shgc"], vt_shgc_ratio=lo["vt_shgc_ratio"],
+                         sidefin_depth=lo["sidefin_depth"],
+                         **{w: hi[w] for w in wwr}, **{o: lo[o] for o in ovh})),
     }
 
 
@@ -154,7 +169,7 @@ def load_sampling_config(path: Path = CLIMATE_CONFIG) -> dict:
     required = ("replication_strategy", "master_seed", "n_anchor_designs",
                 "n_specific_per_climate", "n_holdout_id_per_climate",
                 "holdout_ood_designs", "n_candidates", "decorrelate_iterations",
-                "n_pilot_lhs", "pilot_climates")
+                "n_holdout_both_per_climate", "n_pilot_lhs", "pilot_climates")
     missing = [k for k in required if k not in cfg]
     if missing:
         raise ValueError(f"sampling config missing {missing}")
@@ -181,6 +196,8 @@ def build_samples(space: DesignSpace | None = None, config: dict | None = None,
     config = config or load_sampling_config()
     registry = registry if registry is not None else load_climate_registry(METADATA_CSV)
     train, hold = training_keys(registry), holdout_keys(registry)
+    if not hold:
+        raise ValueError("no holdout climates in the registry (role: holdout)")
 
     pilot_climates = list(config["pilot_climates"])
     bad = [c for c in pilot_climates if c not in train]
@@ -196,6 +213,7 @@ def build_samples(space: DesignSpace | None = None, config: dict | None = None,
         "A": (1, int(config["n_anchor_designs"])),
         "B": (t, int(config["n_specific_per_climate"])),
         "C": (t, int(config["n_holdout_id_per_climate"])),
+        "D": (len(hold), int(config["n_holdout_both_per_climate"])),
         "P": (1, int(config["n_pilot_lhs"])),
     }
     for name, (slices, per) in plan.items():
@@ -214,9 +232,10 @@ def build_samples(space: DesignSpace | None = None, config: dict | None = None,
     A = [d for d in s.designs if d.startswith("A")]
     B = [d for d in s.designs if d.startswith("B")]
     C = [d for d in s.designs if d.startswith("C")]
+    D = [d for d in s.designs if d.startswith("D")]
     P = [d for d in s.designs if d.startswith("P")]
     E = list(edges)
-    nb, nc = plan["B"][1], plan["C"][1]
+    nb, nc, nd = plan["B"][1], plan["C"][1], plan["D"][1]
 
     # main: anchors in every training climate, then each specific design in its slice's climate
     for did in A:
@@ -225,12 +244,15 @@ def build_samples(space: DesignSpace | None = None, config: dict | None = None,
     for i, did in enumerate(B):
         s.main.append(_row("main", SET_LABEL["B"], did, train[i // nb], s.designs[did]))
 
-    # holdout: unseen designs in seen climates, then seen (anchor) designs in unseen climates
+    # holdout: unseen designs at seen stations, seen (anchor) designs at unseen
+    # stations, then unseen designs at unseen stations (2T4-D7)
     for i, did in enumerate(C):
         s.holdout_rows.append(_row("holdout_id", SET_LABEL["C"], did, train[i // nc], s.designs[did]))
     for c in hold:
         for did in A:
             s.holdout_rows.append(_row("holdout_ood", SET_LABEL["A"], did, c, s.designs[did]))
+    for i, did in enumerate(D):
+        s.holdout_rows.append(_row("holdout_both", SET_LABEL["D"], did, hold[i // nd], s.designs[did]))
 
     # pilot: LHS designs and edge cases in each pilot climate
     for c in pilot_climates:
@@ -319,21 +341,31 @@ def manifest_dict(s: Samples, texts: dict[str, str]) -> dict:
             "max_abs_corr_after_decorrelation": round(d.max_abs_corr_after, 4),
             "design_ids": f"{_ids(name, len(d.points))[0]}..{_ids(name, len(d.points))[-1]}",
         }
-    sets["E"] = {"label": "edge", "n_designs": 8,
+    sets["E"] = {"label": "edge", "n_designs": len(edge_cases(space)),
                  "cases": {k: v[0] for k, v in edge_cases(space).items()}}
     nb, nc = int(cfg["n_specific_per_climate"]), int(cfg["n_holdout_id_per_climate"])
     b_ids, c_ids = _ids("B", nb * len(s.training)), _ids("C", nc * len(s.training))
     slice_map = {c: {"B": f"{b_ids[i * nb]}..{b_ids[(i + 1) * nb - 1]}",
                      "C": f"{c_ids[i * nc]}..{c_ids[(i + 1) * nc - 1]}"}
                  for i, c in enumerate(s.training)}
+    nd = int(cfg["n_holdout_both_per_climate"])
+    d_ids = _ids("D", nd * len(s.holdout))
+    slice_map.update({c: {"D": f"{d_ids[i * nd]}..{d_ids[(i + 1) * nd - 1]}"}
+                      for i, c in enumerate(s.holdout)})
     return {
         "manifest_version": MANIFEST_VERSION,
         "generated_by": "sampling/sampler.py --build",
         "decisions": {
-            "S1": "hybrid replication: anchors in every training climate + sliced-LHS climate-specific designs",
-            "S2": "glazing_vt not sampled; glazing_vt = glazing_shgc",
+            "S1": "hybrid replication: anchors at every training station + sliced-LHS station-specific designs",
             "S3": "n_floors uniform over integers 1..5 (floor of U[1, 6))",
-            "S4": "out-of-distribution holdout (London) runs the anchor designs",
+            "S4": "holdout_ood runs the anchor designs at the held-out stations",
+            "2T4-D1": "4,000 training runs: 100 anchors x 10 + 300 specific x 10 stations",
+            "2T4-D2": "holdout_id: 20 unseen designs per training station",
+            "2T4-D3": "holdout_ood: the 100 anchors at each held-out station",
+            "2T4-D4": "pilot stations: colombo, jaffna, ratnapura, nuwara_eliya",
+            "2T4-D5": "edge cases E09 (bare RC roof, dark, leaky, heavy), E10 (reflective glass, fully glazed)",
+            "2T4-D6": "master seed 20261206 (new for Study 2)",
+            "2T4-D7": "holdout_both: 20 unseen designs per held-out station (new design + new station)",
         },
         "master_seed": int(cfg["master_seed"]),
         "inputs_sha256": {
@@ -350,7 +382,7 @@ def manifest_dict(s: Samples, texts: dict[str, str]) -> dict:
         },
         "climates": {
             "training": s.training,
-            "holdout_ood": s.holdout,
+            "holdout": s.holdout,
             "pilot": list(cfg["pilot_climates"]),
             "slice_to_climate": slice_map,
         },
@@ -379,8 +411,9 @@ def check_invariants(main: list[dict], holdout: list[dict], pilot: list[dict],
     """Every property the campaign relies on. Returns a list of problems."""
     problems: list[str] = []
     t = len(training)
-    nA, nb, nc = (int(config[k]) for k in
-                  ("n_anchor_designs", "n_specific_per_climate", "n_holdout_id_per_climate"))
+    nA, nb, nc, nd = (int(config[k]) for k in
+                      ("n_anchor_designs", "n_specific_per_climate", "n_holdout_id_per_climate",
+                       "n_holdout_both_per_climate"))
     all_rows = main + holdout + pilot
 
     # run_id unique everywhere
@@ -398,12 +431,24 @@ def check_invariants(main: list[dict], holdout: list[dict], pilot: list[dict],
     main_ids = {r["design_id"] for r in main}
     hid = [r for r in holdout if r["batch"] == "holdout_id"]
     hood = [r for r in holdout if r["batch"] == "holdout_ood"]
+    hboth = [r for r in holdout if r["batch"] == "holdout_both"]
+    other = {r["batch"] for r in holdout} - {"holdout_id", "holdout_ood", "holdout_both"}
+    if other:
+        problems.append(f"unknown holdout batches {sorted(other)}")
     if {r["design_id"] for r in hid} & main_ids:
         problems.append("holdout_id design ids also in main")
     names = space.sampled_names
     main_vecs = {tuple(r[n] for n in names) for r in main}
     if any(tuple(r[n] for n in names) in main_vecs for r in hid):
         problems.append("a holdout_id design has the same parameter values as a main design")
+    hid_ids = {r["design_id"] for r in hid}
+    if {r["design_id"] for r in hboth} & (main_ids | hid_ids):
+        problems.append("holdout_both design ids also in main or holdout_id")
+    hid_vecs = {tuple(r[n] for n in names) for r in hid}
+    if any(tuple(r[n] for n in names) in (main_vecs | hid_vecs) for r in hboth):
+        problems.append("a holdout_both design has the same parameter values as a main/holdout_id design")
+    if {r["climate_key"] for r in hboth} != set(hold):
+        problems.append(f"holdout_both climates {sorted({r['climate_key'] for r in hboth})} != {hold}")
     if {r["climate_key"] for r in hid} - set(training):
         problems.append("holdout_id uses a non-training climate")
     if {r["climate_key"] for r in hood} != set(hold):
@@ -437,6 +482,10 @@ def check_invariants(main: list[dict], holdout: list[dict], pilot: list[dict],
     hpc = Counter(r["climate_key"] for r in hid)
     if any(hpc[c] != nc for c in training) or len(hid) != nc * t:
         problems.append(f"holdout_id per climate {dict(hpc)} != {nc}")
+    hbc = Counter(r["climate_key"] for r in hboth)
+    if (any(hbc[c] != nd for c in hold) or len(hboth) != nd * len(hold)
+            or len({r["design_id"] for r in hboth}) != len(hboth)):
+        problems.append(f"holdout_both per climate {dict(hbc)} != {nd}, each design once")
 
     # --- values: bounds, integers, derived ---
     for r in all_rows:

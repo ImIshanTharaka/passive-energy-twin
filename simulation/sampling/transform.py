@@ -1,5 +1,5 @@
 """
-transform.py - Unit-cube points -> physical design-parameter values (2.4).
+transform.py - Unit-cube points -> physical design-parameter values (2.4; Study 2: 2T.4).
 
 The ONLY reader of config/design_space.yaml. Everything about a parameter -
 its bounds, its rounding, whether it is an integer, whether it is derived -
@@ -7,11 +7,11 @@ comes from that file, so the sampler, the batch runner and (later) the web
 backend cannot disagree about the design space.
 
     space = load_design_space()
-    space.sampled_names     # 21 names, unit-cube column order = model inputs
-    space.idf_names         # 22 names, what build_idf() needs (adds glazing_vt)
+    space.sampled_names     # unit-cube column order = model inputs (23 in schema 3)
+    space.idf_names         # what build_idf() needs: sampled + derived (none in schema 3)
     rows  = space.to_physical(unit_points)   # list of dicts, rounded, + derived
 
-Mapping (Decisions S2, S3):
+Mapping (Decision S3; derived parameters: Study 1 S2, unused in schema 3):
     continuous   x = min + u * (max - min), rounded to `decimals`
     integer      x = min + floor(u * (max - min + 1))  -> each integer equally likely
     derived      x = value of the parameter named in `equal_to`

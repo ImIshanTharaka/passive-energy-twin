@@ -2,21 +2,27 @@
   "manifest_version": 1,
   "generated_by": "sampling/sampler.py --build",
   "decisions": {
-    "S1": "hybrid replication: anchors in every training climate + sliced-LHS climate-specific designs",
-    "S2": "glazing_vt not sampled; glazing_vt = glazing_shgc",
+    "S1": "hybrid replication: anchors at every training station + sliced-LHS station-specific designs",
     "S3": "n_floors uniform over integers 1..5 (floor of U[1, 6))",
-    "S4": "out-of-distribution holdout (London) runs the anchor designs"
+    "S4": "holdout_ood runs the anchor designs at the held-out stations",
+    "2T4-D1": "4,000 training runs: 100 anchors x 10 + 300 specific x 10 stations",
+    "2T4-D2": "holdout_id: 20 unseen designs per training station",
+    "2T4-D3": "holdout_ood: the 100 anchors at each held-out station",
+    "2T4-D4": "pilot stations: colombo, jaffna, ratnapura, nuwara_eliya",
+    "2T4-D5": "edge cases E09 (bare RC roof, dark, leaky, heavy), E10 (reflective glass, fully glazed)",
+    "2T4-D6": "master seed 20261206 (new for Study 2)",
+    "2T4-D7": "holdout_both: 20 unseen designs per held-out station (new design + new station)"
   },
-  "master_seed": 20261001,
+  "master_seed": 20261206,
   "inputs_sha256": {
-    "config/design_space.yaml": "13cf8ed0f25fad76e5f55c0cece093537790cbdefea8ec323a2e4f787f8711fb",
-    "config/climate_config.yaml": "e4a12868de11024000de9a1aa0f211425d803dd59890fd1832441aeb355a6de6",
-    "climate/climate_metadata.csv": "5cd50b6244329005cc8356a350fd054d5769629e35c49b85317b4a42019c33d3"
+    "config/design_space.yaml": "53a5fe56a9760cf0fb2dcfcc4e887473d43af7a3371b2e8475cd7462c532e372",
+    "config/climate_config.yaml": "13bd9ffe9bbc32282b8a0b7fe9b42658fc3a58452c6dab7d44cdde3edba5820c",
+    "climate/climate_metadata.csv": "2afd74843e395b8f8cd61da3d04eff9a2b7ede813b665a58944151e7070e8354"
   },
   "environment": {
-    "python": "3.11.15",
-    "numpy": "2.4.4",
-    "scipy": "1.17.1"
+    "python": "3.10.12",
+    "numpy": "2.2.6",
+    "scipy": "1.15.3"
   },
   "parameters": {
     "model_inputs": [
@@ -24,17 +30,19 @@
       "aspect_ratio",
       "n_floors",
       "floor_height",
-      "wall_r_value",
-      "roof_r_value",
-      "floor_r_value",
+      "wall_u_value",
+      "roof_u_value",
+      "wall_solar_absorptance",
+      "roof_solar_absorptance",
       "wall_thermal_mass",
-      "infiltration_ach",
+      "infiltration_q75",
       "wwr_north",
       "wwr_east",
       "wwr_south",
       "wwr_west",
       "glazing_u",
       "glazing_shgc",
+      "vt_shgc_ratio",
       "overhang_depth_n",
       "overhang_depth_e",
       "overhang_depth_s",
@@ -47,18 +55,19 @@
       "aspect_ratio",
       "n_floors",
       "floor_height",
-      "wall_r_value",
-      "roof_r_value",
-      "floor_r_value",
+      "wall_u_value",
+      "roof_u_value",
+      "wall_solar_absorptance",
+      "roof_solar_absorptance",
       "wall_thermal_mass",
-      "infiltration_ach",
+      "infiltration_q75",
       "wwr_north",
       "wwr_east",
       "wwr_south",
       "wwr_west",
       "glazing_u",
       "glazing_shgc",
-      "glazing_vt",
+      "vt_shgc_ratio",
       "overhang_depth_n",
       "overhang_depth_e",
       "overhang_depth_s",
@@ -66,72 +75,81 @@
       "sidefin_depth",
       "orientation"
     ],
-    "derived": {
-      "glazing_vt": "= glazing_shgc"
-    }
+    "derived": {}
   },
   "climates": {
     "training": [
-      "atlanta",
-      "chennai",
-      "chicago",
+      "batticaloa",
       "colombo",
-      "denver",
-      "miami",
-      "minneapolis",
-      "new_york",
-      "phoenix",
-      "san_francisco"
+      "diyatalawa",
+      "galle",
+      "hambantota",
+      "jaffna",
+      "kandy",
+      "nuwara_eliya",
+      "ratnapura",
+      "trincomalee"
     ],
-    "holdout_ood": [
-      "london"
+    "holdout": [
+      "badulla",
+      "kurunegala",
+      "mannar"
     ],
     "pilot": [
       "colombo",
-      "phoenix",
-      "san_francisco",
-      "minneapolis"
+      "jaffna",
+      "ratnapura",
+      "nuwara_eliya"
     ],
     "slice_to_climate": {
-      "atlanta": {
-        "B": "B0001..B0200",
-        "C": "C001..C030"
-      },
-      "chennai": {
-        "B": "B0201..B0400",
-        "C": "C031..C060"
-      },
-      "chicago": {
-        "B": "B0401..B0600",
-        "C": "C061..C090"
+      "batticaloa": {
+        "B": "B0001..B0300",
+        "C": "C001..C020"
       },
       "colombo": {
-        "B": "B0601..B0800",
-        "C": "C091..C120"
+        "B": "B0301..B0600",
+        "C": "C021..C040"
       },
-      "denver": {
-        "B": "B0801..B1000",
-        "C": "C121..C150"
+      "diyatalawa": {
+        "B": "B0601..B0900",
+        "C": "C041..C060"
       },
-      "miami": {
-        "B": "B1001..B1200",
-        "C": "C151..C180"
+      "galle": {
+        "B": "B0901..B1200",
+        "C": "C061..C080"
       },
-      "minneapolis": {
-        "B": "B1201..B1400",
-        "C": "C181..C210"
+      "hambantota": {
+        "B": "B1201..B1500",
+        "C": "C081..C100"
       },
-      "new_york": {
-        "B": "B1401..B1600",
-        "C": "C211..C240"
+      "jaffna": {
+        "B": "B1501..B1800",
+        "C": "C101..C120"
       },
-      "phoenix": {
-        "B": "B1601..B1800",
-        "C": "C241..C270"
+      "kandy": {
+        "B": "B1801..B2100",
+        "C": "C121..C140"
       },
-      "san_francisco": {
-        "B": "B1801..B2000",
-        "C": "C271..C300"
+      "nuwara_eliya": {
+        "B": "B2101..B2400",
+        "C": "C141..C160"
+      },
+      "ratnapura": {
+        "B": "B2401..B2700",
+        "C": "C161..C180"
+      },
+      "trincomalee": {
+        "B": "B2701..B3000",
+        "C": "C181..C200"
+      },
+      "badulla": {
+        "D": "D01..D20"
+      },
+      "kurunegala": {
+        "D": "D21..D40"
+      },
+      "mannar": {
+        "D": "D41..D60"
       }
     }
   },
@@ -142,99 +160,119 @@
       "n_slices": 1,
       "per_slice": 100,
       "seed": [
-        20261001,
+        20261206,
         1
       ],
       "n_candidates": 50,
-      "chosen_candidate": 26,
-      "centred_discrepancy_whole": 0.739152,
-      "centred_discrepancy_slices_mean": 0.739152,
+      "chosen_candidate": 20,
+      "centred_discrepancy_whole": 1.247403,
+      "centred_discrepancy_slices_mean": 1.247403,
       "decorrelate_iterations": 100000,
-      "max_abs_corr_before_decorrelation": 0.301,
-      "max_abs_corr_after_decorrelation": 0.0016,
+      "max_abs_corr_before_decorrelation": 0.3257,
+      "max_abs_corr_after_decorrelation": 0.0023,
       "design_ids": "A001..A100"
     },
     "B": {
       "label": "specific",
-      "n_designs": 2000,
+      "n_designs": 3000,
       "n_slices": 10,
-      "per_slice": 200,
+      "per_slice": 300,
       "seed": [
-        20261001,
+        20261206,
         2
       ],
       "n_candidates": 50,
-      "chosen_candidate": 43,
-      "centred_discrepancy_whole": 0.037585,
-      "centred_discrepancy_slices_mean": 0.378192,
+      "chosen_candidate": 34,
+      "centred_discrepancy_whole": 0.042033,
+      "centred_discrepancy_slices_mean": 0.420287,
       "decorrelate_iterations": 100000,
-      "max_abs_corr_before_decorrelation": 0.2386,
-      "max_abs_corr_after_decorrelation": 0.0088,
-      "design_ids": "B0001..B2000"
+      "max_abs_corr_before_decorrelation": 0.2113,
+      "max_abs_corr_after_decorrelation": 0.009,
+      "design_ids": "B0001..B3000"
     },
     "C": {
       "label": "holdout",
-      "n_designs": 300,
+      "n_designs": 200,
       "n_slices": 10,
-      "per_slice": 30,
+      "per_slice": 20,
       "seed": [
-        20261001,
+        20261206,
         3
       ],
       "n_candidates": 50,
-      "chosen_candidate": 24,
-      "centred_discrepancy_whole": 0.239197,
-      "centred_discrepancy_slices_mean": 2.406819,
+      "chosen_candidate": 12,
+      "centred_discrepancy_whole": 0.572653,
+      "centred_discrepancy_slices_mean": 5.793163,
       "decorrelate_iterations": 100000,
-      "max_abs_corr_before_decorrelation": 0.6245,
-      "max_abs_corr_after_decorrelation": 0.0659,
-      "design_ids": "C001..C300"
+      "max_abs_corr_before_decorrelation": 0.7513,
+      "max_abs_corr_after_decorrelation": 0.314,
+      "design_ids": "C001..C200"
+    },
+    "D": {
+      "label": "holdout_both",
+      "n_designs": 60,
+      "n_slices": 3,
+      "per_slice": 20,
+      "seed": [
+        20261206,
+        5
+      ],
+      "n_candidates": 50,
+      "chosen_candidate": 11,
+      "centred_discrepancy_whole": 1.915451,
+      "centred_discrepancy_slices_mean": 5.80723,
+      "decorrelate_iterations": 100000,
+      "max_abs_corr_before_decorrelation": 0.6628,
+      "max_abs_corr_after_decorrelation": 0.291,
+      "design_ids": "D01..D60"
     },
     "P": {
       "label": "pilot_lhs",
-      "n_designs": 42,
+      "n_designs": 45,
       "n_slices": 1,
-      "per_slice": 42,
+      "per_slice": 45,
       "seed": [
-        20261001,
+        20261206,
         4
       ],
       "n_candidates": 50,
-      "chosen_candidate": 9,
-      "centred_discrepancy_whole": 1.689199,
-      "centred_discrepancy_slices_mean": 1.689199,
+      "chosen_candidate": 25,
+      "centred_discrepancy_whole": 2.602565,
+      "centred_discrepancy_slices_mean": 2.602565,
       "decorrelate_iterations": 100000,
-      "max_abs_corr_before_decorrelation": 0.5381,
+      "max_abs_corr_before_decorrelation": 0.486,
       "max_abs_corr_after_decorrelation": 0.0078,
-      "design_ids": "P01..P42"
+      "design_ids": "P01..P45"
     },
     "E": {
       "label": "edge",
-      "n_designs": 8,
+      "n_designs": 10,
       "cases": {
         "E01": "every parameter at its minimum",
         "E02": "every parameter at its maximum",
-        "E03": "most slender: smallest footprint, aspect 3, 5 tall floors (narrowest core)",
+        "E03": "most slender: smallest footprint, max aspect ratio, 5 tall floors (narrowest core)",
         "E04": "largest: biggest square footprint, 5 floors",
         "E05": "single storey (roof and ground coupling dominate)",
         "E06": "max glazing + deepest overhangs and fins at the lowest floor height",
         "E07": "min glazing, no shading",
-        "E08": "reference: every parameter mid-range"
+        "E08": "reference: every parameter mid-range",
+        "E09": "typical existing Colombo office: bare RC roof, dark roof, uninsulated heavy walls, leaky envelope",
+        "E10": "reflective glass (lowest SHGC and VT/SHGC), fully glazed, no shading"
       }
     }
   },
   "outputs": {
     "samples_main.csv": {
-      "rows": 3000,
-      "sha256": "c608bd9419eee9ddb22d465fed55f92cb5db00f566f5fc44bdc124229f22bb35"
+      "rows": 4000,
+      "sha256": "d36ca1f95c7c2491ab79ced2310f80fe294b3ac2450931776d6b9f0dbd8f3c6a"
     },
     "samples_holdout.csv": {
-      "rows": 400,
-      "sha256": "39515682c0f3505748c269904dbc458405a71a4d3432cf1e1dfbd12e7c0ad972"
+      "rows": 560,
+      "sha256": "00b77bfee0aa54c3893a3965f9963cc6894985c6bcb52f1ef7fcb1d55c2a67c4"
     },
     "samples_pilot.csv": {
-      "rows": 200,
-      "sha256": "0a5018dd891d6b3436faac228ca46eb96dc26ad141202a10df2242a7e6011840"
+      "rows": 220,
+      "sha256": "29f385e40c26b608ea0dff8800c9f0924b1daf6e5204931fef58d2d60c1f01d6"
     }
   }
 }

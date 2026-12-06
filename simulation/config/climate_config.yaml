@@ -263,32 +263,38 @@ climates:
 # ============================================================================
 # SAMPLING CONFIGURATION (consumed by sampling/sampler.py)
 # ============================================================================
-# PROVISIONAL (1 Dec 2026): carried over from Study 1 schema 5 so the file
-# stays complete. Phase 2T.4 rewrites this block for the 23-input Study 2
-# design space and 11 training climates; only pilot_climates was changed here
-# (the Study 1 pilot climates no longer exist). The comments below describe
-# Study 1.
-# Decisions S1-S4 (1 Oct 2026) - see claude/Phase2.4_Execution_Plan.md.
+# Study 2 (Phase 2T.4, 6 Dec 2026): 23 inputs (design_space.yaml schema 3),
+# 10 training + 3 holdout Sri Lankan stations. Plan and rationale:
+# claude/Phase2T.4_Execution_Plan.md. Study 1 block: git tag study1-final.
 #
-#   S1  Hybrid replication. 100 ANCHOR designs run in every training climate
-#       (clean "same building, different climate" comparison) plus 200
-#       CLIMATE-SPECIFIC designs per climate, drawn as one sliced Latin
-#       hypercube (Qian 2012): the 2,000 points form an LHS and each climate's
-#       200-point slice is itself an LHS. 2,100 unique training designs
-#       instead of 300, for the same 3,000 runs.
-#   S2  glazing_vt is not sampled (it has no effect on any target without
-#       daylighting controls). It is derived: glazing_vt = glazing_shgc.
-#       See design_space.yaml -> derived_parameters.
+# Carried over from Study 1 (Phase 2.4):
+#   S1  Hybrid replication. 100 ANCHOR designs run at every training station
+#       (clean "same building, different climate" comparison) plus
+#       STATION-SPECIFIC designs drawn as one sliced Latin hypercube
+#       (Qian 2012): the pooled set is an LHS and each station's slice is
+#       itself an LHS.
 #   S3  n_floors sampled uniformly over the integers 1-5 (floor of U[1, 6)).
-#   S4  The London (out-of-distribution) holdout runs the 100 anchor designs:
-#       only the climate is unseen, so London error isolates climate
-#       generalisation. Design generalisation is measured by holdout_id.
+#   S4  holdout_ood runs the anchor designs at the held-out stations: only the
+#       climate is unseen, so its error isolates climate generalisation.
+# Dropped: S2 (VT = SHGC). Study 2 samples vt_shgc_ratio (1T-D2); no derived
+# parameters.
+# Study 2 decisions (2T4-D1..D7, approved 6 Dec 2026):
+#   D1  4,000 training runs: 100 anchors x 10 + 300 specific x 10 stations.
+#   D2  holdout_id: 20 unseen designs per training station (200).
+#   D3  holdout_ood: the 100 anchors at Badulla, Kurunegala, Mannar (300).
+#   D4  pilot stations Colombo, Jaffna, Ratnapura, Nuwara Eliya.
+#   D5  edge cases E09 (bare RC roof, dark, leaky, heavy) and E10 (reflective
+#       glass, fully glazed, unshaded) added to E01-E08.
+#   D6  new master seed 20261206.
+#   D7  holdout_both: 20 NEW designs at each held-out station (60) - new
+#       design AND new station, the real use case of the web tool.
 #
 # Batches written by the sampler:
-#   samples_main.csv     main         100 anchors x 10 + 2,000 specific = 3,000
-#   samples_holdout.csv  holdout_id   300 unseen designs (30 per climate)
-#                        holdout_ood  100 anchors x london             =   100
-#   samples_pilot.csv    pilot        (42 LHS + 8 edge cases) x 4      =   200
+#   samples_main.csv     main          100 anchors x 10 + 3,000 specific = 4,000
+#   samples_holdout.csv  holdout_id    200 unseen designs (20 per station)
+#                        holdout_ood   100 anchors x 3 held-out stations =   300
+#                        holdout_both  60 unseen designs (20 per held-out) =  60
+#   samples_pilot.csv    pilot         (45 LHS + 10 edge cases) x 4       =   220
 #
 # Changing ANY value here changes every sample. Rebuild with
 #   python sampling/sampler.py --build
@@ -296,12 +302,13 @@ climates:
 
 sampling:
   replication_strategy: "hybrid"      # S1
-  master_seed: 20261001               # all sub-seeds derive from this
+  master_seed: 20261206               # D6; all sub-seeds derive from this
 
-  n_anchor_designs: 100               # replicated in all training climates
-  n_specific_per_climate: 200         # sliced LHS, one climate each
-  n_holdout_id_per_climate: 30        # sliced LHS, unseen designs (300 total)
-  holdout_ood_designs: "anchors"      # S4 - London runs the anchor designs
+  n_anchor_designs: 100               # replicated at all training stations
+  n_specific_per_climate: 300         # D1; sliced LHS, one station each
+  n_holdout_id_per_climate: 20        # D2; sliced LHS, unseen designs (200 total)
+  holdout_ood_designs: "anchors"      # S4/D3 - held-out stations run the anchors
+  n_holdout_both_per_climate: 20      # D7; sliced LHS over the held-out stations (60)
 
   n_candidates: 50                    # best of K candidate designs, scored by
                                       #   centred L2 discrepancy
@@ -309,8 +316,9 @@ sampling:
                                       #   correlation between parameters while
                                       #   keeping every (sliced) LHS property
 
-  n_pilot_lhs: 42                     # + 8 fixed edge cases = 50 pilot designs
-  pilot_climates:                     # Study 2 provisional (2T.5 confirms)
+  n_pilot_lhs: 45                     # + 10 fixed edge cases = 55 pilot designs
+                                      #   (45 = 9 per floor count, exactly balanced)
+  pilot_climates:                     # D4
     - colombo                         # warm-humid coast
     - jaffna                          # warm-dry, windiest
     - ratnapura                       # calmest, most humid, cloudiest
