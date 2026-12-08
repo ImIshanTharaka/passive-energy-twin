@@ -30,7 +30,15 @@ USAGE (from the repository root)
   python runner/batch_runner.py --samples sampling/samples_pilot.csv --run-ids pilot_P01_colombo
   python runner/batch_runner.py --samples ... --rerun-failed       # retry rows logged as failed
 
-Output folder defaults to outputs/<batch>/ (batch = the CSV's batch column).
+  # 2T.5 part C: one operating-assumption variant, pilot LHS designs at Colombo only
+  python runner/batch_runner.py --samples sampling/samples_pilot.csv \
+      --operation config/variants/setpoint24.yaml --climates colombo --design-sets pilot_lhs
+
+Output folder defaults to outputs/<batch>/ (batch = the CSV's batch column), or
+outputs/<batch>_<variant>/ with --operation. The operation file used is copied to
+<out>/operation.yaml; output_parser.parse_batch() reads it from there, so a batch is
+always parsed with the settings it was simulated with. A folder made with one
+operation file refuses runs with another (no mixed batches).
 """
 
 from __future__ import annotations
@@ -58,6 +66,7 @@ if str(ROOT) not in sys.path:
 
 LOG_NAME = "run_log.csv"
 META_NAME = "run_meta.json"
+OPERATION_NAME = "operation.yaml"      # copy of the operation file the batch was built with
 LOG_COLUMNS = [
     "run_id", "batch", "design_id", "climate_key", "status", "attempts", "returncode",
     "warnings", "severe", "fatal", "build_s", "sim_s", "wall_s", "worker_pid",
@@ -84,7 +93,8 @@ class RunnerConfig:
     timeout_s: float = 300.0             # T3: pilot max 65.8 s (8 workers) -> 4.5x margin
     retries: int = 1                      # extra attempts after a failed simulation
     keep: str = "sql"                     # sql | all | none
-    builder: str = DEFAULT_BUILDER        # "module:function"(params, idd) -> IDF text
+    builder: str = DEFAULT_BUILDER        # "module:function"(params, idd[, operation=path]) -> IDF text
+    operation: str = ""                   # operation.yaml variant path; "" = config/operation.yaml
 
 
 @dataclass
@@ -120,8 +130,22 @@ class RunResult:
 # IDF building (runs inside the worker)
 # ---------------------------------------------------------------------------
 
-def eppy_build(params: dict, idd: str) -> str:
+_OPERATION_CACHE: dict[str, object] = {}
+
+
+def _operation(path: str):
+    """OperationConfig for a path, loaded once per worker process."""
+    op = _OPERATION_CACHE.get(path)
+    if op is None:
+        from idf_generator.operation.operation import load_operation
+        op = _OPERATION_CACHE[path] = load_operation(path)
+    return op
+
+
+def eppy_build(params: dict, idd: str, operation: str | None = None) -> str:
     """Default builder: the 2.2 generator. Returns the IDF as text.
+
+    operation: path of an operation.yaml variant (2T.5 part C); None = config/operation.yaml.
 
     Written WITHOUT eppy's '!- field name' comments: eppy's default writer looks
     each field up with a linear list.index (~145,000 calls per IDF), which took
@@ -130,7 +154,7 @@ def eppy_build(params: dict, idd: str) -> str:
     compared as numbers: '200' vs '200.0'); EnergyPlus ignores comments.
     """
     from idf_generator import build_idf
-    idf = build_idf(params, idd)
+    idf = build_idf(params, idd, _operation(operation) if operation else None)
     idf.outputtype = "nocomment"
     return idf.idfstr()
 
@@ -189,7 +213,9 @@ def run_one(row: dict, params: dict, cfg: RunnerConfig) -> RunResult:
     try:
         epw = cfg.epw_paths[row["climate_key"]]
         tb = time.perf_counter()
-        idf_text = _resolve_builder(cfg.builder)(params, cfg.idd)
+        build = _resolve_builder(cfg.builder)
+        idf_text = (build(params, cfg.idd, operation=cfg.operation) if cfg.operation
+                    else build(params, cfg.idd))
         res.build_s = time.perf_counter() - tb
     except Exception as e:                                    # noqa: BLE001
         res.status, res.message = "build_error", f"{type(e).__name__}: {e}"
@@ -281,11 +307,21 @@ class RunLog:
 # ---------------------------------------------------------------------------
 
 def select_rows(rows: list[dict], done: dict[str, dict], *, run_ids=None, per_climate=None,
-                limit=None, rerun_failed=False) -> tuple[list[dict], int]:
-    """Rows still to run, in file order. Returns (todo, n_skipped_as_done)."""
+                limit=None, rerun_failed=False, climates=None, design_sets=None
+                ) -> tuple[list[dict], int]:
+    """Rows still to run, in file order. Returns (todo, n_skipped_as_done).
+
+    climates / design_sets keep only rows with those climate_key / design_set values
+    (applied first; an unknown value is an error, so a typo cannot select nothing)."""
     ids = [r["run_id"] for r in rows]
     if len(ids) != len(set(ids)):
         raise ValueError("duplicate run_id in samples file")
+    for col, wanted in (("climate_key", climates), ("design_set", design_sets)):
+        if wanted:
+            unknown = set(wanted) - {r[col] for r in rows}
+            if unknown:
+                raise ValueError(f"unknown {col} values: {sorted(unknown)}")
+            rows = [r for r in rows if r[col] in set(wanted)]
     if run_ids:
         unknown = set(run_ids) - set(ids)
         if unknown:
@@ -389,12 +425,34 @@ def write_meta(cfg: RunnerConfig, samples: Path, workers: int, n_todo: int,
         "started": started, "finished": finished,
         "samples": str(samples), "samples_sha256": _sha256(samples),
         "energyplus": cfg.energyplus, "idd": cfg.idd, "workers": workers,
+        "operation": cfg.operation or "config/operation.yaml",
+        "operation_sha256": (_sha256(Path(cfg.out_dir) / OPERATION_NAME)
+                             if (Path(cfg.out_dir) / OPERATION_NAME).exists() else ""),
         "timeout_s": cfg.timeout_s, "retries": cfg.retries, "keep": cfg.keep,
         "host": platform.node(), "platform": platform.platform(),
         "python": platform.python_version(),
         "n_submitted": n_todo, "n_ok": sum(r.status == "ok" for r in results),
     })
     path.write_text(json.dumps(history, indent=2) + "\n")
+
+
+def stage_operation(out: Path, operation: str) -> str | None:
+    """Copy the operation file into the batch folder (or check the copy already there).
+
+    Returns an error message if the folder was made with a different operation file."""
+    from idf_generator.operation.operation import DEFAULT_PATH, load_operation
+    src = Path(operation) if operation else DEFAULT_PATH
+    load_operation(src)                                       # validate before any run
+    data = src.read_bytes()
+    dst = out / OPERATION_NAME
+    if dst.exists():
+        if dst.read_bytes() != data:
+            return (f"{dst} was made with a different operation file than {src} - "
+                    "use another --out folder")
+        return None
+    out.mkdir(parents=True, exist_ok=True)
+    dst.write_bytes(data)
+    return None
 
 
 def energyplus_exe() -> str:
@@ -418,6 +476,10 @@ def main(argv=None) -> int:
     ap.add_argument("--run-ids", nargs="+")
     ap.add_argument("--rerun-failed", action="store_true")
     ap.add_argument("--dry-run", action="store_true", help="list what would run")
+    ap.add_argument("--operation", type=Path,
+                    help="operation.yaml variant (2T.5 part C); default config/operation.yaml")
+    ap.add_argument("--climates", nargs="+", help="only these climate keys")
+    ap.add_argument("--design-sets", nargs="+", help="only these design_set values (e.g. pilot_lhs)")
     a = ap.parse_args(argv)
 
     from climate.climate_features import load_climate_registry
@@ -427,7 +489,10 @@ def main(argv=None) -> int:
     space = load_design_space()
     rows = load_samples(a.samples, space)
     batches = {r["batch"] for r in rows}
-    out = a.out or ROOT / "outputs" / (batches.pop() if len(batches) == 1 else a.samples.stem)
+    default_name = batches.pop() if len(batches) == 1 else a.samples.stem
+    if a.operation:
+        default_name += f"_{a.operation.stem}"
+    out = a.out or ROOT / "outputs" / default_name
     registry = load_climate_registry()
     missing = {r["climate_key"] for r in rows} - set(registry)
     if missing:
@@ -437,7 +502,8 @@ def main(argv=None) -> int:
     cfg = RunnerConfig(
         energyplus=energyplus_exe(), idd=resolve_idd(), out_dir=str(out.resolve()),
         epw_paths={k: str(v.epw_path) for k, v in registry.items()},
-        timeout_s=a.timeout, retries=a.retries, keep=a.keep)
+        timeout_s=a.timeout, retries=a.retries, keep=a.keep,
+        operation=str(a.operation.resolve()) if a.operation else "")
     for label, p in (("EnergyPlus", cfg.energyplus), ("IDD", cfg.idd)):
         if not Path(p).exists():
             print(f"{label} not found: {p}")
@@ -445,13 +511,19 @@ def main(argv=None) -> int:
 
     done = read_log(out / LOG_NAME)
     todo, skipped = select_rows(rows, done, run_ids=a.run_ids, per_climate=a.per_climate,
-                                limit=a.limit, rerun_failed=a.rerun_failed)
+                                limit=a.limit, rerun_failed=a.rerun_failed,
+                                climates=a.climates, design_sets=a.design_sets)
     print(f"samples: {a.samples}  ({len(rows)} rows)\noutput:  {out}\n"
           f"already logged (skipped): {skipped}   to run: {len(todo)}   workers: {a.workers}")
     if a.dry_run or not todo:
         for r in todo:
             print("  ", r["run_id"])
         return 0
+    err = stage_operation(out, cfg.operation)
+    if err:
+        print(err)
+        return 2
+    print(f"operation: {cfg.operation or 'config/operation.yaml'}")
 
     started = datetime.now(timezone.utc).isoformat(timespec="seconds")
     t0 = time.perf_counter()

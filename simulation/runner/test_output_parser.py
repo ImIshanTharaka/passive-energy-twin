@@ -453,6 +453,36 @@ def check_consistency_rules_fire():
     assert O.consistency_problems(r) == []
 
 
+def check_setback_runs_may_cool_outside_ac_hours():
+    """2T.5 part C 'setback' variant: cooling outside AC hours is expected, not an error."""
+    r = O.parse_sql(REAL)
+    late = {**r, "cool_outside_ac_frac": 0.2}
+    assert any("outside the AC hours" in p for p in O.consistency_problems(late))
+    assert O.consistency_problems(late, allow_outside_ac=True) == []
+    assert O.consistency_problems({**late, "heat_sens_kwh_m2": -1.0}, allow_outside_ac=True), \
+        "other rules still apply to setback runs"
+
+
+def check_batch_is_parsed_with_its_own_operation_copy():
+    """parse_batch reads <batch>/operation.yaml (written by the batch runner). A run made with
+    the base calendar, parsed in a batch whose copy has no holidays, must be refused."""
+    variant = ROOT / "config" / "variants" / "no_holidays.yaml"
+    if not variant.exists():
+        raise AssertionError("config/variants missing - run python runner/make_variants.py")
+    for name, op_file, expect_error in (("b_base", O.default_operation().source_path, False),
+                                        ("b_var", variant, True)):
+        b = Path(_TMP.name) / name
+        (b / "r1").mkdir(parents=True)
+        shutil.copy(REAL, b / "r1" / "eplusout.sql")
+        shutil.copy(op_file, b / "operation.yaml")
+        (b / "run_log.csv").write_text("run_id,status\nr1,ok\n")
+        results, errors = O.parse_batch(b)
+        if expect_error:
+            assert not results and errors and "Holiday" in errors[0]["error"], errors
+        else:
+            assert len(results) == 1 and not errors, errors
+
+
 def check_warnings_fire_but_keep_the_run():
     r = O.parse_sql(REAL)
     assert O.consistency_warnings(r) == []
@@ -528,6 +558,8 @@ ALL_CHECKS = [
     check_consistency_rules_fire,
     check_warnings_fire_but_keep_the_run,
     check_batch_parses_only_ok_runs,
+    check_setback_runs_may_cool_outside_ac_hours,
+    check_batch_is_parsed_with_its_own_operation_copy,
 ]
 
 

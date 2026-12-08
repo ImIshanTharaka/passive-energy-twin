@@ -444,8 +444,11 @@ def parse_sql(path: str | Path, operation: Optional[OperationConfig] = None) -> 
         con.close()
 
 
-def consistency_problems(r: dict) -> list[str]:
-    """Physics/bookkeeping checks that must hold for every valid run (plan item C)."""
+def consistency_problems(r: dict, allow_outside_ac: bool = False) -> list[str]:
+    """Physics/bookkeeping checks that must hold for every valid run (plan item C).
+
+    allow_outside_ac: True for runs made with unoccupied_hvac = setback (2T.5 part C),
+    where the plant cools to the setback set-point outside the AC hours by design."""
     p = []
     for k in COLUMNS:
         v = r.get(k)
@@ -478,7 +481,7 @@ def consistency_problems(r: dict) -> list[str]:
             p.append("steady cooling peak > all-hours peak")
     # (7b) no cooling outside AC hours - the run used the same operation.yaml as the parser
     f = r.get("cool_outside_ac_frac", math.nan)
-    if isinstance(f, float) and not math.isnan(f) and f > OUTSIDE_AC_TOL:
+    if isinstance(f, float) and not math.isnan(f) and f > OUTSIDE_AC_TOL and not allow_outside_ac:
         p.append(f"{100 * f:.2f} % of cooling outside the AC hours of operation.yaml "
                  "(run made with other office hours?)")
     if r["cool_supply_total_kwh_m2"] + 1e-6 < r["cool_supply_sens_kwh_m2"]:
@@ -513,8 +516,15 @@ def _fmt(v):
 def parse_batch(batch_dir: str | Path, operation: Optional[OperationConfig] = None
                 ) -> tuple[list[dict], list[dict]]:
     """Parse every run logged 'ok' in <batch>/run_log.csv -> results.csv
-    (+ results_errors.csv, results_warnings.csv). Returns (results, errors)."""
+    (+ results_errors.csv, results_warnings.csv). Returns (results, errors).
+
+    operation None -> <batch>/operation.yaml (the copy the batch runner made when the
+    batch was simulated), else config/operation.yaml (batches made before 2T.5)."""
     batch_dir = Path(batch_dir)
+    if operation is None and (batch_dir / "operation.yaml").exists():
+        from idf_generator.operation.operation import load_operation
+        operation = load_operation(batch_dir / "operation.yaml")
+    allow_outside = (operation or default_operation()).unoccupied_hvac != "off"
     log = batch_dir / "run_log.csv"
     if not log.exists():
         raise OutputError(f"{log} not found - run the batch runner first")
@@ -525,7 +535,7 @@ def parse_batch(batch_dir: str | Path, operation: Optional[OperationConfig] = No
     for rid in ok_ids:
         try:
             r = {"run_id": rid, **parse_sql(batch_dir / rid / "eplusout.sql", operation)}
-            probs = consistency_problems(r)
+            probs = consistency_problems(r, allow_outside_ac=allow_outside)
             if probs:
                 errors.append({"run_id": rid, "error": "; ".join(probs)})
             warns = consistency_warnings(r)

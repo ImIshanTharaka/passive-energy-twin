@@ -65,17 +65,24 @@ if mode == "nosql":
 '''
 
 
-def fake_build(params: dict, idd: str) -> str:
-    """Stand-in for build_idf: the IDF text carries the fake EnergyPlus MODE."""
+def fake_build(params: dict, idd: str, operation: str | None = None) -> str:
+    """Stand-in for build_idf: the IDF text carries the fake EnergyPlus MODE
+    and the operation file the runner passed (2T.5 part C)."""
     if params.get("mode") == "build_error":
         raise ValueError("bad parameter combination")
+    return f"! fake idf\nMODE={params['mode']}\nOPERATION={operation or ''}\nVersion,24.1;\n"
+
+
+def fake_build_two_args(params: dict, idd: str) -> str:
+    """A builder without the operation argument (Study 1 signature) must still work."""
     return f"! fake idf\nMODE={params['mode']}\nVersion,24.1;\n"
 
 
 class Env:
     """Temp folder with a fake energyplus, fake EPWs and a RunnerConfig."""
 
-    def __init__(self, timeout=20.0, keep="sql", retries=1):
+    def __init__(self, timeout=20.0, keep="sql", retries=1, operation="",
+                 builder="runner.test_batch_runner:fake_build"):
         self.tmp = tempfile.TemporaryDirectory()
         t = Path(self.tmp.name)
         exe = t / "energyplus"
@@ -89,7 +96,7 @@ class Env:
         self.out = t / "out"
         self.cfg = B.RunnerConfig(energyplus=str(exe), idd="unused.idd", out_dir=str(self.out),
                                   epw_paths=epws, timeout_s=timeout, retries=retries, keep=keep,
-                                  builder="runner.test_batch_runner:fake_build")
+                                  builder=builder, operation=operation)
 
     def attempts(self, run_id):
         return len(list((Path(self.tmp.name) / "state").glob(f"{run_id}.*")))
@@ -243,6 +250,60 @@ def check_row_selection():
         pass
 
 
+def check_row_filters_climates_and_design_sets():
+    """2T.5 part C selects 'pilot LHS designs at Colombo' with --climates / --design-sets."""
+    rows = (rows_for({"c1": "ok", "c2": "ok"}, "colombo") + rows_for({"p1": "ok"}, "phoenix"))
+    rows[0]["design_set"], rows[1]["design_set"], rows[2]["design_set"] = "pilot_lhs", "edge", "pilot_lhs"
+    todo, _ = B.select_rows(rows, {}, climates=["colombo"])
+    assert [r["run_id"] for r in todo] == ["c1", "c2"]
+    todo, _ = B.select_rows(rows, {}, climates=["colombo"], design_sets=["pilot_lhs"])
+    assert [r["run_id"] for r in todo] == ["c1"]
+    todo, _ = B.select_rows(rows, {}, design_sets=["pilot_lhs"], per_climate=1)
+    assert [r["run_id"] for r in todo] == ["c1", "p1"]
+    for bad in (dict(climates=["colmbo"]), dict(design_sets=["pilot"])):
+        try:
+            B.select_rows(rows, {}, **bad)
+            raise AssertionError(f"unknown filter value accepted: {bad}")
+        except ValueError:
+            pass
+
+
+def check_operation_reaches_the_builder():
+    env = Env(keep="all", operation="/x/variants/setpoint24.yaml")
+    res = run(env, rows_for({"o1": "ok"}))
+    assert res["o1"].status == "ok", res["o1"].message
+    assert "OPERATION=/x/variants/setpoint24.yaml" in (env.out / "o1" / "in.idf").read_text()
+    env = Env(keep="all")                                    # no variant -> builder gets no operation
+    run(env, rows_for({"o2": "ok"}))
+    assert "OPERATION=\n" in (env.out / "o2" / "in.idf").read_text()
+    env = Env(keep="all", builder="runner.test_batch_runner:fake_build_two_args")
+    assert run(env, rows_for({"o3": "ok"}))["o3"].status == "ok", "two-argument builder broken"
+
+
+def check_operation_file_staged_and_mixing_refused():
+    from idf_generator.operation.operation import DEFAULT_PATH
+    variant = ROOT / "config" / "variants" / "setpoint24.yaml"
+    if not variant.exists():
+        raise AssertionError("config/variants missing - run python runner/make_variants.py")
+    with tempfile.TemporaryDirectory() as t:
+        out = Path(t) / "b"
+        assert B.stage_operation(out, "") is None            # default file copied
+        assert (out / B.OPERATION_NAME).read_bytes() == DEFAULT_PATH.read_bytes()
+        assert B.stage_operation(out, "") is None            # same file again: fine (resume)
+        err = B.stage_operation(out, str(variant))           # another file into the same folder
+        assert err and "different operation file" in err
+        out2 = Path(t) / "c"
+        assert B.stage_operation(out2, str(variant)) is None
+        assert (out2 / B.OPERATION_NAME).read_bytes() == variant.read_bytes()
+        bad = Path(t) / "bad.yaml"
+        bad.write_text("metadata: {schema_version: 1}\n")
+        try:
+            B.stage_operation(Path(t) / "d", str(bad))
+            raise AssertionError("invalid operation file accepted")
+        except ValueError:
+            pass
+
+
 def check_end_file_parsing_real_format():
     """Against a real EnergyPlus 24.1 eplusout.end from the smoke runs, if present."""
     real = ROOT / "outputs" / "smoke_orient_000"
@@ -262,6 +323,7 @@ def check_meta_is_appended():
     import json
     meta = json.loads((env.out / B.META_NAME).read_text())
     assert len(meta) == 2 and meta[0]["samples_sha256"] and meta[0]["keep"] == "sql"
+    assert meta[0]["operation"] == "config/operation.yaml" and "operation_sha256" in meta[0]
 
 
 ALL_CHECKS = [
@@ -279,6 +341,9 @@ ALL_CHECKS = [
     check_resume_skips_completed_runs,
     check_rerun_appends_and_latest_line_wins,
     check_row_selection,
+    check_row_filters_climates_and_design_sets,
+    check_operation_reaches_the_builder,
+    check_operation_file_staged_and_mixing_refused,
     check_end_file_parsing_real_format,
     check_meta_is_appended,
 ]
@@ -287,7 +352,7 @@ ALL_CHECKS = [
 def main():
     total = failed = 0
     print("=" * 72)
-    print("BATCH RUNNER (2.5.1) - CHECKS")
+    print("BATCH RUNNER (2.5.1; 2T.5 operation variants) - CHECKS")
     print("=" * 72)
     for chk in ALL_CHECKS:
         total += 1
