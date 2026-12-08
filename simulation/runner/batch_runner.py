@@ -39,6 +39,13 @@ outputs/<batch>_<variant>/ with --operation. The operation file used is copied t
 <out>/operation.yaml; output_parser.parse_batch() reads it from there, so a batch is
 always parsed with the settings it was simulated with. A folder made with one
 operation file refuses runs with another (no mixed batches).
+
+CODE VERSION (2T.6, decision 2T6-D3)
+------------
+Every session records the git commit (HEAD) and any uncommitted change to the code and
+data that shape a simulation (VERSION_PATHS) in run_meta.json. A session refuses to start
+when such changes exist, unless --allow-dirty is given (development only; the campaign
+report then fails its version check). So a dataset can be shown to come from one commit.
 """
 
 from __future__ import annotations
@@ -75,6 +82,9 @@ LOG_COLUMNS = [
 KEEP_SQL = {"eplusout.sql", "eplusout.err", "eplusout.end"}
 KEEP_NONE = {"eplusout.err", "eplusout.end"}
 DEFAULT_BUILDER = "runner.batch_runner:eppy_build"
+# Paths (relative to the simulation folder) whose state decides what a simulation computes.
+# runner/batch_runner.py is the only runner file that does (reports and tests do not).
+VERSION_PATHS = ("idf_generator", "config", "climate", "sampling", "runner/batch_runner.py")
 
 # eplusout.end, e.g. "EnergyPlus Completed Successfully-- 7 Warning; 0 Severe Errors; Elapsed Time=..."
 _END_RE = re.compile(r"(\d+)\s+Warning;\s*(\d+)\s+Severe Errors", re.I)
@@ -416,8 +426,26 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def code_version(root: Path = ROOT) -> dict:
+    """git commit of the repository holding `root` and uncommitted changes under VERSION_PATHS.
+
+    {"git_commit": None, "git_dirty_paths": None} if git or the repository is not available.
+    --no-optional-locks: a status call must never leave an index.lock behind."""
+    def git(*args) -> str:
+        return subprocess.run(["git", "--no-optional-locks", "-C", str(root), *args], check=True,
+                              capture_output=True, text=True, timeout=60).stdout
+    try:
+        commit = git("rev-parse", "HEAD").strip()
+        status = git("status", "--porcelain", "--untracked-files=all", "--", *VERSION_PATHS)
+    except (OSError, subprocess.SubprocessError):
+        return {"git_commit": None, "git_dirty_paths": None}
+    dirty = sorted({ln[3:].strip().strip('"') for ln in status.splitlines() if ln.strip()})
+    return {"git_commit": commit, "git_dirty_paths": dirty}
+
+
 def write_meta(cfg: RunnerConfig, samples: Path, workers: int, n_todo: int,
-               started: str, finished: str, results: list[RunResult]) -> None:
+               started: str, finished: str, results: list[RunResult],
+               version: dict | None = None, allow_dirty: bool = False) -> None:
     """run_meta.json: one entry per invocation (appended), for provenance."""
     path = Path(cfg.out_dir) / META_NAME
     history = json.loads(path.read_text()) if path.exists() else []
@@ -432,6 +460,8 @@ def write_meta(cfg: RunnerConfig, samples: Path, workers: int, n_todo: int,
         "host": platform.node(), "platform": platform.platform(),
         "python": platform.python_version(),
         "n_submitted": n_todo, "n_ok": sum(r.status == "ok" for r in results),
+        **(version if version is not None else code_version()),
+        "allow_dirty": allow_dirty,
     })
     path.write_text(json.dumps(history, indent=2) + "\n")
 
@@ -480,6 +510,9 @@ def main(argv=None) -> int:
                     help="operation.yaml variant (2T.5 part C); default config/operation.yaml")
     ap.add_argument("--climates", nargs="+", help="only these climate keys")
     ap.add_argument("--design-sets", nargs="+", help="only these design_set values (e.g. pilot_lhs)")
+    ap.add_argument("--allow-dirty", action="store_true",
+                    help="run despite uncommitted changes to generator/config/climate/sampling "
+                         "(development only; recorded, and the campaign report fails it)")
     a = ap.parse_args(argv)
 
     from climate.climate_features import load_climate_registry
@@ -519,6 +552,14 @@ def main(argv=None) -> int:
         for r in todo:
             print("  ", r["run_id"])
         return 0
+    version = code_version()
+    if version["git_dirty_paths"]:
+        print("uncommitted changes that affect the simulations:\n  "
+              + "\n  ".join(version["git_dirty_paths"]))
+        if not a.allow_dirty:
+            print("commit them first (a dataset must come from one code version), "
+                  "or pass --allow-dirty for a development run")
+            return 2
     err = stage_operation(out, cfg.operation)
     if err:
         print(err)
@@ -530,7 +571,8 @@ def main(argv=None) -> int:
     results = run_batch(todo, lambda r: idf_params(r, space), cfg, workers=a.workers)
     wall = time.perf_counter() - t0
     write_meta(cfg, a.samples, a.workers, len(todo), started,
-               datetime.now(timezone.utc).isoformat(timespec="seconds"), results)
+               datetime.now(timezone.utc).isoformat(timespec="seconds"), results,
+               version=version, allow_dirty=a.allow_dirty)
     print(summarise(results))
     print(f"wall-clock: {wall / 60:.1f} min  ->  {wall / max(len(todo), 1):.1f}s per run "
           f"with {a.workers} workers")

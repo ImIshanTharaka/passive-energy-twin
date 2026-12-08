@@ -326,7 +326,84 @@ def check_meta_is_appended():
     assert meta[0]["operation"] == "config/operation.yaml" and "operation_sha256" in meta[0]
 
 
+def _git_repo(tmp: Path) -> Path:
+    """A throwaway repository with the layout code_version() inspects."""
+    import subprocess
+    sim = tmp / "repo" / "simulation"
+    (sim / "idf_generator").mkdir(parents=True)
+    (sim / "idf_generator" / "g.py").write_text("x = 1\n")
+    (sim / "runner").mkdir()
+    (sim / "runner" / "campaign_report.py").write_text("r = 1\n")
+    g = lambda *a: subprocess.run(["git", "-C", str(sim.parent), *a], check=True,       # noqa: E731
+                                  capture_output=True)
+    g("init", "-q")
+    g("-c", "user.email=t@t", "-c", "user.name=t", "add", "-A")
+    g("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "init")
+    return sim
+
+
+def check_code_version_recorded():
+    """2T6-D3: commit and dirty paths recorded; report/test edits do not count as dirty."""
+    import json
+    import shutil
+    if shutil.which("git") is None:
+        return
+    with tempfile.TemporaryDirectory() as t:
+        sim = _git_repo(Path(t))
+        v = B.code_version(sim)
+        assert len(v["git_commit"]) == 40 and v["git_dirty_paths"] == [], v
+        (sim / "runner" / "campaign_report.py").write_text("r = 2\n")
+        assert B.code_version(sim)["git_dirty_paths"] == [], "a report edit must not block a campaign"
+        (sim / "idf_generator" / "g.py").write_text("x = 2\n")
+        (sim / "config").mkdir()
+        (sim / "config" / "new.yaml").write_text("a: 1\n")
+        dirty = B.code_version(sim)["git_dirty_paths"]
+        assert any("g.py" in p for p in dirty) and any("new.yaml" in p for p in dirty), dirty
+        assert not (sim.parent / ".git" / "index.lock").exists()
+    with tempfile.TemporaryDirectory() as t:                       # not a repository: no crash
+        assert B.code_version(Path(t)) == {"git_commit": None, "git_dirty_paths": None}
+    env = Env()
+    samples = Path(env.tmp.name) / "s.csv"
+    samples.write_text("x")
+    env.out.mkdir(exist_ok=True)
+    B.write_meta(env.cfg, samples, 4, 1, "t0", "t1", [],
+                 version={"git_commit": "a" * 40, "git_dirty_paths": ["config/x.yaml"]}, allow_dirty=True)
+    m = json.loads((env.out / B.META_NAME).read_text())[-1]
+    assert m["git_commit"] == "a" * 40 and m["git_dirty_paths"] == ["config/x.yaml"] and m["allow_dirty"]
+
+
+def check_dirty_tree_refused():
+    """main() refuses to start with uncommitted simulation code unless --allow-dirty."""
+    import contextlib
+    import io
+    from sampling import sampler
+    orig_v, orig_idd, orig_env = B.code_version, sampler.resolve_idd, os.environ.get("ENERGYPLUS_EXE")
+    with tempfile.TemporaryDirectory() as t:
+        out = Path(t) / "o"
+        idd = Path(t) / "fake.idd"
+        idd.write_text("")
+        buf = io.StringIO()
+        try:
+            B.code_version = lambda root=B.ROOT: {"git_commit": "a" * 40,                 # noqa: E731
+                                                  "git_dirty_paths": ["idf_generator/g.py"]}
+            sampler.resolve_idd = lambda *a, **k: str(idd)                               # noqa: E731
+            os.environ["ENERGYPLUS_EXE"] = sys.executable                                 # exists
+            with contextlib.redirect_stdout(buf):
+                rc = B.main(["--samples", str(ROOT / "sampling" / "samples_pilot.csv"), "--out", str(out),
+                             "--run-ids", "pilot_E08_colombo", "--workers", "1"])
+        finally:
+            B.code_version, sampler.resolve_idd = orig_v, orig_idd
+            if orig_env is None:
+                os.environ.pop("ENERGYPLUS_EXE", None)
+            else:
+                os.environ["ENERGYPLUS_EXE"] = orig_env
+        assert rc == 2 and "commit them first" in buf.getvalue(), (rc, buf.getvalue()[-300:])
+        assert not (out / B.LOG_NAME).exists() and not (out / B.OPERATION_NAME).exists()
+
+
 ALL_CHECKS = [
+    check_code_version_recorded,
+    check_dirty_tree_refused,
     check_successful_runs_are_logged_ok,
     check_runs_are_parallel_and_isolated,
     check_keep_sql_prunes_successful_runs,
