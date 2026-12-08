@@ -92,6 +92,16 @@ CLUSTER_SHARE, CLUSTER_MIN = 0.01, 3      # > 1 % and >= 3 failed runs in one ba
 # P
 BANDS = PR.BANDS                           # EUI 40-400, cooling 15-350, peak 15-250 (pilot A3)
 LATENT_SHARE_BAND = PR.LATENT_SHARE_BAND   # 0.15-0.50 at the lowland stations
+# Documented exceptions to BANDS (counted as passed, listed with their decision). Bounded, so any
+# other or larger excess still fails.
+# 2T6-D6 (8 Dec 2026, after the campaign): 2 of 4,560 runs at 11.9-12.0 kWh/m2 total cooling -
+# single-storey designs with the lightest roofs and low-SHGC glass at the coolest station; the
+# anchor among them falls smoothly from Jaffna 125 to Diyatalawa 25 to Nuwara Eliya 12; no unmet
+# hours, RH 62-64 %. The 15 kWh/m2 band came from the 45 pilot designs (lowest 19) and never
+# reached this best-case corner. Kept in the dataset.
+BAND_EXCEPTIONS = [{"target": COOL, "stations": ("nuwara_eliya",), "max_floors": 1, "min": 10.0,
+                    "decision": "2T6-D6: best-case single-storey designs at the coolest station "
+                                "(light roof, low-SHGC glass); real physics, kept in the dataset"}]
 LOWLAND_DBT = 27.0                         # mean dry-bulb >= 27 C = hot lowland station
 ANCHOR_CDD_RHO_MIN = 0.8                   # median Spearman(cooling, CDD10) over the anchors (WARN)
 HEAT_MAX = 1.0                             # heating stays a diagnostic (2T3-D3) below this (WARN)
@@ -475,9 +485,17 @@ def check_physics(D) -> tuple:
         return "INFO", "P. Physics by station", "No parsed runs."
     status, lines = "PASS", []
     # 1. plausibility bands (every run) and latent share at the hot lowland stations
-    out = []
+    out, accepted = [], []
     for t, (lo, hi) in BANDS.items():
         bad = d[(d[t] < lo) | (d[t] > hi)]
+        for ex in (e for e in BAND_EXCEPTIONS if e["target"] == t):
+            ok = (bad.climate_key.isin(ex["stations"]) & (bad.n_floors <= ex["max_floors"])
+                  & (bad[t] >= ex["min"]) & (bad[t] < lo))
+            if ok.any():
+                accepted.append(f"{PRIMARY[t]}: {int(ok.sum())} runs between {ex['min']:g} and {lo:g} accepted "
+                                f"({', '.join(f'`{r}` {v:.1f}' for r, v in zip(bad[ok].run_id, bad[ok][t]))}) — "
+                                f"{ex['decision']}")
+            bad = bad[~ok]
         if len(bad):
             out.append(f"{PRIMARY[t]}: {len(bad)} runs outside {lo:g}–{hi:g} "
                        f"(e.g. `{bad.run_id.iloc[0]}` {bad[t].iloc[0]:.1f})")
@@ -487,10 +505,12 @@ def check_physics(D) -> tuple:
     if len(lbad):
         out.append(f"latent share at hot lowland stations: {len(lbad)} runs outside "
                    f"{LATENT_SHARE_BAND[0]:.2f}–{LATENT_SHARE_BAND[1]:.2f}")
-    lines.append("- Plausibility bands (all runs): " + ("**FAIL** — " + "; ".join(out) if out else "all inside "
+    lines.append("- Plausibility bands (all runs): " + ("**FAIL** — " + "; ".join(out) if out else
+                 ("all inside, except the accepted runs below: " if accepted else "all inside ")
                  + "; ".join(f"{PRIMARY[t]} {lo:g}–{hi:g}" for t, (lo, hi) in BANDS.items())
                  + (f"; latent share {ls.min():.2f}–{ls.max():.2f} at stations with mean dry-bulb ≥ "
                     f"{LOWLAND_DBT:g} °C" if len(ls) else "")))
+    lines += [f"- **Accepted exception:** {a}" for a in accepted]
     if out:
         status = "FAIL"
     # 2. coldest training station has the lowest cooling for every anchor

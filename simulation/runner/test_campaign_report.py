@@ -208,7 +208,7 @@ def _physics_data(n_anchor=20):
         for i in range(n_anchor):
             c = META.loc[k, "cdd10"] / 50 + i                                  # cooling rises with CDD10
             rows.append({"run_id": f"{k}_{i}", "climate_key": k, "design_set": "anchor", "design_id": f"A{i}",
-                         C.COOL: c, C.EUI: c + 50, C.PEAK: 60.0, C.LIGHTS: 12.0, C.HEAT: 0.1,
+                         C.COOL: c, C.EUI: c + 50, C.PEAK: 60.0, C.LIGHTS: 12.0, C.HEAT: 0.1, "n_floors": 1,
                          "latent_share": 0.3, "mean_dbt": META.loc[k, "mean_dbt"]})
     return pd.DataFrame(rows)
 
@@ -229,6 +229,19 @@ def check_physics_logic():
     bad = d.copy()
     bad.loc[3, C.HEAT] = 1.5
     assert C.check_physics(_D(data=bad))[0] == "WARN", "heating no longer ~0"
+    # 2T6-D6 exception: low cooling at Nuwara Eliya, single storey, >= 10 -> accepted; anything else fails
+    ne = (d.climate_key == "nuwara_eliya") & (d.design_id == "A0")
+    ok = d.copy()
+    ok.loc[ne, C.COOL] = 11.9
+    st, _, txt = C.check_physics(_D(data=ok))
+    assert st == "PASS" and "Accepted exception" in txt and "11.9" in txt, (st, txt)
+    for col, val, why in (("n_floors", 2, "two storeys"), (C.COOL, 9.5, "below the exception floor")):
+        bad = ok.copy()
+        bad.loc[ne, col] = val
+        assert C.check_physics(_D(data=bad))[0] == "FAIL", why
+    bad = d.copy()
+    bad.loc[(bad.climate_key == TRAIN[0]) & (bad.design_id == "A0"), C.COOL] = 11.9
+    assert C.check_physics(_D(data=bad))[0] == "FAIL", "exception is for Nuwara Eliya only"
     bad = d.copy()
     bad.loc[bad.mean_dbt >= C.LOWLAND_DBT, "latent_share"] = 0.6
     assert C.check_physics(_D(data=bad))[0] == "FAIL", "latent share out of band at hot stations"
