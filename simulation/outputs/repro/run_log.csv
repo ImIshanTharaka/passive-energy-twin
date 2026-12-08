@@ -1,0 +1,11 @@
+run_id,batch,design_id,climate_key,status,attempts,returncode,warnings,severe,fatal,build_s,sim_s,wall_s,worker_pid,finished_at,run_dir,message
+holdout_id_C166_ratnapura,holdout_id,C166,ratnapura,ok,1,0,1,0,0,0.67,3.83,4.50,75680,2026-12-08T17:25:30+00:00,holdout_id_C166_ratnapura,
+holdout_both_D50_mannar,holdout_both,D50,mannar,ok,1,0,0,0,0,0.72,6.19,6.92,75681,2026-12-08T17:25:32+00:00,holdout_both_D50_mannar,
+holdout_both_D20_badulla,holdout_both,D20,badulla,ok,1,0,0,0,0,0.75,8.47,9.22,75679,2026-12-08T17:25:35+00:00,holdout_both_D20_badulla,
+holdout_id_C032_colombo,holdout_id,C032,colombo,ok,1,0,0,0,0,0.75,8.81,9.57,75677,2026-12-08T17:25:35+00:00,holdout_id_C032_colombo,
+holdout_id_C133_kandy,holdout_id,C133,kandy,ok,1,0,0,0,0,0.79,8.87,9.66,75678,2026-12-08T17:25:35+00:00,holdout_id_C133_kandy,
+holdout_both_D40_kurunegala,holdout_both,D40,kurunegala,ok,1,0,0,0,0,0.77,9.02,9.79,75683,2026-12-08T17:25:35+00:00,holdout_both_D40_kurunegala,
+holdout_ood_A020_badulla,holdout_ood,A020,badulla,ok,1,0,0,0,0,0.80,10.53,11.32,75684,2026-12-08T17:25:37+00:00,holdout_ood_A020_badulla,
+holdout_ood_A077_mannar,holdout_ood,A077,mannar,ok,1,0,0,0,0,0.80,10.97,11.78,75682,2026-12-08T17:25:37+00:00,holdout_ood_A077_mannar,
+main_B2941_trincomalee,main,B2941,trincomalee,ok,1,0,1,0,0,0.45,2.06,2.51,75713,2026-12-08T17:25:40+00:00,main_B2941_trincomalee,
+main_B1499_hambantota,main,B1499,hambantota,ok,1,0,0,0,0,0.54,7.05,7.59,75714,2026-12-08T17:25:45+00:00,main_B1499_hambantota,

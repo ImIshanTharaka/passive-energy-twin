@@ -1,0 +1,5 @@
+run_id,version,completed,terminated_fatal,reported_warnings,reported_severe,n_fatal,n_nonbenign_warnings,clean,elapsed_s,categories
+rh_E08_colombo,24.1.0,1,0,0,0,0,0,1,7.19,
+rh_E08_jaffna,24.1.0,1,0,0,0,0,0,1,7.15,
+rh_E08_nuwara_eliya,24.1.0,1,0,0,0,0,0,1,7.17,
+rh_E08_ratnapura,24.1.0,1,0,0,0,0,0,1,7.25,

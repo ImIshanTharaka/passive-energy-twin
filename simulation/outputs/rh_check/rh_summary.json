@@ -1,0 +1,520 @@
+{
+ "limit_rh": 65.0,
+ "tolerance_rh": 0.5,
+ "d1_max_share": 0.01,
+ "runs": {
+  "rh_E08_colombo": {
+   "status": "ok",
+   "climate": "colombo",
+   "zones": {
+    "ZONE_F0_CORE": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 50.66806526852097,
+     "mean_steady": 49.492242376134016
+    },
+    "ZONE_F0_EAST": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 53.52411510094402,
+     "mean_steady": 48.62199573900001
+    },
+    "ZONE_F0_NORTH": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 53.3773118325781,
+     "mean_steady": 48.19684506542531
+    },
+    "ZONE_F0_SOUTH": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 53.76045395276879,
+     "mean_steady": 48.17757107258353
+    },
+    "ZONE_F0_WEST": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 54.986314220267126,
+     "mean_steady": 48.90366759909225
+    },
+    "ZONE_F1_CORE": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 50.94501003587945,
+     "mean_steady": 49.567347892435116
+    },
+    "ZONE_F1_EAST": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 54.71780702488752,
+     "mean_steady": 48.74074090339666
+    },
+    "ZONE_F1_NORTH": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 54.57084378360346,
+     "mean_steady": 48.372511075344924
+    },
+    "ZONE_F1_SOUTH": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 54.81798281706685,
+     "mean_steady": 48.30801775692186
+    },
+    "ZONE_F1_WEST": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 55.957083356747795,
+     "mean_steady": 49.013337297152525
+    },
+    "ZONE_F2_CORE": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 56.551363635947645,
+     "mean_steady": 49.453584989876695
+    },
+    "ZONE_F2_EAST": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 56.81108926795281,
+     "mean_steady": 48.834981021092645
+    },
+    "ZONE_F2_NORTH": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 56.644507090728744,
+     "mean_steady": 48.492580386752955
+    },
+    "ZONE_F2_SOUTH": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 56.893279291571815,
+     "mean_steady": 48.55204246085557
+    },
+    "ZONE_F2_WEST": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 57.892072407632334,
+     "mean_steady": 49.07844096270447
+    }
+   },
+   "worst_share_steady": 0.0,
+   "max_steady": 57.892072407632334
+  },
+  "rh_E08_jaffna": {
+   "status": "ok",
+   "climate": "jaffna",
+   "zones": {
+    "ZONE_F0_CORE": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 50.82220290309747,
+     "mean_steady": 49.50282942575598
+    },
+    "ZONE_F0_EAST": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 53.502905281306944,
+     "mean_steady": 48.762010992143445
+    },
+    "ZONE_F0_NORTH": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 53.51982592891525,
+     "mean_steady": 48.39693286772844
+    },
+    "ZONE_F0_SOUTH": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 53.689807938846435,
+     "mean_steady": 48.296221541768595
+    },
+    "ZONE_F0_WEST": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 55.00210793564511,
+     "mean_steady": 49.2237005682323
+    },
+    "ZONE_F1_CORE": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 51.253828146246946,
+     "mean_steady": 49.59655994316134
+    },
+    "ZONE_F1_EAST": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 54.16508124809129,
+     "mean_steady": 48.98702179670012
+    },
+    "ZONE_F1_NORTH": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 54.74834510456832,
+     "mean_steady": 48.67170316106741
+    },
+    "ZONE_F1_SOUTH": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 55.10405586563767,
+     "mean_steady": 48.53074115571394
+    },
+    "ZONE_F1_WEST": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 56.18118847458417,
+     "mean_steady": 49.44540122168029
+    },
+    "ZONE_F2_CORE": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 57.645404735393335,
+     "mean_steady": 50.20362860900137
+    },
+    "ZONE_F2_EAST": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 58.05446364938306,
+     "mean_steady": 49.47086686881893
+    },
+    "ZONE_F2_NORTH": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 58.62886014335305,
+     "mean_steady": 49.203780642696806
+    },
+    "ZONE_F2_SOUTH": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 58.97476983557732,
+     "mean_steady": 49.2094205454016
+    },
+    "ZONE_F2_WEST": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 59.943842727996156,
+     "mean_steady": 49.973918911049935
+    }
+   },
+   "worst_share_steady": 0.0,
+   "max_steady": 59.943842727996156
+  },
+  "rh_E08_nuwara_eliya": {
+   "status": "ok",
+   "climate": "nuwara_eliya",
+   "zones": {
+    "ZONE_F0_CORE": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 51.113094345679094,
+     "mean_steady": 49.49528403181081
+    },
+    "ZONE_F0_EAST": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0018450184501845018,
+     "share_above_steady": 0.0017738359201773836,
+     "max_steady": 65.67219075203941,
+     "mean_steady": 55.016552407957946
+    },
+    "ZONE_F0_NORTH": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.00036900369003690036,
+     "share_above_steady": 0.0004434589800443459,
+     "max_steady": 65.61797983670964,
+     "mean_steady": 50.392173264852026
+    },
+    "ZONE_F0_SOUTH": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0007380073800738007,
+     "share_above_steady": 0.0008869179600886918,
+     "max_steady": 65.59729363946023,
+     "mean_steady": 52.665177337561076
+    },
+    "ZONE_F0_WEST": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.005535055350553505,
+     "share_above_steady": 0.005764966740576497,
+     "max_steady": 66.1159449065636,
+     "mean_steady": 56.76839046295476
+    },
+    "ZONE_F1_CORE": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 53.664969376869486,
+     "mean_steady": 49.97538201383308
+    },
+    "ZONE_F1_EAST": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0018450184501845018,
+     "share_above_steady": 0.0017738359201773836,
+     "max_steady": 65.76731891713344,
+     "mean_steady": 53.75088028360644
+    },
+    "ZONE_F1_NORTH": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0007380073800738007,
+     "share_above_steady": 0.0008869179600886918,
+     "max_steady": 65.67112203668489,
+     "mean_steady": 50.346687086961374
+    },
+    "ZONE_F1_SOUTH": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0014760147601476014,
+     "share_above_steady": 0.0017738359201773836,
+     "max_steady": 65.67037014211543,
+     "mean_steady": 52.25241752332285
+    },
+    "ZONE_F1_WEST": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.004059040590405904,
+     "share_above_steady": 0.003991130820399113,
+     "max_steady": 66.0089696750548,
+     "mean_steady": 55.42591156992866
+    },
+    "ZONE_F2_CORE": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 65.35024269138957,
+     "mean_steady": 53.058550027325666
+    },
+    "ZONE_F2_EAST": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.006642066420664207,
+     "share_above_steady": 0.007982261640798226,
+     "max_steady": 66.87286460973166,
+     "mean_steady": 55.8841711755158
+    },
+    "ZONE_F2_NORTH": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0025830258302583027,
+     "share_above_steady": 0.0031042128603104213,
+     "max_steady": 65.82596426526422,
+     "mean_steady": 52.352859681938384
+    },
+    "ZONE_F2_SOUTH": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0025830258302583027,
+     "share_above_steady": 0.0026607538802660754,
+     "max_steady": 65.81379849298551,
+     "mean_steady": 54.592356268221174
+    },
+    "ZONE_F2_WEST": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.00996309963099631,
+     "share_above_steady": 0.011529933481152993,
+     "max_steady": 66.75121731211236,
+     "mean_steady": 56.79275550907336
+    }
+   },
+   "worst_share_steady": 0.011529933481152993,
+   "max_steady": 66.87286460973166
+  },
+  "rh_E08_ratnapura": {
+   "status": "ok",
+   "climate": "ratnapura",
+   "zones": {
+    "ZONE_F0_CORE": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 50.89294184028271,
+     "mean_steady": 49.66598404369693
+    },
+    "ZONE_F0_EAST": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 53.486938346621294,
+     "mean_steady": 48.97920667061098
+    },
+    "ZONE_F0_NORTH": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 52.3851668493719,
+     "mean_steady": 48.350771324548134
+    },
+    "ZONE_F0_SOUTH": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 54.0194173112158,
+     "mean_steady": 48.553903364078984
+    },
+    "ZONE_F0_WEST": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 54.97691925772901,
+     "mean_steady": 49.28450579451894
+    },
+    "ZONE_F1_CORE": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 51.38135814777822,
+     "mean_steady": 49.847138567075184
+    },
+    "ZONE_F1_EAST": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 54.437310224868895,
+     "mean_steady": 49.03335380680537
+    },
+    "ZONE_F1_NORTH": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 53.45876428177843,
+     "mean_steady": 48.489332390371295
+    },
+    "ZONE_F1_SOUTH": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 54.872062925733786,
+     "mean_steady": 48.640019013707835
+    },
+    "ZONE_F1_WEST": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 55.5785823883761,
+     "mean_steady": 49.320301840210846
+    },
+    "ZONE_F2_CORE": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 57.26748724858979,
+     "mean_steady": 49.97734148794289
+    },
+    "ZONE_F2_EAST": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 56.351825016193175,
+     "mean_steady": 49.22774254440047
+    },
+    "ZONE_F2_NORTH": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 54.98298942129614,
+     "mean_steady": 48.65379480202622
+    },
+    "ZONE_F2_SOUTH": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 57.386644063025905,
+     "mean_steady": 48.98893167814976
+    },
+    "ZONE_F2_WEST": {
+     "ac_hours": 2710,
+     "steady_hours": 2255,
+     "share_above_ac": 0.0,
+     "share_above_steady": 0.0,
+     "max_steady": 57.4891585555362,
+     "mean_steady": 49.52403369560756
+    }
+   },
+   "worst_share_steady": 0.0,
+   "max_steady": 57.4891585555362
+  }
+ },
+ "d1_pass": false
+}

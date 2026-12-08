@@ -28,6 +28,13 @@ simulation/outputs/check_G1/*/
 simulation/outputs/warmup_check/*/
 simulation/outputs/smoke_*/*/
 simulation/outputs/raw/
+# Study 2 (2T.5 pilot variants, humidity check, 2T.6 reproducibility re-runs): keep the
+# batch summary files, skip the per-run folders (raw SQL)
+simulation/outputs/pilot_*/*/
+simulation/outputs/rh_check/*/
+simulation/outputs/repro/*/
+# loose development IDFs inside smoke folders (2T.2), regenerable
+simulation/outputs/smoke_*/*.idf
 # single smoke-test runs and their IDFs (regenerable)
 simulation/outputs/smoke_orient_*/
 simulation/outputs/smoke_*.idf

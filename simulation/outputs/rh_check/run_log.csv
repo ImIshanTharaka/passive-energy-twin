@@ -1,0 +1,5 @@
+run_id,batch,design_id,climate_key,status,attempts,returncode,warnings,severe,fatal,build_s,sim_s,wall_s,worker_pid,finished_at,run_dir,message
+rh_E08_jaffna,rh_check,E08,jaffna,ok,1,0,0,0,0,0.68,7.41,8.09,62632,2026-12-08T04:35:49+00:00,rh_E08_jaffna,
+rh_E08_nuwara_eliya,rh_check,E08,nuwara_eliya,ok,1,0,0,0,0,0.67,7.45,8.13,62633,2026-12-08T04:35:49+00:00,rh_E08_nuwara_eliya,
+rh_E08_colombo,rh_check,E08,colombo,ok,1,0,0,0,0,0.67,7.47,8.14,62631,2026-12-08T04:35:49+00:00,rh_E08_colombo,
+rh_E08_ratnapura,rh_check,E08,ratnapura,ok,1,0,0,0,0,0.67,7.51,8.18,62630,2026-12-08T04:35:49+00:00,rh_E08_ratnapura,

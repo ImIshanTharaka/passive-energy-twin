@@ -1,0 +1,21 @@
+[
+  {
+    "started": "2026-12-07T17:38:26+00:00",
+    "finished": "2026-12-07T17:45:03+00:00",
+    "samples": "sampling/samples_oat.csv",
+    "samples_sha256": "da29c969347dbe9cc13f9b42025b3c4405268b3a39d43cb02aea6cfe7c55309a",
+    "energyplus": "/Applications/EnergyPlus-24-1-0/energyplus",
+    "idd": "/Applications/EnergyPlus-24-1-0/Energy+.idd",
+    "workers": 8,
+    "operation": "config/operation.yaml",
+    "operation_sha256": "a760b023d7c9249e30866965c97e83ff76d951de8e6b96d8a01fd9c598ec5c11",
+    "timeout_s": 300.0,
+    "retries": 1,
+    "keep": "sql",
+    "host": "192.168.1.2",
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "python": "3.13.9",
+    "n_submitted": 94,
+    "n_ok": 94
+  }
+]

@@ -1,0 +1,132 @@
+# Operation Configuration - Study 2 (air-conditioned offices in Sri Lanka)
+# Phase 2T.2, generator v2. Plan: claude/Phase2T.2_Execution_Plan.md (D2-D5, D8)
+#
+# SINGLE SOURCE OF TRUTH for how the building is operated: set-points,
+# humidity limit, office hours, occupancy/lighting/equipment profiles, and
+# the off-hours HVAC rule. Read by idf_generator/operation/operation.py;
+# every number here reaches the IDF unchanged. Values marked (draft) wait
+# for Dr. Asiri's comments (gate G-A); changing them needs no code change.
+#
+# PROFILE FORMAT
+#   A day profile is a list of [until, value] pairs, as in EnergyPlus
+#   Schedule:Compact: "value applies from the previous until-time up to this
+#   one". Times are "HH:MM", strictly increasing, the last one "24:00".
+#   Fractions are of the design value (people, W/m2) and lie in [0, 1].
+#
+# DAY TYPES
+#   weekday  = Monday-Friday (+ the summer/winter design days)
+#   saturday = Saturday; used only when saturday_mode = half_day
+#   off_day  = Sunday and holidays (and Saturday when saturday_mode = off)
+
+metadata:
+  schema_version: 2        # 2 Dec 2026: 1 = first version (generator v2)
+                           # 4 Dec 2026: 2 = calendar block (holidays, 1T-D4)
+
+# ── Thermostat (EEBC 2021 s6.3.2.2: cooled 25 +/- 1.5 C, heated 20 +/- 1.5 C) ──
+setpoints:
+  cooling_c: 25.0          # (draft) occupied / AC hours
+  heating_c: 20.0          # (draft) acts only where it is cold (Nuwara Eliya)
+
+# ── Off-hours HVAC rule (decision 2T2-D2) ──────────────────────────────────
+#   off     : ideal-loads system unavailable outside the AC hours - no
+#             cooling, heating, dehumidification or outdoor air (default)
+#   setback : system always available; outside AC hours the thermostat
+#             relaxes to the setback values below
+unoccupied_hvac: "off"
+setback:
+  cooling_c: 30.0          # used only when unoccupied_hvac = setback
+  heating_c: 15.6          # DOE setback value
+
+# ── Humidity (EEBC 2021 s6.3.2.2: 55 +/- 10 % RH) - item (e) ────────────────
+humidity:
+  dehumidify_above_rh: 65.0   # (draft) upper bound of the EEBC band
+
+# ── Office hours (decision 2T2-D3) ─────────────────────────────────────────
+# AC available from start to end. 30 min before arrival = pre-cool
+# (EEBC s6.3.3.2.3 optimum start); 30 min after departure = late leavers.
+saturday_mode: "half_day"  # half_day | off   (decision 2T2-D5, pilot check)
+ac_hours:
+  weekday:  ["08:00", "17:30"]
+  saturday: ["08:00", "13:00"]
+
+# ── Calendar: reference year and holidays (decision 1T-D4, 4 Dec 2026) ──────
+# The run period starts on the weekday of 1 January of the reference year
+# (2026: Thursday) and the dates below become EnergyPlus Holiday days
+# (RunPeriodControl:SpecialDays): AC off and the off_day profiles. TMYx weather
+# files carry no holidays. List = days private-sector offices close in 2026:
+# full moon Poya days (common holidays for all employees) + mercantile
+# holidays, from the Department of Government Printing 2026 calendar.
+# Public-sector-only days left out: 21 Mar (Id-Ul-Fitr), 3 Apr (Good Friday),
+# 28 May (Id-Ul-Alha). Sundays are off days already and are not listed
+# (1 Feb, 15 Feb, 25 Oct, 8 Nov 2026). Evidence: claude/Phase1T_Literature_Review.md
+calendar:
+  reference_year: 2026
+  holidays:
+    - {date: 2026-01-03, name: "Duruthu Full Moon Poya Day"}          # Saturday
+    - {date: 2026-01-15, name: "Tamil Thai Pongal Day"}
+    - {date: 2026-02-04, name: "Independence Day"}
+    - {date: 2026-03-02, name: "Medin Full Moon Poya Day"}
+    - {date: 2026-04-01, name: "Bak Full Moon Poya Day"}
+    - {date: 2026-04-13, name: "Day prior to Sinhala and Tamil New Year Day"}
+    - {date: 2026-04-14, name: "Sinhala and Tamil New Year Day"}
+    - {date: 2026-05-01, name: "Vesak Full Moon Poya Day; May Day"}
+    - {date: 2026-05-02, name: "Day following Vesak Full Moon Poya Day"}  # Saturday
+    - {date: 2026-05-30, name: "Adhi Poson Full Moon Poya Day"}       # Saturday
+    - {date: 2026-06-29, name: "Poson Full Moon Poya Day"}
+    - {date: 2026-07-29, name: "Esala Full Moon Poya Day"}
+    - {date: 2026-08-26, name: "Milad-Un-Nabi (Holy Prophet's Birthday)"}
+    - {date: 2026-08-27, name: "Nikini Full Moon Poya Day"}
+    - {date: 2026-09-26, name: "Binara Full Moon Poya Day"}           # Saturday
+    - {date: 2026-11-24, name: "Il Full Moon Poya Day"}
+    - {date: 2026-12-23, name: "Unduvap Full Moon Poya Day"}
+    - {date: 2026-12-25, name: "Christmas Day"}
+
+# ── Profiles (fractions of design) ─────────────────────────────────────────
+# Shape follows the DOE Medium Office (peak 0.95 people / 0.90 lights and
+# equipment, lunch dip) on the Sri Lankan working day. Saturday: reduced
+# attendance (30 %) because many firms close (Shop and Office Employees Act
+# gives a half-day; many give the whole day).
+occupancy:
+  weekday:  [["08:00", 0.00], ["08:30", 0.10], ["12:30", 0.95], ["13:30", 0.50],
+             ["17:00", 0.95], ["17:30", 0.10], ["24:00", 0.00]]
+  saturday: [["08:00", 0.00], ["08:30", 0.05], ["12:30", 0.30], ["13:00", 0.05],
+             ["24:00", 0.00]]
+  off_day:  [["24:00", 0.00]]
+
+lighting:                  # before daylight dimming; 0.05 = EEBC s9.3.2 shut-off
+  weekday:  [["08:00", 0.05], ["08:30", 0.30], ["17:00", 0.90], ["17:30", 0.30],
+             ["24:00", 0.05]]
+  saturday: [["08:00", 0.05], ["08:30", 0.10], ["12:30", 0.30], ["13:00", 0.10],
+             ["24:00", 0.05]]
+  off_day:  [["24:00", 0.05]]
+
+equipment:                 # 0.40 off-hours = DOE base load (servers, standby)
+  weekday:  [["08:00", 0.40], ["08:30", 0.50], ["12:30", 0.90], ["13:30", 0.80],
+             ["17:00", 0.90], ["17:30", 0.50], ["24:00", 0.40]]
+  saturday: [["08:00", 0.40], ["08:30", 0.45], ["12:30", 0.50], ["13:00", 0.45],
+             ["24:00", 0.40]]
+  off_day:  [["24:00", 0.40]]
+
+# ── Infiltration multiplier (DOE rule) ─────────────────────────────────────
+# The fan pressurises the building while the AC runs.
+infiltration:
+  ac_on: 0.25
+  ac_off: 1.0
+
+# ── Daylighting - item (d) (decision 2T2-D4; EEBC App. 6: 500 lux offices) ──
+daylighting:
+  # true = EEBC 2021 s9.3.4.1 daylight control (mandatory for new buildings;
+  # still uncommon in existing Sri Lankan offices). Training data use true;
+  # the pilot runs false for comparison (decision 2T2-D4, 2 Dec 2026).
+  enabled: true
+  illuminance_lux: 500.0
+  reference_height_m: 0.8
+  # Sensor distance from the facade as a fraction of the perimeter depth
+  # (4.57 m), at the centre of the zone's length. 0.5 = mid-depth (2.29 m);
+  # 0.94 = back of the zone, next to the core (4.30 m).
+  # Decision 2T2-D4 (Ishan, 2 Dec 2026): 0.94 - the single sensor controls all
+  # the zone's lights, so it sits at the darkest desks; gives conservative
+  # savings (mid-depth saturated at 500 lux in almost all office hours).
+  sensor_depth_fraction: 0.94
+  minimum_input_power_fraction: 0.3
+  minimum_light_output_fraction: 0.2

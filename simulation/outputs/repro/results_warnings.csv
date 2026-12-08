@@ -1,0 +1,3 @@
+run_id,warning
+holdout_both_D40_kurunegala,cooling set-point not met 21.8 occupied h
+holdout_ood_A077_mannar,cooling set-point not met 37.7 occupied h

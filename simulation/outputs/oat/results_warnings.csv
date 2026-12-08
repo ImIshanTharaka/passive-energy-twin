@@ -1,0 +1,10 @@
+run_id,warning
+oat_glazing_shgc__hi_colombo,cooling set-point not met 29.2 occupied h
+oat_glazing_shgc__hi_nuwara_eliya,cooling set-point not met 15.8 occupied h
+oat_glazing_u__lo_colombo,cooling set-point not met 12.8 occupied h
+oat_orientation__lo_colombo,cooling set-point not met 10.5 occupied h
+oat_overhang_depth_n__lo_colombo,cooling set-point not met 15.0 occupied h
+oat_roof_solar_absorptance__hi_colombo,cooling set-point not met 12.3 occupied h
+oat_wall_solar_absorptance__hi_colombo,cooling set-point not met 10.2 occupied h
+oat_wwr_north__hi_colombo,cooling set-point not met 31.7 occupied h
+oat_wwr_north__hi_nuwara_eliya,cooling set-point not met 19.5 occupied h

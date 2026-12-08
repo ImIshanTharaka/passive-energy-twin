@@ -1,0 +1,21 @@
+[
+  {
+    "started": "2026-12-08T04:32:13+00:00",
+    "finished": "2026-12-08T04:33:18+00:00",
+    "samples": "sampling/samples_pilot.csv",
+    "samples_sha256": "29f385e40c26b608ea0dff8800c9f0924b1daf6e5204931fef58d2d60c1f01d6",
+    "energyplus": "/Applications/EnergyPlus-24-1-0/energyplus",
+    "idd": "/Applications/EnergyPlus-24-1-0/Energy+.idd",
+    "workers": 8,
+    "operation": "/Users/ishantharaka/Documents/Msc/Research/Project/simulation/config/variants/daylight_off.yaml",
+    "operation_sha256": "b2e6b35ee5cee78109639ffff514aff359578b6bdc7c5a5d982dd715fb920c15",
+    "timeout_s": 300.0,
+    "retries": 1,
+    "keep": "sql",
+    "host": "192.168.1.2",
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "python": "3.13.9",
+    "n_submitted": 45,
+    "n_ok": 45
+  }
+]
