@@ -1,17 +1,18 @@
 """
-test_eda.py - Checks for eda/eda_lib.py (Sub-task 2.8).
+test_eda.py - Checks for eda/eda_lib.py and eda/run_eda.py (Study 2, Sub-task 2T.7 Parts B-C).
 
-Each calculation is checked on synthetic data with a known answer (facade azimuth,
-design skill, fold isolation, physics sign detection, gate logic, holdout guard),
-then the library is run end-to-end on the real dataset when outputs/dataset exists
-(read-only; fast RF settings).
+Synthetic Study 2-shaped data with a known answer for every metric, the holdout guard (E1),
+grouped folds (E2), the gate and the Option C decision rule; plus a --fast end-to-end run on a
+synthetic dataset written by dataset/assemble.py's writer (never touches outputs/).
 
 Run:  python eda/test_eda.py
 """
 
 from __future__ import annotations
 
+import json
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -20,301 +21,263 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from eda import eda_lib as L          # noqa: E402
+from eda import eda_lib as L             # noqa: E402
 
-RNG_SEED = 7
-SMALL_RF = dict(n_estimators=30, min_samples_leaf=2, max_features=1 / 3, n_jobs=-1, random_state=0)
+DESIGN = [c for g in L.DESIGN_GROUPS for c in L.FEATURE_GROUPS[g]]
+INPUTS = DESIGN + list(L.CLIMATE_INPUTS)
+STATIONS = {"jaffna": 6688.0, "colombo": 6527.0, "kandy": 5339.0, "nuwara_eliya": 3156.0}
 
 
-def _frame(n_designs=60, climates=("hot", "mild", "cold"), anchors=20, seed=RNG_SEED):
-    """Synthetic training frame: `anchors` designs appear in every climate, the rest once."""
+def _frame(n_per=60, seed=0, batch="main", stations=STATIONS, anchors=10):
+    """Anchors at every station + specific designs; cooling = station level + known design effects."""
     rng = np.random.default_rng(seed)
+    bounds = L.design_bounds()
     rows = []
-    lat = {"hot": 10.0, "mild": 35.0, "cold": 45.0}
-    clim_effect = {"hot": 100.0, "mild": 60.0, "cold": 40.0}
-    specific = iter(range(anchors, n_designs * len(climates)))
-    for c in climates:
-        ids = [f"A{i:03d}" for i in range(anchors)] + [f"B{next(specific):03d}" for _ in range(n_designs - anchors)]
-        for d in ids:
-            rows.append({"run_id": f"main_{d}_{c}", "batch": "main", "design_id": d, "climate_key": c,
-                         "latitude": lat.get(c, 30.0), "clim": clim_effect.get(c, 50.0)})
-    df = pd.DataFrame(rows)
-    design_vals = {}
-    for d in df["design_id"].unique():
-        design_vals[d] = rng.uniform(0, 1, 3)
-    D = np.vstack([design_vals[d] for d in df["design_id"]])
-    df["x1"], df["x2"], df["x3"] = D[:, 0], D[:, 1], D[:, 2]
-    df["y"] = df["clim"] + 30 * df["x1"] - 10 * df["x2"] + rng.normal(0, 1, len(df))
-    return df
+    anchor_x = {f"A{i:03d}": {c: rng.uniform(bounds[c]["min"], bounds[c]["max"]) for c in DESIGN}
+                for i in range(anchors)}
+    k = 0
+    for s, cdd in stations.items():
+        for i in range(n_per):
+            if i < anchors:
+                d, x = f"A{i:03d}", dict(anchor_x[f"A{i:03d}"])
+            else:
+                d, x = f"B{k:04d}", {c: rng.uniform(bounds[c]["min"], bounds[c]["max"]) for c in DESIGN}
+                k += 1
+            x["n_floors"] = float(min(5, np.floor(1 + 5 * (x["n_floors"] - 1) / 4)))    # S3: uniform over 1..5
+            row = {"run_id": f"{batch}_{d}_{s}", "batch": batch, "design_set": "anchor" if d[0] == "A" else "x",
+                   "design_id": d, "climate_key": s, **x}
+            for j, ci in enumerate(L.CLIMATE_INPUTS):
+                row[ci] = cdd if ci == "cdd10" else cdd / 100 + j
+            cool = cdd / 50 + 60 * x["glazing_shgc"] * x["wwr_south"] + 20 * x["roof_solar_absorptance"]
+            row.update({"cooling_total_kwh_m2": cool, "eui_kwh_m2": cool + 43.5, "peak_cooling_w_m2": cool / 2,
+                        "lighting_kwh_m2": 14 - 3 * x["vt_shgc_ratio"] * x["wwr_south"]})
+            for z in ("core", "south", "east", "north", "west"):
+                row[f"zone_cooling_{z}_kwh_m2"] = cool * (1.1 if z == "south" else 0.9)
+            rows.append(row)
+    return pd.DataFrame(rows)
 
 
-# ── facades ──────────────────────────────────────────────────────────────────
-
-def check_facade_azimuth_mapping():
-    assert L.facade_azimuth("north", 0) == 0
-    assert L.facade_azimuth("north", 90) == 90            # design_space.yaml: north faces east at 90
-    assert L.facade_azimuth("east", 90) == 180
-    assert L.facade_azimuth("south", 0) == 180
-    assert L.facade_azimuth("west", 180) == 90
-    assert L.facade_azimuth("west", 135) == 45
-    np.testing.assert_allclose(L.facade_azimuth("south", [0, 90, 180]), [180, 270, 0])
+TARGETS = L.PRIMARY_TARGETS + L.SECONDARY_TARGETS
+FAST = dict(L.RF_PARAMS_FAST, n_estimators=20, n_jobs=1)
 
 
-def check_azimuth_bins():
-    got = list(L.azimuth_bin([0, 10, 350, 22.4, 22.6, 90, 180, 225, 270, 315, 337.6]))
-    assert got == ["N", "N", "N", "N", "NE", "E", "S", "SW", "W", "NW", "N"], got
-
-
-def check_facade_check_detects_west_gain():
-    rng = np.random.default_rng(1)
-    n = 400
-    df = pd.DataFrame({"run_id": [f"r{i}" for i in range(n)], "climate_key": "mild", "latitude": 35.0,
-                       "orientation": rng.uniform(0, 180, n), "glazing_shgc": rng.uniform(0.1, 0.8, n)})
-    for name, f in L.FACADES.items():
-        df[f["wwr"]] = rng.uniform(0.1, 0.8, n)
-        df[f["overhang"]] = rng.uniform(0, 1.5, n)
-        az = L.facade_azimuth(name, df["orientation"])
-        sun = np.clip(np.cos(np.radians(az - 250)), 0, None)           # peaks facing ~WSW, 0 facing north
-        df[f["zone"]] = 20 + 40 * df[f["wwr"]] * df["glazing_shgc"] * (0.3 + sun) + rng.normal(0, 0.5, n)
-    res = L.facade_azimuth_check(L.facade_table(df))
-    assert bool(res["pass"].iloc[0]), res
-    # same data with the wrong facade->zone wiring must not pass
-    bad = df.copy()
-    bad["zone_cooling_west_kwh_m2"], bad["zone_cooling_east_kwh_m2"] = df["zone_cooling_east_kwh_m2"], df["zone_cooling_west_kwh_m2"]
-    bad["zone_cooling_north_kwh_m2"], bad["zone_cooling_south_kwh_m2"] = df["zone_cooling_south_kwh_m2"], df["zone_cooling_north_kwh_m2"]
-    assert not bool(L.facade_azimuth_check(L.facade_table(bad))["pass"].iloc[0])
-
-
-# ── metrics ──────────────────────────────────────────────────────────────────
-
-def check_design_skill_reference_points():
-    df = _frame()
-    base = L.climate_baseline(df["y"], df["climate_key"])
-    assert abs(L.design_skill(df["y"], base, df["climate_key"])) < 1e-12        # climate mean -> 0
-    assert L.design_skill(df["y"], df["y"], df["climate_key"]) == 1.0           # perfect -> 1
-    worse = base + np.random.default_rng(0).normal(0, 50, len(df))
-    assert L.design_skill(df["y"], worse, df["climate_key"]) < 0                # worse than climate means
-    assert L.r2(df["y"], base) > 0.5                                            # climate alone explains a lot
-
-
-def check_design_skill_matches_worked_example():
-    # the 6-building example explained to the user (E3): R2 0.95/0.97/0.997, skill 0/0.44/0.94
-    y = np.array([200, 220, 240, 60, 80, 100.0])
-    c = np.array(["col"] * 3 + ["sf"] * 3)
-    lazy, weak, good = [220, 220, 220, 80, 80, 80], [215, 220, 225, 75, 80, 85], [205, 220, 235, 65, 80, 95]
-    assert round(L.r2(y, lazy), 3) == 0.948 and L.design_skill(y, lazy, c) == 0.0
-    assert round(L.r2(y, weak), 3) == 0.971 and round(L.design_skill(y, weak, c), 4) == 0.4375
-    assert round(L.r2(y, good), 3) == 0.997 and round(L.design_skill(y, good, c), 4) == 0.9375
-
-
-def check_r2_matches_sklearn():
-    from sklearn.metrics import r2_score
-    rng = np.random.default_rng(3)
-    y, yh = rng.normal(size=200), rng.normal(size=200)
-    assert abs(L.r2(y, yh) - r2_score(y, yh)) < 1e-12
-    m = L.regression_metrics([10, 20, 30], [12, 18, 30])
-    assert abs(m["mae"] - 4 / 3) < 1e-12 and abs(m["cv_rmse"] - np.sqrt(8 / 3) / 20) < 1e-12
-
-
-def check_heating_climate_selection():
-    df = pd.DataFrame({"climate_key": ["a"] * 3 + ["b"] * 3 + ["c"] * 3,
-                       "heating_demand_kwh_m2": [0.2, 0.5, 3.0, 1.0, 1.0, 1.0, 5, 6, 7]})
-    assert L.heating_climates(df) == ["c"]          # b's median is exactly 1.0 -> not "> 1"
-
-
-# ── CV ───────────────────────────────────────────────────────────────────────
-
-def check_grouped_cv_isolates_designs():
-    df = _frame()
-    oof = L.cv_grouped(df, ["x1", "x2", "x3", "latitude"], ["y"], params=SMALL_RF)
-    assert len(oof) == len(df) and oof["run_id"].is_unique                      # every row predicted once
-    fold_of = oof.merge(df[["run_id", "design_id"]], on="run_id").groupby("design_id")["fold"].nunique()
-    assert (fold_of == 1).all(), "an anchor design was split across folds"
-
-
-def check_cv_recovers_design_signal():
-    df = _frame(n_designs=120)
-    # all 4 features per split here: with max_features=1/3 of 4 inputs each split sees one feature
-    oof = L.cv_grouped(df, ["x1", "x2", "x3", "latitude"], ["y"], params=dict(SMALL_RF, max_features=1.0))
-    summ, per = L.evaluate_predictions(oof, heat=[])
-    s = summ.iloc[0]
-    assert s["r2"] > 0.9 and s["design_skill"] > 0.6, s.to_dict()
-    assert len(per) == 3 and s["climate_only_r2"] > 0.5
-
-
-def check_random_split_runs_and_is_flagged():
-    df = _frame()
-    oof = L.cv_random(df, ["x1", "x2", "x3", "latitude"], ["y"], params=SMALL_RF)
-    assert len(oof) == round(0.2 * len(df)) and (oof["scheme"] == "random").all()
+def check_feature_groups_cover_inputs():
+    L.check_groups_cover(INPUTS)
+    assert len(INPUTS) == 35 and len(DESIGN) == 23
+    try:
+        L.check_groups_cover(INPUTS + ["glazing_vt"])
+        raise AssertionError("unknown input accepted")
+    except ValueError:
+        pass
+    try:
+        L.check_groups_cover([c for c in INPUTS if c != "orientation"])
+        raise AssertionError("group with a missing input accepted")
+    except ValueError:
+        pass
 
 
 def check_holdout_guard():
-    df = _frame()
-    for bad_batch in ("holdout",):
-        h = df.copy()
-        h.loc[h.index[:5], "batch"] = bad_batch
-        for fn in (lambda d: L.cv_grouped(d, ["x1"], ["y"], params=SMALL_RF),
-                   lambda d: L.cv_random(d, ["x1"], ["y"], params=SMALL_RF),
-                   lambda d: L.fit_full(d, ["x1"], "y", params=SMALL_RF)):
+    df = _frame(n_per=12)
+    for b in ("holdout_id", "holdout_ood", "holdout_both"):
+        bad = df.assign(batch=b)
+        for fn in (lambda: L.cv_grouped(bad, INPUTS, TARGETS[:1], params=FAST),
+                   lambda: L.cv_random(bad, INPUTS, TARGETS[:1], params=FAST),
+                   lambda: L.fit_full(bad, INPUTS, TARGETS[0], params=FAST),
+                   lambda: L.learning_curve_skill(bad, INPUTS, TARGETS[:1], params=FAST)):
             try:
-                fn(h)
+                fn()
+                raise AssertionError(f"holdout batch {b} reached a model function")
             except L.HoldoutLeakError:
-                continue
-            raise AssertionError("holdout rows reached a model function")
+                pass
     try:
         L.require_training(df.drop(columns="batch"))
+        raise AssertionError("frame without batch accepted")
     except L.HoldoutLeakError:
-        return
-    raise AssertionError("frame without batch column accepted")
+        pass
 
 
-# ── physics / coverage ───────────────────────────────────────────────────────
-
-def _physics_frame(flip=False, null=False):
-    rng = np.random.default_rng(5)
-    n = 300
-    df = pd.DataFrame({"climate_key": np.repeat(["hot", "cold"], n), "glazing_shgc": rng.uniform(0.1, 0.8, 2 * n)})
-    sign = -1 if flip else 1
-    effect = 0 if null else 50
-    df["cooling_demand_kwh_m2"] = 60 + sign * effect * df["glazing_shgc"] + rng.normal(0, 3, 2 * n)
-    return df
-
-
-def check_physics_detects_flipped_sign():
-    rule = [L.Rule("P1", "glazing_shgc", "cooling_demand_kwh_m2", +1, "all", "FAIL")]
-    ok = L.physics_rule_status(L.evaluate_physics(_physics_frame(), rule, heat=[]))
-    assert ok["status"].iloc[0] == "PASS", ok
-    bad = L.physics_rule_status(L.evaluate_physics(_physics_frame(flip=True), rule, heat=[]))
-    assert bad["status"].iloc[0] == "FAIL" and bad["opposite"].iloc[0] == ["cold", "hot"], bad
-    null = L.physics_rule_status(L.evaluate_physics(_physics_frame(null=True), rule, heat=[]))
-    assert null["status"].iloc[0] == "WARN", null                     # strong rule with no effect is suspicious
-    soft = [L.Rule("P6", "glazing_shgc", "cooling_demand_kwh_m2", +1, "all", "WARN")]
-    assert L.physics_rule_status(L.evaluate_physics(_physics_frame(null=True), soft, heat=[]))["status"].iloc[0] == "INFO"
-    assert L.physics_rule_status(L.evaluate_physics(_physics_frame(flip=True), soft, heat=[]))["status"].iloc[0] == "WARN"
+def check_grouped_folds_never_split_a_design():
+    df = _frame(n_per=30)
+    groups = df.design_id.to_numpy()
+    for tr, te in L.grouped_folds(groups):
+        assert not set(groups[tr]) & set(groups[te])
+    oof = L.cv_grouped(df, INPUTS, ["cooling_total_kwh_m2"], params=FAST)
+    assert len(oof) == len(df) and oof.run_id.is_unique
+    for f, g in oof.groupby("fold"):
+        test_designs = set(df.set_index("run_id").loc[g.run_id, "design_id"])
+        train = df[~df.run_id.isin(g.run_id)]
+        assert not test_designs & set(train.design_id), "an anchor sat in train and test"
 
 
-def check_physics_rules_reference_real_columns():
-    inputs = [c for cols in L.FEATURE_GROUPS.values() for c in cols]
-    targets = L.PRIMARY_TARGETS + L.SECONDARY_TARGETS
-    for r in L.PHYSICS_RULES:
-        assert r.x in inputs and r.y in targets and r.severity in ("FAIL", "WARN"), r
-    assert len({r.id for r in L.PHYSICS_RULES}) == len(L.PHYSICS_RULES)
+def check_metrics_known_answers():
+    y = np.array([1.0, 2, 3, 11, 12, 13])
+    st = np.array(["a", "a", "a", "b", "b", "b"])
+    base = L.climate_baseline(pd.Series(y), pd.Series(st)).to_numpy()
+    assert np.allclose(base, [2, 2, 2, 12, 12, 12])
+    assert L.design_skill(y, base, st) == 0.0, "station mean has zero design skill"
+    assert L.design_skill(y, y, st) == 1.0
+    assert L.design_skill(y, base + 2 * (y - base), st) == 0.0                  # overshoot = no skill
+    assert abs(L.r2(y, base) - (1 - 4 / np.sum((y - y.mean()) ** 2))) < 1e-12
+    m = L.regression_metrics([2.0, 4.0], [3.0, 3.0])
+    assert m["mae"] == 1.0 and m["rmse"] == 1.0 and m["cv_rmse"] == 1 / 3 and m["n"] == 2
 
 
-def check_coverage_and_correlation_flags():
-    rng = np.random.default_rng(2)
-    n = 300
-    bounds = {"a": {"min": 0.0, "max": 1.0, "integer": False}, "k": {"min": 1, "max": 5, "integer": True}}
-    good = pd.DataFrame({"climate_key": "c", "a": (rng.permutation(n) + rng.uniform(0, 1, n)) / n,
-                         "k": np.repeat([1, 2, 3, 4, 5], n // 5)})
-    assert not L.coverage_uniformity(good, ["a", "k"], bounds)["flag"].any()
-    skew = good.assign(a=good["a"] ** 3, k=np.where(np.arange(n) < 200, 1, good["k"]))
-    assert L.coverage_uniformity(skew, ["a", "k"], bounds)["flag"].all()
-    cor = good.assign(b=good["a"] + rng.normal(0, 0.05, n), c=rng.uniform(0, 1, n))
-    res = L.input_correlation(cor, ["a", "b", "c"])
-    assert res["flag"].iloc[0] and res["pair"].iloc[0] == "a ~ b"
-    assert not L.input_correlation(cor, ["a", "c"])["flag"].iloc[0]
+def check_evaluate_predictions_columns():
+    oof = pd.DataFrame({"target": "t", "climate_key": ["a"] * 3 + ["b"] * 3,
+                        "y": [1.0, 2, 3, 11, 12, 13], "yhat": [1.0, 2, 3, 12, 12, 12]})
+    s, per = L.evaluate_predictions(oof)
+    r = s.iloc[0]
+    assert r["worst_station"] == "b" and r["within_r2_min"] == 0.0 and r["within_r2_mean"] == 0.5
+    assert abs(r["design_skill"] - 0.5) < 1e-12 and len(per) == 2
 
 
-# ── SHAP / gate ──────────────────────────────────────────────────────────────
-
-def check_shap_grouping_is_additive():
-    df = _frame()
-    feats = ["x1", "x2", "x3", "latitude"]
-    groups = {"design": ["x1", "x2", "x3"], "climate": ["latitude"]}
-    m = L.fit_full(df, feats, "y", params=SMALL_RF)
-    sv = L.shap_values(m, df[feats].iloc[:40])
-    gs = L.shap_grouped(sv, groups)
-    np.testing.assert_allclose(gs.sum(axis=1), sv.sum(axis=1))
-    pred = m.predict(df[feats].iloc[:40].to_numpy(float))
-    base = pred - sv.sum(axis=1).to_numpy()
-    assert np.ptp(base) < 1e-6                               # SHAP additivity: constant expected value
-    assert abs(L.shap_share(gs).sum() - 1) < 1e-12
-    assert L.shap_importance(sv).index[0] == "latitude"      # climate dominates the synthetic y
-    try:
-        L.shap_grouped(sv, {"design": ["x1", "x2"], "climate": ["latitude"]})
-    except ValueError:
-        return
-    raise AssertionError("incomplete groups accepted")
+def check_coverage_and_correlation():
+    df = _frame(n_per=200, seed=1)
+    cov = L.coverage_uniformity(df, DESIGN, L.design_bounds())
+    assert set(cov.test) == {"ks", "chi2"} and (cov.input == "n_floors").sum() == len(STATIONS)
+    assert cov.flag.mean() < 0.05, "uniform samples should rarely be flagged"
+    skew = df.copy()
+    skew["wwr_south"] = 0.1 + 0.7 * np.random.default_rng(2).uniform(size=len(df)) ** 3
+    c = L.check_coverage(L.coverage_uniformity(skew, ["wwr_south"], L.design_bounds()))
+    assert c.status == "WARN", c.detail
+    corr = df.copy()
+    corr["wwr_east"] = corr["wwr_south"]
+    c2 = L.check_correlation(L.input_correlation(corr, DESIGN))
+    assert c2.status == "WARN" and "wwr" in c2.detail
 
 
-def check_gate_logic():
+def check_relations_and_station_order():
+    df = _frame(n_per=40)
+    rho = L.input_target_spearman(df, DESIGN, ["cooling_total_kwh_m2", "lighting_kwh_m2"])
+    assert rho.loc["roof_solar_absorptance", "cooling_total_kwh_m2"] > 0.2
+    assert rho.loc["vt_shgc_ratio", "lighting_kwh_m2"] < -0.2
+    assert L.station_order(df) == ["jaffna", "colombo", "kandy", "nuwara_eliya"]
+    hold = _frame(n_per=5, batch="holdout_id", seed=3)
+    hr = L.holdout_range_check(df, hold, DESIGN)
+    assert list(hr.batch) == ["holdout_id"] and 0 <= hr.min_share_inside.iloc[0] <= 1
+
+
+def check_signal_checks_and_gate():
+    summ = pd.DataFrame([{"target": t, "r2": 0.95, "design_skill": 0.9, "within_r2_mean": 0.9,
+                          "within_r2_min": 0.8, "worst_station": "x"} for t in TARGETS])
+    cs = L.signal_checks(summ)
+    assert len(cs) == 2 * 3 + 6 and all(c.status == "PASS" for c in cs)
+    summ.loc[summ.target == "peak_cooling_w_m2", "design_skill"] = 0.69
+    summ.loc[summ.target == "lighting_kwh_m2", "r2"] = 0.5
+    cs = {c.id: c for c in L.signal_checks(summ)}
+    assert cs["R2:peak_cooling_w_m2"].status == "FAIL" and cs["R1:peak_cooling_w_m2"].status == "PASS"
+    assert cs["R3:lighting_kwh_m2"].status == "WARN" and cs["R3:lighting_kwh_m2"].severity == "WARN"
     C = L.Check
-    assert L.gate_status([C("a", "", "FAIL", "PASS"), C("b", "", "WARN", "INFO")]) == "GO"
-    assert L.gate_status([C("a", "", "FAIL", "PASS"), C("b", "", "WARN", "WARN")]) == "REVIEW"
+    assert L.gate_status([C("a", "", "FAIL", "PASS")]) == "GO"
+    assert L.gate_status([C("a", "", "WARN", "WARN")]) == "REVIEW"
     assert L.gate_status([C("a", "", "FAIL", "FAIL"), C("b", "", "WARN", "WARN")]) == "NO-GO"
-    summ = pd.DataFrame([{"target": t, "r2": 0.9, "design_skill": 0.8, "skill_climates": 10}
-                         for t in L.PRIMARY_TARGETS + L.SECONDARY_TARGETS])
-    assert L.gate_status(L.signal_checks(summ)) == "GO"
-    summ.loc[summ["target"] == "peak_cooling_w_m2", "r2"] = 0.6
-    assert L.gate_status(L.signal_checks(summ)) == "REVIEW"           # secondary -> warning only
-    summ.loc[summ["target"] == "eui_kwh_m2", "design_skill"] = 0.69
-    assert L.gate_status(L.signal_checks(summ)) == "NO-GO"            # primary skill below 0.70
 
 
-# ── real dataset (read-only) ─────────────────────────────────────────────────
-
-def check_end_to_end_on_dataset():
-    if not (L.DATASET_DIR / "dataset_training.csv").exists():
-        print("        (skipped: no outputs/dataset)")
-        return
-    df, cols, sha = L.load_split("training")
-    hold, _, _ = L.load_split("holdout")
-    assert L.check_rows(df, hold).status == "PASS" and len(sha) == 64
-    L.check_groups_cover(cols["inputs"])
-    assert len(cols["inputs"]) == 28 and set(L.PRIMARY_TARGETS + L.SECONDARY_TARGETS) == set(cols["targets"])
-    heat = L.heating_climates(df)
-    assert len(heat) == 7 and not {"chennai", "colombo", "miami"} & set(heat), heat
-    bounds = L.design_bounds()
-    assert set(cols["design_inputs"]) <= set(bounds)
-    cov = L.coverage_uniformity(df, cols["design_inputs"], bounds)
-    assert len(cov) == 21 * 10
-    fac = L.facade_table(df)
-    assert len(fac) == 4 * len(df) and fac["residual"].notna().all()
-    try:
-        L.require_training(hold)
-    except L.HoldoutLeakError:
-        return
-    raise AssertionError("real holdout accepted by require_training")
+def check_rows_and_assembly_checks():
+    df = _frame(n_per=10)
+    assert L.check_rows(df, df.head(3), {"training": len(df), "holdout": 3}).status == "PASS"
+    assert L.check_rows(df, df.head(3)).status == "FAIL"                       # 4,000 / 560 expected
+    assert L.EXPECTED_ROWS == {"training": 4000, "holdout": 560}
+    ok = {"gate": "GO", "checks": [{"id": "P4", "status": "PASS"}]}
+    assert L.check_assembly(ok).status == "PASS"
+    assert L.check_assembly({**ok, "gate": "REVIEW"}).status == "FAIL"
+    assert L.check_assembly({"gate": "GO", "checks": []}).status == "FAIL"
 
 
 def check_decision_rule():
     C = L.Check
-    ok = [C("G0", "", "FAIL", "PASS"), C("P1", "", "FAIL", "PASS")]
-    lc_up = pd.DataFrame({"fraction": [0.4, 0.7, 1.0] * 2, "target": ["eui_kwh_m2"] * 3 + ["x"] * 3,
-                          "design_skill": [0.58, 0.64, 0.67, 0.5, 0.5, 0.5]})
-    lc_flat = lc_up.assign(design_skill=[0.66, 0.68, 0.67, 0.5, 0.5, 0.5])
-    assert L.decide(ok, lc_up)["decision"] == "GO"
-    assert L.decide(ok + [C("P3-wall", "", "FAIL", "WARN")], lc_up)["decision"] == "REVIEW"
-    model = ok + [C("R2:eui_kwh_m2", "", "FAIL", "FAIL")]
-    d = L.decide(model, lc_up)
-    assert d["decision"].startswith("PROCEED") and d["gate"] == "NO-GO", d     # gate itself unchanged
-    assert L.decide(model, lc_flat)["decision"] == "NO-GO"                      # not rising -> investigate
-    assert L.decide(model, None)["decision"] == "NO-GO"                         # no evidence -> no exception
-    data = model + [C("P4-west", "", "FAIL", "FAIL")]
-    assert "fix the data" in L.decide(data, lc_up)["reason"]                    # data failure always blocks
+    pas = [C("G0", "", "FAIL", "PASS"), C("G1", "", "FAIL", "PASS")]
+    lc_up = pd.DataFrame({"target": "peak_cooling_w_m2", "fraction": [0.4, 0.7, 1.0],
+                          "design_skill": [0.60, 0.65, 0.68]})
+    lc_flat = lc_up.assign(design_skill=[0.66, 0.68, 0.68])
+    fail = pas + [C("R2:peak_cooling_w_m2", "", "FAIL", "FAIL")]
+    assert L.decide(pas, None)["decision"] == "GO"
+    assert L.decide(pas + [C("C1", "", "WARN", "WARN")], None)["decision"] == "REVIEW"
+    assert L.decide(fail, lc_up)["decision"] == "PROCEED (documented exception)"
+    assert L.decide(fail, lc_flat)["decision"] == "NO-GO"
+    d = L.decide([C("G0", "", "FAIL", "FAIL")] + fail[1:], lc_up)
+    assert d["decision"] == "NO-GO" and "data checks" in d["reason"]
 
 
-def check_learning_curve_runs():
-    df = _frame(n_designs=60)
-    lc = L.learning_curve_skill(df, ["x1", "x2", "x3", "latitude"], ["y"], heat=[],
-                                params=dict(SMALL_RF, max_features=1.0), fractions=(0.5, 1.0))
-    assert list(lc["fraction"]) == [0.5, 1.0] and lc["n_designs"].is_monotonic_increasing
+def check_shap_grouping():
+    df = _frame(n_per=40)
+    m = L.fit_full(df, INPUTS, "cooling_total_kwh_m2", params=FAST)
+    sample = L.stratified_sample(df, 5)
+    assert sample.climate_key.value_counts().eq(5).all()
+    sv = L.shap_values(m, sample[INPUTS])
+    gs = L.shap_grouped(sv)
+    assert np.allclose(gs.sum(axis=1), sv.sum(axis=1)), "grouping must be additive"
+    share = L.shap_share(gs)
+    assert abs(share.sum() - 1) < 1e-9 and share.index[0] in ("climate", "glazing", "window_area", "opaque_envelope")
+    ps = L.shap_design_share_by_station(gs, sample.climate_key)
+    assert "climate" not in ps.columns and np.allclose(ps.sum(axis=1), 1.0)
 
 
-ALL_CHECKS = [check_facade_azimuth_mapping, check_azimuth_bins, check_facade_check_detects_west_gain,
-              check_design_skill_reference_points, check_design_skill_matches_worked_example,
-              check_r2_matches_sklearn, check_heating_climate_selection, check_grouped_cv_isolates_designs,
-              check_cv_recovers_design_signal, check_random_split_runs_and_is_flagged, check_holdout_guard,
-              check_physics_detects_flipped_sign, check_physics_rules_reference_real_columns,
-              check_coverage_and_correlation_flags, check_shap_grouping_is_additive, check_gate_logic,
-              check_decision_rule, check_learning_curve_runs, check_end_to_end_on_dataset]
+def check_learning_curve_and_residuals():
+    df = _frame(n_per=40)
+    lc = L.learning_curve_skill(df, INPUTS, ["cooling_total_kwh_m2"], params=FAST, fractions=(0.5, 1.0))
+    assert list(lc.fraction) == [0.5, 1.0] and lc.n_designs.is_monotonic_increasing
+    oof = L.cv_grouped(df, INPUTS, ["cooling_total_kwh_m2"], params=FAST)
+    diag = pd.DataFrame({"run_id": df.run_id, "unmet_cool_h": 1.0, "outlier_targets": ""})
+    top = L.top_residuals(oof, diag, ["cooling_total_kwh_m2"], n=7)
+    assert len(top) == 7 and top.abs_err.is_monotonic_decreasing and "unmet_cool_h" in top.columns
+
+
+def check_end_to_end_fast():
+    """run_eda --fast on a synthetic dataset written by the assembly writer (sha-verified loading)."""
+    from dataset import assemble as A
+    from eda import run_eda as R
+    tr = _frame(n_per=30)
+    ho = pd.concat([_frame(n_per=3, batch="holdout_id", seed=5),
+                    _frame(n_per=3, batch="holdout_ood", seed=6, stations={"badulla": 4889.0}, anchors=3),
+                    _frame(n_per=3, batch="holdout_both", seed=7, stations={"mannar": 6617.0}, anchors=0)],
+                   ignore_index=True)
+    zone = {"jaffna": "warm-dry", "colombo": "warm-humid", "kandy": "mixed", "nuwara_eliya": "upland",
+            "badulla": "mixed", "mannar": "warm-dry"}
+    order = A.column_order(DESIGN)
+    frames = {}
+    for name, f in (("training", tr), ("holdout", ho)):
+        f = f.assign(eebc_zone=f.climate_key.map(zone), ashrae_zone="0A")
+        frames[name] = f[order]
+    diag = pd.DataFrame({"run_id": pd.concat([tr.run_id, ho.run_id]), "outlier_targets": "", "unmet_cool_h": 0.0})
+    with tempfile.TemporaryDirectory() as tmp:
+        d = Path(tmp) / "dataset"
+        d.mkdir()
+        files = {}
+        for name, fname in (("training", "dataset_training.csv"), ("holdout", "dataset_holdout.csv")):
+            files[name] = {"path": fname, "rows": len(frames[name]),
+                           "sha256": A._write_csv(frames[name], d / fname)}
+        files["diagnostics"] = {"path": "dia.csv", "rows": len(diag), "sha256": A._write_csv(diag, d / "dia.csv")}
+        manifest = {"gate": "GO", "checks": [{"id": "P4", "status": "PASS"}], "files": files,
+                    "columns": A.roles(DESIGN)}
+        (d / A.MANIFEST_NAME).write_text(json.dumps(manifest))
+        out = Path(tmp) / "eda"
+        old = (L.RF_PARAMS_FAST, L.SHAP_PER_STATION_FAST)
+        L.RF_PARAMS_FAST, L.SHAP_PER_STATION_FAST = FAST, 4
+        try:
+            assert R.main(["--fast", "--out", str(out), "--dataset", str(d)]) == 0
+        finally:
+            L.RF_PARAMS_FAST, L.SHAP_PER_STATION_FAST = old
+        M = json.loads((out / "eda_metrics.json").read_text())
+        ids = {c["id"]: c["status"] for c in M["checks"]}
+        assert ids["G0"] == "FAIL", "synthetic sizes are not 4,000 / 560, so G0 must fail"
+        assert ids["G1"] == "PASS" and M["fast"] is True
+        assert M["decision"]["decision"] == "NO-GO" and "G0" in M["decision"]["reason"]
+        assert len(M["figures"]) == 11 and (out / "figures" / "F07_rf_parity.png").exists()
+        assert (out / "eda_report.md").read_text().startswith("# Phase 2T.7")
+        assert not any(r["climate_key"] in ("badulla", "mannar") for r in M["per_station"]), "holdout scored"
+
+
+ALL_CHECKS = [check_feature_groups_cover_inputs, check_holdout_guard, check_grouped_folds_never_split_a_design,
+              check_metrics_known_answers, check_evaluate_predictions_columns, check_coverage_and_correlation,
+              check_relations_and_station_order, check_signal_checks_and_gate, check_rows_and_assembly_checks,
+              check_decision_rule, check_shap_grouping, check_learning_curve_and_residuals, check_end_to_end_fast]
 
 
 def main():
     total = failed = 0
     print("=" * 72)
-    print("EDA LIBRARY (2.8) - CHECKS")
+    print("EDA + DATASET GATE (2T.7, Study 2) - CHECKS")
     print("=" * 72)
     for chk in ALL_CHECKS:
         total += 1

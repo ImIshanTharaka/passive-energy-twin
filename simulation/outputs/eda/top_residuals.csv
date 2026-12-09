@@ -1,0 +1,61 @@
+run_id,climate_key,target,fold,y,yhat,scheme,abs_err,sim_n_floors,unmet_cool_h,peak_cool_steady_at,outlier_targets,band_exception,parser_warnings
+main_B2093_kandy,kandy,cooling_total_kwh_m2,3,221.733,131.01156234285722,grouped,90.72143765714279,1,15.33,04-06 17,cooling_total_kwh_m2;eui_kwh_m2;peak_cooling_w_m2;zone_cooling_core_kwh_m2,,cooling set-point not met 15.3 occupied h
+main_B2093_kandy,kandy,eui_kwh_m2,3,261.4,173.02244425396822,grouped,88.37755574603176,1,15.33,04-06 17,cooling_total_kwh_m2;eui_kwh_m2;peak_cooling_w_m2;zone_cooling_core_kwh_m2,,cooling set-point not met 15.3 occupied h
+main_B1671_jaffna,jaffna,eui_kwh_m2,0,310.0,225.92521048015863,grouped,84.07478951984137,3,41.67,04-16 10,cooling_total_kwh_m2;eui_kwh_m2;peak_cooling_w_m2,,cooling set-point not met 41.7 occupied h
+main_B1671_jaffna,jaffna,cooling_total_kwh_m2,0,270.457,187.19136127645504,grouped,83.26563872354495,3,41.67,04-16 10,cooling_total_kwh_m2;eui_kwh_m2;peak_cooling_w_m2,,cooling set-point not met 41.7 occupied h
+main_B0638_diyatalawa,diyatalawa,cooling_total_kwh_m2,2,150.08,80.4527665914863,grouped,69.62723340851372,2,31.33,05-25 17,cooling_total_kwh_m2;eui_kwh_m2,,cooling set-point not met 31.3 occupied h
+main_B0942_galle,galle,cooling_total_kwh_m2,0,267.179,200.3746375185187,grouped,66.80436248148126,1,20.67,08-24 17,cooling_total_kwh_m2;eui_kwh_m2;peak_cooling_w_m2;zone_cooling_core_kwh_m2,,cooling set-point not met 20.7 occupied h
+main_B0638_diyatalawa,diyatalawa,eui_kwh_m2,2,189.161,122.54899455952378,grouped,66.61200544047622,2,31.33,05-25 17,cooling_total_kwh_m2;eui_kwh_m2,,cooling set-point not met 31.3 occupied h
+main_B0942_galle,galle,eui_kwh_m2,0,309.347,243.66209255820092,grouped,65.68490744179906,1,20.67,08-24 17,cooling_total_kwh_m2;eui_kwh_m2;peak_cooling_w_m2;zone_cooling_core_kwh_m2,,cooling set-point not met 20.7 occupied h
+main_B1671_jaffna,jaffna,peak_cooling_w_m2,0,163.805,99.74541555568786,grouped,64.05958444431215,3,41.67,04-16 10,cooling_total_kwh_m2;eui_kwh_m2;peak_cooling_w_m2,,cooling set-point not met 41.7 occupied h
+main_B2093_kandy,kandy,peak_cooling_w_m2,3,157.252,95.04304125357142,grouped,62.20895874642859,1,15.33,04-06 17,cooling_total_kwh_m2;eui_kwh_m2;peak_cooling_w_m2;zone_cooling_core_kwh_m2,,cooling set-point not met 15.3 occupied h
+main_B2011_kandy,kandy,cooling_total_kwh_m2,2,199.69,139.5333594335979,grouped,60.1566405664021,1,15.33,11-23 11,cooling_total_kwh_m2;eui_kwh_m2;zone_cooling_east_kwh_m2,,cooling set-point not met 15.3 occupied h
+main_B1714_jaffna,jaffna,eui_kwh_m2,2,271.067,211.45251779365083,grouped,59.61448220634918,2,35.83,05-18 17,,,cooling set-point not met 35.8 occupied h
+main_B2011_kandy,kandy,eui_kwh_m2,2,239.719,181.22983723677274,grouped,58.489162763227256,1,15.33,11-23 11,cooling_total_kwh_m2;eui_kwh_m2;zone_cooling_east_kwh_m2,,cooling set-point not met 15.3 occupied h
+main_B1142_galle,galle,cooling_total_kwh_m2,0,243.028,186.16420638492062,grouped,56.86379361507937,1,10.5,08-24 17,peak_cooling_w_m2;zone_cooling_core_kwh_m2,,cooling set-point not met 10.5 occupied h
+main_B1714_jaffna,jaffna,cooling_total_kwh_m2,2,231.89,176.38264234920635,grouped,55.50735765079364,2,35.83,05-18 17,,,cooling set-point not met 35.8 occupied h
+main_B1512_jaffna,jaffna,cooling_total_kwh_m2,0,232.972,178.67133842857135,grouped,54.30066157142866,3,36.67,04-20 16,,,cooling set-point not met 36.7 occupied h
+main_B1512_jaffna,jaffna,eui_kwh_m2,0,273.344,219.08829056084645,grouped,54.25570943915355,3,36.67,04-20 16,,,cooling set-point not met 36.7 occupied h
+main_B2502_ratnapura,ratnapura,cooling_total_kwh_m2,3,193.661,141.81008359391552,grouped,51.85091640608448,4,21.0,03-04 17,,,cooling set-point not met 21.0 occupied h
+main_B1923_kandy,kandy,cooling_total_kwh_m2,1,176.257,124.7142827088626,grouped,51.54271729113741,1,4.83,04-06 17,peak_cooling_w_m2;zone_cooling_core_kwh_m2,,
+main_B0185_batticaloa,batticaloa,eui_kwh_m2,4,284.719,233.6117017420634,grouped,51.107298257936606,1,1.0,05-25 17,zone_cooling_core_kwh_m2,,
+main_B0149_batticaloa,batticaloa,cooling_total_kwh_m2,3,254.853,203.9512601283069,grouped,50.90173987169311,1,1.33,05-25 17,peak_cooling_w_m2;zone_cooling_core_kwh_m2,,
+main_B0275_batticaloa,batticaloa,cooling_total_kwh_m2,1,252.888,202.44439382010572,grouped,50.44360617989429,1,22.33,05-25 16,zone_cooling_core_kwh_m2,,cooling set-point not met 22.3 occupied h
+main_B1323_hambantota,hambantota,cooling_total_kwh_m2,0,220.621,170.66046643638785,grouped,49.96053356361216,3,37.5,02-05 16,,,cooling set-point not met 37.5 occupied h
+main_B1142_galle,galle,eui_kwh_m2,0,282.706,232.80098326190478,grouped,49.90501673809524,1,10.5,08-24 17,peak_cooling_w_m2;zone_cooling_core_kwh_m2,,cooling set-point not met 10.5 occupied h
+main_B2502_ratnapura,ratnapura,eui_kwh_m2,3,234.172,184.72307266005274,grouped,49.44892733994726,4,21.0,03-04 17,,,cooling set-point not met 21.0 occupied h
+main_B1923_kandy,kandy,eui_kwh_m2,1,219.708,170.474479665344,grouped,49.23352033465599,1,4.83,04-06 17,peak_cooling_w_m2;zone_cooling_core_kwh_m2,,
+main_B0185_batticaloa,batticaloa,cooling_total_kwh_m2,4,244.108,194.9098908558201,grouped,49.19810914417991,1,1.0,05-25 17,zone_cooling_core_kwh_m2,,
+main_B0149_batticaloa,batticaloa,eui_kwh_m2,3,299.642,250.82690054100541,grouped,48.81509945899458,1,1.33,05-25 17,peak_cooling_w_m2;zone_cooling_core_kwh_m2,,
+main_B0851_diyatalawa,diyatalawa,cooling_total_kwh_m2,3,136.254,87.44597599880944,grouped,48.808024001190546,1,12.5,04-06 17,peak_cooling_w_m2;zone_cooling_core_kwh_m2,,cooling set-point not met 12.5 occupied h
+main_B1968_kandy,kandy,cooling_total_kwh_m2,1,178.675,130.17079425079362,grouped,48.50420574920639,2,33.67,04-06 16,,,cooling set-point not met 33.7 occupied h
+main_B2428_ratnapura,ratnapura,cooling_total_kwh_m2,2,187.452,139.2786128171958,grouped,48.17338718280419,1,7.5,03-23 16,peak_cooling_w_m2;zone_cooling_core_kwh_m2,,
+main_B1323_hambantota,hambantota,eui_kwh_m2,0,261.589,213.44606184259254,grouped,48.14293815740746,3,37.5,02-05 16,,,cooling set-point not met 37.5 occupied h
+main_B2713_trincomalee,trincomalee,cooling_total_kwh_m2,4,250.716,202.62110787698398,grouped,48.094892123016024,1,2.5,04-20 16,eui_kwh_m2;peak_cooling_w_m2;zone_cooling_core_kwh_m2,,
+main_B2713_trincomalee,trincomalee,eui_kwh_m2,4,294.856,247.2545488041128,grouped,47.60145119588719,1,2.5,04-20 16,eui_kwh_m2;peak_cooling_w_m2;zone_cooling_core_kwh_m2,,
+main_B0851_diyatalawa,diyatalawa,eui_kwh_m2,3,180.147,133.01762655793652,grouped,47.12937344206347,1,12.5,04-06 17,peak_cooling_w_m2;zone_cooling_core_kwh_m2,,cooling set-point not met 12.5 occupied h
+main_B1142_galle,galle,peak_cooling_w_m2,0,152.668,105.7680410191799,grouped,46.8999589808201,1,10.5,08-24 17,peak_cooling_w_m2;zone_cooling_core_kwh_m2,,cooling set-point not met 10.5 occupied h
+main_B0942_galle,galle,peak_cooling_w_m2,0,156.613,109.7819552600529,grouped,46.8310447399471,1,20.67,08-24 17,cooling_total_kwh_m2;eui_kwh_m2;peak_cooling_w_m2;zone_cooling_core_kwh_m2,,cooling set-point not met 20.7 occupied h
+main_B0275_batticaloa,batticaloa,eui_kwh_m2,1,295.847,249.98138620634947,grouped,45.86561379365051,1,22.33,05-25 16,zone_cooling_core_kwh_m2,,cooling set-point not met 22.3 occupied h
+main_A058_ratnapura,ratnapura,eui_kwh_m2,1,211.397,165.579784888889,grouped,45.81721511111098,4,27.33,03-23 16,,,cooling set-point not met 27.3 occupied h
+main_A058_kandy,kandy,cooling_total_kwh_m2,1,152.379,107.26571307354499,grouped,45.113286926455004,4,28.17,04-06 16,,,cooling set-point not met 28.2 occupied h
+main_A058_ratnapura,ratnapura,cooling_total_kwh_m2,1,170.837,125.79614424021167,grouped,45.040855759788315,4,27.33,03-23 16,,,cooling set-point not met 27.3 occupied h
+main_B2428_ratnapura,ratnapura,eui_kwh_m2,2,228.486,184.42274511904756,grouped,44.06325488095243,1,7.5,03-23 16,peak_cooling_w_m2;zone_cooling_core_kwh_m2,,
+main_A058_kandy,kandy,eui_kwh_m2,1,192.975,148.967427674603,grouped,44.00757232539701,4,28.17,04-06 16,,,cooling set-point not met 28.2 occupied h
+main_B2705_trincomalee,trincomalee,eui_kwh_m2,4,280.514,236.57562926190482,grouped,43.93837073809519,1,18.17,04-20 16,,,cooling set-point not met 18.2 occupied h
+main_B0851_diyatalawa,diyatalawa,peak_cooling_w_m2,3,111.967,68.57761908783075,grouped,43.389380912169244,1,12.5,04-06 17,peak_cooling_w_m2;zone_cooling_core_kwh_m2,,cooling set-point not met 12.5 occupied h
+main_B1923_kandy,kandy,peak_cooling_w_m2,1,134.319,93.16453768214286,grouped,41.154462317857124,1,4.83,04-06 17,peak_cooling_w_m2;zone_cooling_core_kwh_m2,,
+main_B2219_nuwara_eliya,nuwara_eliya,peak_cooling_w_m2,2,96.6823,56.55784370634918,grouped,40.124456293650816,1,0.67,05-18 16,peak_cooling_w_m2,,
+main_B0638_diyatalawa,diyatalawa,peak_cooling_w_m2,2,94.1009,54.3852315702381,grouped,39.7156684297619,2,31.33,05-25 17,cooling_total_kwh_m2;eui_kwh_m2,,cooling set-point not met 31.3 occupied h
+main_B2011_kandy,kandy,peak_cooling_w_m2,2,125.647,86.76234451137564,grouped,38.88465548862436,1,15.33,11-23 11,cooling_total_kwh_m2;eui_kwh_m2;zone_cooling_east_kwh_m2,,cooling set-point not met 15.3 occupied h
+main_B0670_diyatalawa,diyatalawa,peak_cooling_w_m2,4,109.573,70.88976875714285,grouped,38.68323124285715,1,0.67,04-06 17,peak_cooling_w_m2,,
+main_B0743_diyatalawa,diyatalawa,peak_cooling_w_m2,1,99.9082,62.004685185978815,grouped,37.90351481402118,3,7.17,05-25 17,,,
+main_B1362_hambantota,hambantota,peak_cooling_w_m2,0,161.596,123.70433498703704,grouped,37.89166501296296,1,5.83,04-20 16,peak_cooling_w_m2;zone_cooling_core_kwh_m2,,
+main_B1702_jaffna,jaffna,peak_cooling_w_m2,2,158.982,123.15677314126995,grouped,35.82522685873005,1,7.83,04-20 17,peak_cooling_w_m2,,
+main_B0185_batticaloa,batticaloa,peak_cooling_w_m2,4,156.427,122.23474436812165,grouped,34.19225563187834,1,1.0,05-25 17,zone_cooling_core_kwh_m2,,
+main_B0284_batticaloa,batticaloa,peak_cooling_w_m2,1,124.719,91.17608505357143,grouped,33.54291494642857,3,40.33,05-25 16,,,cooling set-point not met 40.3 occupied h
+main_B1968_kandy,kandy,peak_cooling_w_m2,1,118.546,85.39981476838625,grouped,33.14618523161376,2,33.67,04-06 16,,,cooling set-point not met 33.7 occupied h
+main_B2713_trincomalee,trincomalee,peak_cooling_w_m2,4,162.567,129.85151653015873,grouped,32.715483469841274,1,2.5,04-20 16,eui_kwh_m2;peak_cooling_w_m2;zone_cooling_core_kwh_m2,,
+main_B1714_jaffna,jaffna,peak_cooling_w_m2,2,130.619,97.96881164470902,grouped,32.65018835529098,2,35.83,05-18 17,,,cooling set-point not met 35.8 occupied h
+main_B0149_batticaloa,batticaloa,peak_cooling_w_m2,3,163.893,131.27970412275153,grouped,32.613295877248476,1,1.33,05-25 17,peak_cooling_w_m2;zone_cooling_core_kwh_m2,,
+main_B1323_hambantota,hambantota,peak_cooling_w_m2,0,122.476,89.96204071296297,grouped,32.513959287037025,3,37.5,02-05 16,,,cooling set-point not met 37.5 occupied h

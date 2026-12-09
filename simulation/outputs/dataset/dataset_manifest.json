@@ -1,0 +1,443 @@
+{
+  "schema_version": 2,
+  "study": 2,
+  "generated_by": "dataset/assemble.py",
+  "created_utc": "2026-12-09T16:31:21Z",
+  "gate": "GO",
+  "columns": {
+    "id": [
+      "run_id",
+      "batch",
+      "design_set",
+      "design_id",
+      "climate_key"
+    ],
+    "meta": [
+      "eebc_zone",
+      "ashrae_zone"
+    ],
+    "design_inputs": [
+      "floor_area",
+      "aspect_ratio",
+      "n_floors",
+      "floor_height",
+      "wall_u_value",
+      "roof_u_value",
+      "wall_solar_absorptance",
+      "roof_solar_absorptance",
+      "wall_thermal_mass",
+      "infiltration_q75",
+      "wwr_north",
+      "wwr_east",
+      "wwr_south",
+      "wwr_west",
+      "glazing_u",
+      "glazing_shgc",
+      "vt_shgc_ratio",
+      "overhang_depth_n",
+      "overhang_depth_e",
+      "overhang_depth_s",
+      "overhang_depth_w",
+      "sidefin_depth",
+      "orientation"
+    ],
+    "climate_inputs": [
+      "hdd18",
+      "cdd10",
+      "annual_ghi",
+      "mean_dbt",
+      "mean_rh",
+      "latitude",
+      "mean_wind",
+      "mean_dew_point",
+      "mean_daily_range",
+      "cdh24",
+      "cdh26",
+      "diffuse_fraction"
+    ],
+    "inputs": [
+      "floor_area",
+      "aspect_ratio",
+      "n_floors",
+      "floor_height",
+      "wall_u_value",
+      "roof_u_value",
+      "wall_solar_absorptance",
+      "roof_solar_absorptance",
+      "wall_thermal_mass",
+      "infiltration_q75",
+      "wwr_north",
+      "wwr_east",
+      "wwr_south",
+      "wwr_west",
+      "glazing_u",
+      "glazing_shgc",
+      "vt_shgc_ratio",
+      "overhang_depth_n",
+      "overhang_depth_e",
+      "overhang_depth_s",
+      "overhang_depth_w",
+      "sidefin_depth",
+      "orientation",
+      "hdd18",
+      "cdd10",
+      "annual_ghi",
+      "mean_dbt",
+      "mean_rh",
+      "latitude",
+      "mean_wind",
+      "mean_dew_point",
+      "mean_daily_range",
+      "cdh24",
+      "cdh26",
+      "diffuse_fraction"
+    ],
+    "targets": [
+      "cooling_total_kwh_m2",
+      "eui_kwh_m2",
+      "peak_cooling_w_m2",
+      "lighting_kwh_m2",
+      "zone_cooling_core_kwh_m2",
+      "zone_cooling_south_kwh_m2",
+      "zone_cooling_east_kwh_m2",
+      "zone_cooling_north_kwh_m2",
+      "zone_cooling_west_kwh_m2"
+    ],
+    "primary_targets": [
+      "cooling_total_kwh_m2",
+      "eui_kwh_m2",
+      "peak_cooling_w_m2"
+    ],
+    "secondary_targets": [
+      "lighting_kwh_m2",
+      "zone_cooling_core_kwh_m2",
+      "zone_cooling_south_kwh_m2",
+      "zone_cooling_east_kwh_m2",
+      "zone_cooling_north_kwh_m2",
+      "zone_cooling_west_kwh_m2"
+    ],
+    "group": "design_id",
+    "all": [
+      "run_id",
+      "batch",
+      "design_set",
+      "design_id",
+      "climate_key",
+      "eebc_zone",
+      "ashrae_zone",
+      "floor_area",
+      "aspect_ratio",
+      "n_floors",
+      "floor_height",
+      "wall_u_value",
+      "roof_u_value",
+      "wall_solar_absorptance",
+      "roof_solar_absorptance",
+      "wall_thermal_mass",
+      "infiltration_q75",
+      "wwr_north",
+      "wwr_east",
+      "wwr_south",
+      "wwr_west",
+      "glazing_u",
+      "glazing_shgc",
+      "vt_shgc_ratio",
+      "overhang_depth_n",
+      "overhang_depth_e",
+      "overhang_depth_s",
+      "overhang_depth_w",
+      "sidefin_depth",
+      "orientation",
+      "hdd18",
+      "cdd10",
+      "annual_ghi",
+      "mean_dbt",
+      "mean_rh",
+      "latitude",
+      "mean_wind",
+      "mean_dew_point",
+      "mean_daily_range",
+      "cdh24",
+      "cdh26",
+      "diffuse_fraction",
+      "cooling_total_kwh_m2",
+      "eui_kwh_m2",
+      "peak_cooling_w_m2",
+      "lighting_kwh_m2",
+      "zone_cooling_core_kwh_m2",
+      "zone_cooling_south_kwh_m2",
+      "zone_cooling_east_kwh_m2",
+      "zone_cooling_north_kwh_m2",
+      "zone_cooling_west_kwh_m2"
+    ]
+  },
+  "target_roles": {
+    "cooling_total_kwh_m2": "primary",
+    "eui_kwh_m2": "primary",
+    "peak_cooling_w_m2": "primary",
+    "lighting_kwh_m2": "secondary",
+    "zone_cooling_core_kwh_m2": "secondary",
+    "zone_cooling_south_kwh_m2": "secondary",
+    "zone_cooling_east_kwh_m2": "secondary",
+    "zone_cooling_north_kwh_m2": "secondary",
+    "zone_cooling_west_kwh_m2": "secondary"
+  },
+  "units": {
+    "floor_area": "m²",
+    "aspect_ratio": "dimensionless",
+    "n_floors": "count",
+    "floor_height": "m",
+    "wall_u_value": "W/m²·K",
+    "roof_u_value": "W/m²·K",
+    "wall_solar_absorptance": "fraction",
+    "roof_solar_absorptance": "fraction",
+    "wall_thermal_mass": "kJ/m²·K",
+    "infiltration_q75": "m³/(h·m²) at 75 Pa",
+    "wwr_north": "fraction",
+    "wwr_east": "fraction",
+    "wwr_south": "fraction",
+    "wwr_west": "fraction",
+    "glazing_u": "W/m²·K",
+    "glazing_shgc": "fraction",
+    "vt_shgc_ratio": "dimensionless",
+    "overhang_depth_n": "m",
+    "overhang_depth_e": "m",
+    "overhang_depth_s": "m",
+    "overhang_depth_w": "m",
+    "sidefin_depth": "m",
+    "orientation": "degrees",
+    "hdd18": "°C·day (base 18 °C)",
+    "cdd10": "°C·day (base 10 °C)",
+    "annual_ghi": "kWh/m²·yr",
+    "mean_dbt": "°C",
+    "mean_rh": "%",
+    "latitude": "° N",
+    "mean_wind": "m/s",
+    "mean_dew_point": "°C",
+    "mean_daily_range": "°C",
+    "cdh24": "°C·h (base 24 °C)",
+    "cdh26": "°C·h (base 26 °C)",
+    "diffuse_fraction": "fraction",
+    "cooling_total_kwh_m2": "kWh/m²·yr",
+    "eui_kwh_m2": "kWh/m²·yr",
+    "peak_cooling_w_m2": "W/m²",
+    "lighting_kwh_m2": "kWh/m²·yr",
+    "zone_cooling_core_kwh_m2": "kWh/m²·yr",
+    "zone_cooling_south_kwh_m2": "kWh/m²·yr",
+    "zone_cooling_east_kwh_m2": "kWh/m²·yr",
+    "zone_cooling_north_kwh_m2": "kWh/m²·yr",
+    "zone_cooling_west_kwh_m2": "kWh/m²·yr"
+  },
+  "target_sources": {
+    "cooling_total_kwh_m2": "outputs/<batch>/results.csv:cool_supply_total_kwh_m2",
+    "eui_kwh_m2": "outputs/<batch>/results.csv:eui_site_kwh_m2",
+    "peak_cooling_w_m2": "outputs/<batch>/results.csv:peak_cool_steady_w_m2",
+    "lighting_kwh_m2": "outputs/<batch>/results.csv:lights_kwh_m2",
+    "zone_cooling_core_kwh_m2": "outputs/<batch>/results.csv:zone_cool_supply_core_kwh_m2",
+    "zone_cooling_south_kwh_m2": "outputs/<batch>/results.csv:zone_cool_supply_south_kwh_m2",
+    "zone_cooling_east_kwh_m2": "outputs/<batch>/results.csv:zone_cool_supply_east_kwh_m2",
+    "zone_cooling_north_kwh_m2": "outputs/<batch>/results.csv:zone_cool_supply_north_kwh_m2",
+    "zone_cooling_west_kwh_m2": "outputs/<batch>/results.csv:zone_cool_supply_west_kwh_m2"
+  },
+  "splits": {
+    "training": {
+      "rows": 4000,
+      "by_batch": {
+        "main": 4000
+      },
+      "by_design_set": {
+        "anchor": 1000,
+        "specific": 3000
+      },
+      "stations": [
+        "batticaloa",
+        "colombo",
+        "diyatalawa",
+        "galle",
+        "hambantota",
+        "jaffna",
+        "kandy",
+        "nuwara_eliya",
+        "ratnapura",
+        "trincomalee"
+      ],
+      "n_designs": 3100
+    },
+    "holdout": {
+      "rows": 560,
+      "by_batch": {
+        "holdout_both": 60,
+        "holdout_id": 200,
+        "holdout_ood": 300
+      },
+      "by_design_set": {
+        "anchor": 300,
+        "holdout": 200,
+        "holdout_both": 60
+      },
+      "stations": [
+        "badulla",
+        "batticaloa",
+        "colombo",
+        "diyatalawa",
+        "galle",
+        "hambantota",
+        "jaffna",
+        "kandy",
+        "kurunegala",
+        "mannar",
+        "nuwara_eliya",
+        "ratnapura",
+        "trincomalee"
+      ],
+      "n_designs": 360
+    }
+  },
+  "files": {
+    "training": {
+      "path": "dataset_training.csv",
+      "rows": 4000,
+      "sha256": "806943b122be4fffb6740aaa32ec31eee352bceedb24d8001c9cf15f2e02b8ed"
+    },
+    "holdout": {
+      "path": "dataset_holdout.csv",
+      "rows": 560,
+      "sha256": "3f69f2428b0310225c4389361033fca825c8274f1a2c7cb6d126420d55751af3"
+    },
+    "diagnostics": {
+      "path": "dataset_diagnostics.csv",
+      "rows": 4560,
+      "sha256": "33585c16bcd2b0b93d4373246f70ed54b1f16e8f691fb0440a6d986ad53ba4b2"
+    }
+  },
+  "operation_sha256": "a760b023d7c9249e30866965c97e83ff76d951de8e6b96d8a01fd9c598ec5c11",
+  "sources_sha256": {
+    "sampling/samples_main.csv": "d36ca1f95c7c2491ab79ced2310f80fe294b3ac2450931776d6b9f0dbd8f3c6a",
+    "outputs/main/results.csv": "d645d4f9f242cf5fe4a2915e6d2751ae53bf2ecb16171a6c0e0dc3981071ab43",
+    "outputs/main/run_log.csv": "05ec1a0a39f315f034efd17150a4045ba0a03d447809d502d936a4437fc9e9a7",
+    "outputs/main/err_summary.csv": "0eaf915aca11c0c77e325e24842fefb355b2d7dc8b5c22ee3e12a9514858edec",
+    "outputs/main/operation.yaml": "a760b023d7c9249e30866965c97e83ff76d951de8e6b96d8a01fd9c598ec5c11",
+    "sampling/samples_holdout.csv": "00b77bfee0aa54c3893a3965f9963cc6894985c6bcb52f1ef7fcb1d55c2a67c4",
+    "outputs/holdout/results.csv": "5cd9194dcc95bb65654ac98addd70cc6fab906441e865d89bd45ca8effa585ce",
+    "outputs/holdout/run_log.csv": "3fd9bc2880cee6f6ab1576a68dd0ccae36ecce901482958349339fc3a20ceee0",
+    "outputs/holdout/err_summary.csv": "cdd45cae489fb4f192ac58190089b62f681bb5beb5b76becca0ef3846318e00c",
+    "outputs/holdout/operation.yaml": "a760b023d7c9249e30866965c97e83ff76d951de8e6b96d8a01fd9c598ec5c11",
+    "outputs/accepted_exceptions.csv": "b755257671180696b6ae10de38497f23aa269c4275153f56f87f62930e4f1273",
+    "outputs/campaign_report.md": "963904e08ff07de750426aff4d14ac7f5813377710c877bc47d6b5da48559555",
+    "climate/climate_metadata.csv": "2afd74843e395b8f8cd61da3d04eff9a2b7ede813b665a58944151e7070e8354",
+    "config/design_space.yaml": "53a5fe56a9760cf0fb2dcfcc4e887473d43af7a3371b2e8475cd7462c532e372",
+    "sampling/samples_manifest.json": "60c1406daede252f0303bb2cece2efab3502956744e932658043c9041fb24fe1",
+    "config/operation.yaml": "a760b023d7c9249e30866965c97e83ff76d951de8e6b96d8a01fd9c598ec5c11"
+  },
+  "checks": [
+    {
+      "id": "P1",
+      "name": "provenance",
+      "status": "PASS",
+      "detail": "samples sha256 = samples_manifest; every run_meta entry ran these samples; climate_metadata unchanged since sampling; results.csv newer than run_log.csv"
+    },
+    {
+      "id": "P2",
+      "name": "same operating assumptions",
+      "status": "PASS",
+      "detail": "every run, both batch copies and run_meta = config/operation.yaml (sha256 a760b023d7c9…)"
+    },
+    {
+      "id": "P3",
+      "name": "same code version",
+      "status": "PASS",
+      "detail": "all 4 batch-runner sessions at commit b701fc3, clean tree"
+    },
+    {
+      "id": "P4",
+      "name": "campaign gate 2T.6",
+      "status": "PASS",
+      "detail": "outputs/campaign_report.md GO (sha256 963904e08ff0…); physics directions (D), peak rule (K), reproducibility (S) are taken from it (2T7-D4)"
+    },
+    {
+      "id": "C1",
+      "name": "completeness",
+      "status": "PASS",
+      "detail": "every sampled run logged ok once and parsed once; no extra results (training 4000, holdout 560)"
+    },
+    {
+      "id": "S1",
+      "name": "schema",
+      "status": "PASS",
+      "detail": "51 columns = 5 id + 2 meta + 23 design + 12 climate + 9 targets; no glazing_vt, no diagnostics; all values finite"
+    },
+    {
+      "id": "L1",
+      "name": "split isolation",
+      "status": "PASS",
+      "detail": "training = main at training stations only; holdout_id designs new, at training stations; holdout_both designs new, at held-out stations; holdout_ood reuses the 100 anchors by design - new stations, seen designs"
+    },
+    {
+      "id": "N1",
+      "name": "rows per batch",
+      "status": "PASS",
+      "detail": "main 4000, holdout_id 200, holdout_ood 300, holdout_both 60"
+    },
+    {
+      "id": "I1",
+      "name": "input bounds",
+      "status": "PASS",
+      "detail": "all 23 design inputs inside design_space.yaml bounds; integers integral"
+    },
+    {
+      "id": "G1",
+      "name": "geometry consistency",
+      "status": "PASS",
+      "detail": "simulated n_floors = sampled; n_zones = 5 x n_floors; conditioned area = floor_area x n_floors (max deviation 0.000 %)"
+    },
+    {
+      "id": "Q1",
+      "name": "simulation quality",
+      "status": "PASS",
+      "detail": "4560/4560 runs clean (only benign warnings)"
+    },
+    {
+      "id": "T1",
+      "name": "targets valid",
+      "status": "PASS",
+      "detail": "all 9 targets >= 0; cooling_total_kwh_m2, eui_kwh_m2, peak_cooling_w_m2 > 0 in every row"
+    },
+    {
+      "id": "X1",
+      "name": "energy balance",
+      "status": "PASS",
+      "detail": "EUI = electricity + district cooling + district heating (max 0.002%); total cooling = district cooling meter (max 0.000%); electricity = lights + equipment (max 0.000%)"
+    },
+    {
+      "id": "T2",
+      "name": "station physics",
+      "status": "PASS",
+      "detail": "Spearman(station median total cooling, cdd10) = 0.84; lowest median cooling nuwara_eliya (47.0); highest jaffna (148.6) kWh/m²·yr; largest diagnostic heating 0.25 kWh/m²"
+    },
+    {
+      "id": "T3",
+      "name": "EUI range",
+      "status": "INFO",
+      "detail": "training: 55.7–310.0 (median 174.5); holdout: 56.9–292.3 (median 171.5) kWh/m²·yr. Ideal-loads site EUI (district cooling as delivered thermal energy, no chiller efficiency) - not directly comparable to metered office EUI"
+    },
+    {
+      "id": "T4",
+      "name": "outliers > 4 sigma",
+      "status": "INFO",
+      "detail": "54 runs flagged, kept (DS4); by target: zone_cooling_core_kwh_m2 22, peak_cooling_w_m2 17, zone_cooling_east_kwh_m2 10, zone_cooling_north_kwh_m2 7, zone_cooling_west_kwh_m2 7, eui_kwh_m2 6, cooling_total_kwh_m2 5, zone_cooling_south_kwh_m2 4 - see dataset_diagnostics.csv; 2 runs inside the documented band exception ['2T6-D6']: main_A038_nuwara_eliya, holdout_id_C156_nuwara_eliya"
+    }
+  ],
+  "notes": {
+    "cv": "split and cross-validate by design_id (GroupKFold): the 100 anchors appear at all 10 training stations",
+    "holdout": "three batches, scored separately in 3T.7: holdout_id (new designs, training stations), holdout_ood (training anchors at the held-out stations), holdout_both (new designs at the held-out stations). Select with load_dataset('holdout', batch=...)",
+    "climate_inputs": "12 candidate indices (2T7-D1); 3T.2 selects the final set. hdd18 is 0 except at Nuwara Eliya",
+    "meta": "eebc_zone and ashrae_zone are metadata only, never model inputs",
+    "heating": "diagnostic only (2T3-D3): sys_heat_kwh_m2 etc. in dataset_diagnostics.csv",
+    "glazing_vt": "not a sampled input; visible transmittance = vt_shgc_ratio x glazing_shgc (capped)"
+  },
+  "environment": {
+    "python": "3.13.9",
+    "pandas": "3.0.6",
+    "numpy": "2.5.3"
+  }
+}

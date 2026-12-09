@@ -1,0 +1,2565 @@
+{
+  "created_utc": "2026-12-09T16:36:47+00:00",
+  "fast": false,
+  "dataset_sha256": {
+    "training": "806943b122be4fffb6740aaa32ec31eee352bceedb24d8001c9cf15f2e02b8ed",
+    "holdout": "3f69f2428b0310225c4389361033fca825c8274f1a2c7cb6d126420d55751af3"
+  },
+  "rf_params": {
+    "n_estimators": 300,
+    "min_samples_leaf": 2,
+    "max_features": 0.3333333333333333,
+    "n_jobs": -1,
+    "random_state": 42
+  },
+  "shap_rows_per_station": {
+    "primary": 100,
+    "secondary": 30
+  },
+  "thresholds": {
+    "r2_pooled_min": 0.85,
+    "design_skill_min": 0.7,
+    "ks_alpha": 0.01,
+    "input_corr_max": 0.15
+  },
+  "decision": {
+    "gate": "GO",
+    "failed_checks": [],
+    "rule": "Option C (Study 1 plan 2.8 \u00a75.1; kept for Study 2 by 2T7-D3, 9 Dec 2026)",
+    "decision": "GO",
+    "reason": "all checks pass"
+  },
+  "gate": "GO",
+  "checks": [
+    {
+      "id": "G0",
+      "check": "data loaded via load_dataset (sha256 verified)",
+      "severity": "FAIL",
+      "status": "PASS",
+      "detail": "training 4000 rows, holdout 560 rows (expected 4000, 560)"
+    },
+    {
+      "id": "G1",
+      "check": "assembly gate GO and 2T.6 campaign GO (P4)",
+      "severity": "FAIL",
+      "status": "PASS",
+      "detail": "assembly gate GO; P4 PASS"
+    },
+    {
+      "id": "C1",
+      "check": "input uniformity per station (KS / chi2)",
+      "severity": "WARN",
+      "status": "PASS",
+      "detail": "0/230 (input, station) pairs with p < 0.01; min p 1"
+    },
+    {
+      "id": "C2",
+      "check": "design-input independence per station",
+      "severity": "WARN",
+      "status": "PASS",
+      "detail": "max |rho| 0.033 (n_floors ~ wall_u_value, nuwara_eliya); limit 0.15"
+    },
+    {
+      "id": "R1:cooling_total_kwh_m2",
+      "check": "pooled R\u00b2 \u2265 0.85",
+      "severity": "FAIL",
+      "status": "PASS",
+      "detail": "R\u00b2 0.926"
+    },
+    {
+      "id": "R2:cooling_total_kwh_m2",
+      "check": "design skill \u2265 0.7",
+      "severity": "FAIL",
+      "status": "PASS",
+      "detail": "skill 0.736 (within-station R\u00b2 mean 0.711, lowest 0.601 at diyatalawa)"
+    },
+    {
+      "id": "R1:eui_kwh_m2",
+      "check": "pooled R\u00b2 \u2265 0.85",
+      "severity": "FAIL",
+      "status": "PASS",
+      "detail": "R\u00b2 0.928"
+    },
+    {
+      "id": "R2:eui_kwh_m2",
+      "check": "design skill \u2265 0.7",
+      "severity": "FAIL",
+      "status": "PASS",
+      "detail": "skill 0.734 (within-station R\u00b2 mean 0.710, lowest 0.594 at diyatalawa)"
+    },
+    {
+      "id": "R1:peak_cooling_w_m2",
+      "check": "pooled R\u00b2 \u2265 0.85",
+      "severity": "FAIL",
+      "status": "PASS",
+      "detail": "R\u00b2 0.865"
+    },
+    {
+      "id": "R2:peak_cooling_w_m2",
+      "check": "design skill \u2265 0.7",
+      "severity": "FAIL",
+      "status": "PASS",
+      "detail": "skill 0.759 (within-station R\u00b2 mean 0.740, lowest 0.584 at nuwara_eliya)"
+    },
+    {
+      "id": "R3:lighting_kwh_m2",
+      "check": "pooled R\u00b2 \u2265 0.85",
+      "severity": "WARN",
+      "status": "PASS",
+      "detail": "R\u00b2 0.909, design skill 0.909"
+    },
+    {
+      "id": "R3:zone_cooling_core_kwh_m2",
+      "check": "pooled R\u00b2 \u2265 0.85",
+      "severity": "WARN",
+      "status": "PASS",
+      "detail": "R\u00b2 0.965, design skill 0.888"
+    },
+    {
+      "id": "R3:zone_cooling_south_kwh_m2",
+      "check": "pooled R\u00b2 \u2265 0.85",
+      "severity": "WARN",
+      "status": "PASS",
+      "detail": "R\u00b2 0.914, design skill 0.767"
+    },
+    {
+      "id": "R3:zone_cooling_east_kwh_m2",
+      "check": "pooled R\u00b2 \u2265 0.85",
+      "severity": "WARN",
+      "status": "PASS",
+      "detail": "R\u00b2 0.898, design skill 0.765"
+    },
+    {
+      "id": "R3:zone_cooling_north_kwh_m2",
+      "check": "pooled R\u00b2 \u2265 0.85",
+      "severity": "WARN",
+      "status": "PASS",
+      "detail": "R\u00b2 0.888, design skill 0.751"
+    },
+    {
+      "id": "R3:zone_cooling_west_kwh_m2",
+      "check": "pooled R\u00b2 \u2265 0.85",
+      "severity": "WARN",
+      "status": "PASS",
+      "detail": "R\u00b2 0.889, design skill 0.736"
+    }
+  ],
+  "station_order": [
+    "batticaloa",
+    "jaffna",
+    "trincomalee",
+    "colombo",
+    "hambantota",
+    "galle",
+    "ratnapura",
+    "kandy",
+    "diyatalawa",
+    "nuwara_eliya"
+  ],
+  "signal_grouped": [
+    {
+      "target": "cooling_total_kwh_m2",
+      "r2": 0.9257542053842839,
+      "mae": 8.610382100601168,
+      "rmse": 11.607570004374319,
+      "cv_rmse": 0.09274687870181966,
+      "n": 4000,
+      "station_only_r2": 0.719145887635444,
+      "design_skill": 0.7356428432162565,
+      "within_r2_mean": 0.7113137665374094,
+      "within_r2_min": 0.6005701402657921,
+      "worst_station": "diyatalawa"
+    },
+    {
+      "target": "eui_kwh_m2",
+      "r2": 0.9277121243309912,
+      "mae": 8.44742169833562,
+      "rmse": 11.376085670538894,
+      "cv_rmse": 0.06745449333541954,
+      "n": 4000,
+      "station_only_r2": 0.7278108919367408,
+      "design_skill": 0.734420395498675,
+      "within_r2_mean": 0.7096401737823341,
+      "within_r2_min": 0.5942753952429077,
+      "worst_station": "diyatalawa"
+    },
+    {
+      "target": "peak_cooling_w_m2",
+      "r2": 0.8650121591671915,
+      "mae": 5.88001204709063,
+      "rmse": 7.898760582543371,
+      "cv_rmse": 0.11045248959986498,
+      "n": 4000,
+      "station_only_r2": 0.44014941458841894,
+      "design_skill": 0.7588859521624497,
+      "within_r2_mean": 0.7404304555423186,
+      "within_r2_min": 0.5835268018564526,
+      "worst_station": "nuwara_eliya"
+    },
+    {
+      "target": "lighting_kwh_m2",
+      "r2": 0.908961568883881,
+      "mae": 0.2373260956879295,
+      "rmse": 0.3665412083752787,
+      "cv_rmse": 0.029388995976250172,
+      "n": 4000,
+      "station_only_r2": 0.00045757446688543535,
+      "design_skill": 0.9089198929524549,
+      "within_r2_mean": 0.908916238266652,
+      "within_r2_min": 0.9004143261275208,
+      "worst_station": "diyatalawa"
+    },
+    {
+      "target": "zone_cooling_core_kwh_m2",
+      "r2": 0.9649431171918875,
+      "mae": 4.192184320872705,
+      "rmse": 6.184415837421606,
+      "cv_rmse": 0.05933054564479238,
+      "n": 4000,
+      "station_only_r2": 0.6869618168581828,
+      "design_skill": 0.8880108411815357,
+      "within_r2_mean": 0.8672708886470233,
+      "within_r2_min": 0.7844984560338173,
+      "worst_station": "diyatalawa"
+    },
+    {
+      "target": "zone_cooling_south_kwh_m2",
+      "r2": 0.9139835030951982,
+      "mae": 14.00734641296004,
+      "rmse": 18.40666996498262,
+      "cv_rmse": 0.12220704602790877,
+      "n": 4000,
+      "station_only_r2": 0.6304997696834955,
+      "design_skill": 0.7672085431959751,
+      "within_r2_mean": 0.7552919781324955,
+      "within_r2_min": 0.647522653449075,
+      "worst_station": "nuwara_eliya"
+    },
+    {
+      "target": "zone_cooling_east_kwh_m2",
+      "r2": 0.8983194089595262,
+      "mae": 16.96219421426511,
+      "rmse": 22.31993624755324,
+      "cv_rmse": 0.13369277935631002,
+      "n": 4000,
+      "station_only_r2": 0.5669730823816637,
+      "design_skill": 0.7651864424509205,
+      "within_r2_mean": 0.7574600880876478,
+      "within_r2_min": 0.6776961999574512,
+      "worst_station": "nuwara_eliya"
+    },
+    {
+      "target": "zone_cooling_north_kwh_m2",
+      "r2": 0.8875094940212366,
+      "mae": 16.902261173645208,
+      "rmse": 21.89187545377352,
+      "cv_rmse": 0.1360021809728382,
+      "n": 4000,
+      "station_only_r2": 0.548893439019775,
+      "design_skill": 0.750634294180229,
+      "within_r2_mean": 0.7444600117390296,
+      "within_r2_min": 0.6357961362581026,
+      "worst_station": "nuwara_eliya"
+    },
+    {
+      "target": "zone_cooling_west_kwh_m2",
+      "r2": 0.8892650289849537,
+      "mae": 16.65097631888702,
+      "rmse": 22.17479637509489,
+      "cv_rmse": 0.14013272176375752,
+      "n": 4000,
+      "station_only_r2": 0.5798560990315174,
+      "design_skill": 0.7364356098951128,
+      "within_r2_mean": 0.7279262017114381,
+      "within_r2_min": 0.6188760897582016,
+      "worst_station": "nuwara_eliya"
+    }
+  ],
+  "signal_random": [
+    {
+      "target": "cooling_total_kwh_m2",
+      "r2": 0.9457577996929907,
+      "mae": 7.017200240823502,
+      "rmse": 9.457523541422175,
+      "cv_rmse": 0.07500639955008306,
+      "n": 800,
+      "station_only_r2": 0.7272643478302323,
+      "design_skill": 0.8011180427806863,
+      "within_r2_mean": 0.7647822600605977,
+      "within_r2_min": 0.5770762352586714,
+      "worst_station": "kandy"
+    },
+    {
+      "target": "eui_kwh_m2",
+      "r2": 0.946016172601185,
+      "mae": 6.9417373784357075,
+      "rmse": 9.376407250776769,
+      "cv_rmse": 0.05528055926766751,
+      "n": 800,
+      "station_only_r2": 0.7366940307526071,
+      "design_skill": 0.7949768189717957,
+      "within_r2_mean": 0.7559083454626554,
+      "within_r2_min": 0.578477087615953,
+      "worst_station": "kandy"
+    },
+    {
+      "target": "peak_cooling_w_m2",
+      "r2": 0.8999633719454939,
+      "mae": 4.808895539705586,
+      "rmse": 6.380180093156853,
+      "cv_rmse": 0.08913662947068125,
+      "n": 800,
+      "station_only_r2": 0.4495436714800408,
+      "design_skill": 0.8182660042741632,
+      "within_r2_mean": 0.7948715385931768,
+      "within_r2_min": 0.6340424993593461,
+      "worst_station": "nuwara_eliya"
+    },
+    {
+      "target": "lighting_kwh_m2",
+      "r2": 0.9246733944228862,
+      "mae": 0.17842469552984797,
+      "rmse": 0.3263171344272559,
+      "cv_rmse": 0.026100617440235344,
+      "n": 800,
+      "station_only_r2": 0.0033115009840147813,
+      "design_skill": 0.9244231215154157,
+      "within_r2_mean": 0.9242423407958826,
+      "within_r2_min": 0.849217570838062,
+      "worst_station": "batticaloa"
+    },
+    {
+      "target": "zone_cooling_core_kwh_m2",
+      "r2": 0.9749041335401734,
+      "mae": 3.494466346816833,
+      "rmse": 5.010322483314635,
+      "cv_rmse": 0.047520315466733014,
+      "n": 800,
+      "station_only_r2": 0.7029031295412764,
+      "design_skill": 0.9155296842370703,
+      "within_r2_mean": 0.8983047111118984,
+      "within_r2_min": 0.8234792160594251,
+      "worst_station": "ratnapura"
+    },
+    {
+      "target": "zone_cooling_south_kwh_m2",
+      "r2": 0.9319762145550543,
+      "mae": 11.852715647109548,
+      "rmse": 15.72234300478565,
+      "cv_rmse": 0.1033452340406257,
+      "n": 800,
+      "station_only_r2": 0.6286325660388721,
+      "design_skill": 0.8168288890617535,
+      "within_r2_mean": 0.7977990000780797,
+      "within_r2_min": 0.6902760995373998,
+      "worst_station": "ratnapura"
+    },
+    {
+      "target": "zone_cooling_east_kwh_m2",
+      "r2": 0.913341689996466,
+      "mae": 14.379530510579906,
+      "rmse": 20.483961722364036,
+      "cv_rmse": 0.12034223436916035,
+      "n": 800,
+      "station_only_r2": 0.5338908505665394,
+      "design_skill": 0.8140815083572933,
+      "within_r2_mean": 0.8024872127477787,
+      "within_r2_min": 0.6385184787600922,
+      "worst_station": "nuwara_eliya"
+    },
+    {
+      "target": "zone_cooling_north_kwh_m2",
+      "r2": 0.9150314759675884,
+      "mae": 13.709559380184054,
+      "rmse": 17.947332924908842,
+      "cv_rmse": 0.11175153474433111,
+      "n": 800,
+      "station_only_r2": 0.5561087727331262,
+      "design_skill": 0.8085825562366268,
+      "within_r2_mean": 0.7995664698379499,
+      "within_r2_min": 0.6773128156739433,
+      "worst_station": "ratnapura"
+    },
+    {
+      "target": "zone_cooling_west_kwh_m2",
+      "r2": 0.9123963704472104,
+      "mae": 14.090831167407684,
+      "rmse": 19.63727867105802,
+      "cv_rmse": 0.12256277287655933,
+      "n": 800,
+      "station_only_r2": 0.5766029602095193,
+      "design_skill": 0.7930934292876952,
+      "within_r2_mean": 0.7781386973991884,
+      "within_r2_min": 0.6400773059408126,
+      "worst_station": "nuwara_eliya"
+    }
+  ],
+  "leakage_gap": [
+    {
+      "target": "cooling_total_kwh_m2",
+      "r2_grouped": 0.9257542053842839,
+      "design_skill_grouped": 0.7356428432162565,
+      "r2_random": 0.9457577996929907,
+      "design_skill_random": 0.8011180427806863,
+      "r2_gap": 0.020003594308706796,
+      "skill_gap": 0.06547519956442982
+    },
+    {
+      "target": "eui_kwh_m2",
+      "r2_grouped": 0.9277121243309912,
+      "design_skill_grouped": 0.734420395498675,
+      "r2_random": 0.946016172601185,
+      "design_skill_random": 0.7949768189717957,
+      "r2_gap": 0.01830404827019383,
+      "skill_gap": 0.060556423473120735
+    },
+    {
+      "target": "peak_cooling_w_m2",
+      "r2_grouped": 0.8650121591671915,
+      "design_skill_grouped": 0.7588859521624497,
+      "r2_random": 0.8999633719454939,
+      "design_skill_random": 0.8182660042741632,
+      "r2_gap": 0.034951212778302376,
+      "skill_gap": 0.05938005211171349
+    },
+    {
+      "target": "lighting_kwh_m2",
+      "r2_grouped": 0.908961568883881,
+      "design_skill_grouped": 0.9089198929524549,
+      "r2_random": 0.9246733944228862,
+      "design_skill_random": 0.9244231215154157,
+      "r2_gap": 0.015711825539005186,
+      "skill_gap": 0.015503228562960825
+    },
+    {
+      "target": "zone_cooling_core_kwh_m2",
+      "r2_grouped": 0.9649431171918875,
+      "design_skill_grouped": 0.8880108411815357,
+      "r2_random": 0.9749041335401734,
+      "design_skill_random": 0.9155296842370703,
+      "r2_gap": 0.009961016348285834,
+      "skill_gap": 0.027518843055534536
+    },
+    {
+      "target": "zone_cooling_south_kwh_m2",
+      "r2_grouped": 0.9139835030951982,
+      "design_skill_grouped": 0.7672085431959751,
+      "r2_random": 0.9319762145550543,
+      "design_skill_random": 0.8168288890617535,
+      "r2_gap": 0.017992711459856148,
+      "skill_gap": 0.04962034586577846
+    },
+    {
+      "target": "zone_cooling_east_kwh_m2",
+      "r2_grouped": 0.8983194089595262,
+      "design_skill_grouped": 0.7651864424509205,
+      "r2_random": 0.913341689996466,
+      "design_skill_random": 0.8140815083572933,
+      "r2_gap": 0.01502228103693981,
+      "skill_gap": 0.048895065906372825
+    },
+    {
+      "target": "zone_cooling_north_kwh_m2",
+      "r2_grouped": 0.8875094940212366,
+      "design_skill_grouped": 0.750634294180229,
+      "r2_random": 0.9150314759675884,
+      "design_skill_random": 0.8085825562366268,
+      "r2_gap": 0.027521981946351803,
+      "skill_gap": 0.057948262056397803
+    },
+    {
+      "target": "zone_cooling_west_kwh_m2",
+      "r2_grouped": 0.8892650289849537,
+      "design_skill_grouped": 0.7364356098951128,
+      "r2_random": 0.9123963704472104,
+      "design_skill_random": 0.7930934292876952,
+      "r2_gap": 0.023131341462256705,
+      "skill_gap": 0.05665781939258241
+    }
+  ],
+  "per_station": [
+    {
+      "target": "cooling_total_kwh_m2",
+      "climate_key": "batticaloa",
+      "r2": 0.768196589595388,
+      "mae": 9.70340129033297,
+      "rmse": 13.072472662152448,
+      "cv_rmse": 0.08514910055331854,
+      "n": 400
+    },
+    {
+      "target": "cooling_total_kwh_m2",
+      "climate_key": "colombo",
+      "r2": 0.7692440083605663,
+      "mae": 9.305321008658794,
+      "rmse": 11.494887709654126,
+      "cv_rmse": 0.07960780711005516,
+      "n": 400
+    },
+    {
+      "target": "cooling_total_kwh_m2",
+      "climate_key": "diyatalawa",
+      "r2": 0.6005701402657921,
+      "mae": 8.01000661666117,
+      "rmse": 11.302378100894607,
+      "cv_rmse": 0.15986241854815295,
+      "n": 400
+    },
+    {
+      "target": "cooling_total_kwh_m2",
+      "climate_key": "galle",
+      "r2": 0.7808252805912004,
+      "mae": 8.802583081601197,
+      "rmse": 11.770255409433487,
+      "cv_rmse": 0.077639454349839,
+      "n": 400
+    },
+    {
+      "target": "cooling_total_kwh_m2",
+      "climate_key": "hambantota",
+      "r2": 0.8000122127006339,
+      "mae": 8.234664602078386,
+      "rmse": 10.516282089252913,
+      "cv_rmse": 0.07098024620125082,
+      "n": 400
+    },
+    {
+      "target": "cooling_total_kwh_m2",
+      "climate_key": "jaffna",
+      "r2": 0.7684598832178505,
+      "mae": 8.895964297129883,
+      "rmse": 12.441298811450086,
+      "cv_rmse": 0.08085489412729696,
+      "n": 400
+    },
+    {
+      "target": "cooling_total_kwh_m2",
+      "climate_key": "kandy",
+      "r2": 0.6046006497162553,
+      "mae": 9.134527489868923,
+      "rmse": 12.810914297124233,
+      "cv_rmse": 0.11917952055992918,
+      "n": 400
+    },
+    {
+      "target": "cooling_total_kwh_m2",
+      "climate_key": "nuwara_eliya",
+      "r2": 0.6083067596463687,
+      "mae": 6.679245964928453,
+      "rmse": 9.142837663072177,
+      "cv_rmse": 0.18993418928507178,
+      "n": 400
+    },
+    {
+      "target": "cooling_total_kwh_m2",
+      "climate_key": "ratnapura",
+      "r2": 0.628999943326218,
+      "mae": 8.323368637629258,
+      "rmse": 11.17244205348339,
+      "cv_rmse": 0.0902671606795113,
+      "n": 400
+    },
+    {
+      "target": "cooling_total_kwh_m2",
+      "climate_key": "trincomalee",
+      "r2": 0.78392219795382,
+      "mae": 9.014738017122648,
+      "rmse": 11.838057009865048,
+      "cv_rmse": 0.0789828001727435,
+      "n": 400
+    },
+    {
+      "target": "eui_kwh_m2",
+      "climate_key": "batticaloa",
+      "r2": 0.7733957506631921,
+      "mae": 9.412360276332782,
+      "rmse": 12.667056677258174,
+      "cv_rmse": 0.06430193926185986,
+      "n": 400
+    },
+    {
+      "target": "eui_kwh_m2",
+      "climate_key": "colombo",
+      "r2": 0.7653238824287073,
+      "mae": 9.238134691801642,
+      "rmse": 11.316033655939803,
+      "cv_rmse": 0.060230481802181574,
+      "n": 400
+    },
+    {
+      "target": "eui_kwh_m2",
+      "climate_key": "diyatalawa",
+      "r2": 0.5942753952429077,
+      "mae": 7.91424033322859,
+      "rmse": 11.150233005616268,
+      "cv_rmse": 0.09760992457728235,
+      "n": 400
+    },
+    {
+      "target": "eui_kwh_m2",
+      "climate_key": "galle",
+      "r2": 0.7784323035512255,
+      "mae": 8.6573799054892,
+      "rmse": 11.569236426198845,
+      "cv_rmse": 0.05930936644213409,
+      "n": 400
+    },
+    {
+      "target": "eui_kwh_m2",
+      "climate_key": "hambantota",
+      "r2": 0.801968367023963,
+      "mae": 7.955143621910359,
+      "rmse": 10.209721486816676,
+      "cv_rmse": 0.053275834321498364,
+      "n": 400
+    },
+    {
+      "target": "eui_kwh_m2",
+      "climate_key": "jaffna",
+      "r2": 0.7621867262182993,
+      "mae": 8.782189792704408,
+      "rmse": 12.30823941947217,
+      "cv_rmse": 0.06236882517049075,
+      "n": 400
+    },
+    {
+      "target": "eui_kwh_m2",
+      "climate_key": "kandy",
+      "r2": 0.611834287860318,
+      "mae": 8.768832665734589,
+      "rmse": 12.380775928564185,
+      "cv_rmse": 0.08198330432244905,
+      "n": 400
+    },
+    {
+      "target": "eui_kwh_m2",
+      "climate_key": "nuwara_eliya",
+      "r2": 0.6019679940615474,
+      "mae": 6.669172506447086,
+      "rmse": 9.09888359404702,
+      "cv_rmse": 0.09923625003223006,
+      "n": 400
+    },
+    {
+      "target": "eui_kwh_m2",
+      "climate_key": "ratnapura",
+      "r2": 0.6259489236863693,
+      "mae": 8.158698511293334,
+      "rmse": 10.90855475171095,
+      "cv_rmse": 0.06521278438382067,
+      "n": 400
+    },
+    {
+      "target": "eui_kwh_m2",
+      "climate_key": "trincomalee",
+      "r2": 0.7810681070868112,
+      "mae": 8.91806467841422,
+      "rmse": 11.690609446668159,
+      "cv_rmse": 0.06046467288897861,
+      "n": 400
+    },
+    {
+      "target": "peak_cooling_w_m2",
+      "climate_key": "batticaloa",
+      "r2": 0.7962113225475571,
+      "mae": 6.424775976590281,
+      "rmse": 8.450617526323438,
+      "cv_rmse": 0.10088156887076045,
+      "n": 400
+    },
+    {
+      "target": "peak_cooling_w_m2",
+      "climate_key": "colombo",
+      "r2": 0.8063232953601449,
+      "mae": 6.262203753432747,
+      "rmse": 7.867140982414937,
+      "cv_rmse": 0.09986609535086863,
+      "n": 400
+    },
+    {
+      "target": "peak_cooling_w_m2",
+      "climate_key": "diyatalawa",
+      "r2": 0.6011716512367474,
+      "mae": 5.995292081206424,
+      "rmse": 8.280145805381933,
+      "cv_rmse": 0.16739391127159817,
+      "n": 400
+    },
+    {
+      "target": "peak_cooling_w_m2",
+      "climate_key": "galle",
+      "r2": 0.7675520855568982,
+      "mae": 5.738814604593499,
+      "rmse": 7.673152620676117,
+      "cv_rmse": 0.1020705414353891,
+      "n": 400
+    },
+    {
+      "target": "peak_cooling_w_m2",
+      "climate_key": "hambantota",
+      "r2": 0.8024564261297693,
+      "mae": 5.530342488122018,
+      "rmse": 7.370613251278929,
+      "cv_rmse": 0.0919950051776919,
+      "n": 400
+    },
+    {
+      "target": "peak_cooling_w_m2",
+      "climate_key": "jaffna",
+      "r2": 0.7824461520929162,
+      "mae": 5.847073780608853,
+      "rmse": 8.333245382140227,
+      "cv_rmse": 0.09823012349440007,
+      "n": 400
+    },
+    {
+      "target": "peak_cooling_w_m2",
+      "climate_key": "kandy",
+      "r2": 0.6729139252117227,
+      "mae": 6.818461811152904,
+      "rmse": 9.139997540442726,
+      "cv_rmse": 0.1416026198481398,
+      "n": 400
+    },
+    {
+      "target": "peak_cooling_w_m2",
+      "climate_key": "nuwara_eliya",
+      "r2": 0.5835268018564526,
+      "mae": 5.148156785402778,
+      "rmse": 7.028025213050456,
+      "cv_rmse": 0.16846407589999593,
+      "n": 400
+    },
+    {
+      "target": "peak_cooling_w_m2",
+      "climate_key": "ratnapura",
+      "r2": 0.792076699117016,
+      "mae": 4.959742244007888,
+      "rmse": 6.265442082598388,
+      "cv_rmse": 0.0854205187374549,
+      "n": 400
+    },
+    {
+      "target": "peak_cooling_w_m2",
+      "climate_key": "trincomalee",
+      "r2": 0.7996261963139603,
+      "mae": 6.0752569457889125,
+      "rmse": 8.197797366828597,
+      "cv_rmse": 0.09832332095703133,
+      "n": 400
+    },
+    {
+      "target": "lighting_kwh_m2",
+      "climate_key": "batticaloa",
+      "r2": 0.9066848156351904,
+      "mae": 0.23466289942790053,
+      "rmse": 0.37581807900372854,
+      "cv_rmse": 0.030190766380096077,
+      "n": 400
+    },
+    {
+      "target": "lighting_kwh_m2",
+      "climate_key": "colombo",
+      "r2": 0.9018859864378199,
+      "mae": 0.23689247746774278,
+      "rmse": 0.3788772098827572,
+      "cv_rmse": 0.03039771326790444,
+      "n": 400
+    },
+    {
+      "target": "lighting_kwh_m2",
+      "climate_key": "diyatalawa",
+      "r2": 0.9004143261275208,
+      "mae": 0.2483916100851831,
+      "rmse": 0.3889642293781029,
+      "cv_rmse": 0.031089662550072984,
+      "n": 400
+    },
+    {
+      "target": "lighting_kwh_m2",
+      "climate_key": "galle",
+      "r2": 0.9097754615381489,
+      "mae": 0.2350807605493496,
+      "rmse": 0.36560952005159664,
+      "cv_rmse": 0.029381342148727705,
+      "n": 400
+    },
+    {
+      "target": "lighting_kwh_m2",
+      "climate_key": "hambantota",
+      "r2": 0.918971479250613,
+      "mae": 0.23782259395070432,
+      "rmse": 0.34368245670610714,
+      "cv_rmse": 0.027582590572096857,
+      "n": 400
+    },
+    {
+      "target": "lighting_kwh_m2",
+      "climate_key": "jaffna",
+      "r2": 0.9111853843649392,
+      "mae": 0.23964632333925806,
+      "rmse": 0.36831531020079367,
+      "cv_rmse": 0.029575811080607146,
+      "n": 400
+    },
+    {
+      "target": "lighting_kwh_m2",
+      "climate_key": "kandy",
+      "r2": 0.9052327339252821,
+      "mae": 0.23726283156802047,
+      "rmse": 0.3706059086192506,
+      "cv_rmse": 0.029642760173941404,
+      "n": 400
+    },
+    {
+      "target": "lighting_kwh_m2",
+      "climate_key": "nuwara_eliya",
+      "r2": 0.9151131320024998,
+      "mae": 0.24422474284682735,
+      "rmse": 0.36396673515513844,
+      "cv_rmse": 0.029094997694721222,
+      "n": 400
+    },
+    {
+      "target": "lighting_kwh_m2",
+      "climate_key": "ratnapura",
+      "r2": 0.9094926856303535,
+      "mae": 0.23056171336089876,
+      "rmse": 0.3498813659992056,
+      "cv_rmse": 0.028024956828220822,
+      "n": 400
+    },
+    {
+      "target": "lighting_kwh_m2",
+      "climate_key": "trincomalee",
+      "r2": 0.910406377754154,
+      "mae": 0.2287150042834103,
+      "rmse": 0.3574389737523398,
+      "cv_rmse": 0.028724317121063284,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_core_kwh_m2",
+      "climate_key": "batticaloa",
+      "r2": 0.8837876835379374,
+      "mae": 5.13597494983863,
+      "rmse": 8.027039227729173,
+      "cv_rmse": 0.06406427405221025,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_core_kwh_m2",
+      "climate_key": "colombo",
+      "r2": 0.9186137572155556,
+      "mae": 4.2619637807259805,
+      "rmse": 5.665793203097842,
+      "cv_rmse": 0.0474253211947438,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_core_kwh_m2",
+      "climate_key": "diyatalawa",
+      "r2": 0.7844984560338173,
+      "mae": 4.084162930505019,
+      "rmse": 6.179018717684534,
+      "cv_rmse": 0.10028058301523804,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_core_kwh_m2",
+      "climate_key": "galle",
+      "r2": 0.9125912852274151,
+      "mae": 4.246673256467153,
+      "rmse": 6.290632465913268,
+      "cv_rmse": 0.05033947262307076,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_core_kwh_m2",
+      "climate_key": "hambantota",
+      "r2": 0.9326175288927776,
+      "mae": 3.5589676028014376,
+      "rmse": 4.847591403178349,
+      "cv_rmse": 0.04006507911687006,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_core_kwh_m2",
+      "climate_key": "jaffna",
+      "r2": 0.9248003435672136,
+      "mae": 3.971356726854436,
+      "rmse": 5.828454474325331,
+      "cv_rmse": 0.046550986058182905,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_core_kwh_m2",
+      "climate_key": "kandy",
+      "r2": 0.8061095758452272,
+      "mae": 4.523831065837005,
+      "rmse": 6.858442898386736,
+      "cv_rmse": 0.07482092396190326,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_core_kwh_m2",
+      "climate_key": "nuwara_eliya",
+      "r2": 0.7988466913935304,
+      "mae": 3.6647968400909225,
+      "rmse": 5.029388138990921,
+      "cv_rmse": 0.10900463939960832,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_core_kwh_m2",
+      "climate_key": "ratnapura",
+      "r2": 0.7922507684849978,
+      "mae": 4.070581283715003,
+      "rmse": 6.2859377510027095,
+      "cv_rmse": 0.059909497649386315,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_core_kwh_m2",
+      "climate_key": "trincomalee",
+      "r2": 0.9185927962717606,
+      "mae": 4.403534771891467,
+      "rmse": 6.234346041009809,
+      "cv_rmse": 0.05106194977558148,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_south_kwh_m2",
+      "climate_key": "batticaloa",
+      "r2": 0.7752177352010166,
+      "mae": 15.014706592423414,
+      "rmse": 19.793237402953856,
+      "cv_rmse": 0.1041502816021816,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_south_kwh_m2",
+      "climate_key": "colombo",
+      "r2": 0.7886003311211874,
+      "mae": 14.725967741644945,
+      "rmse": 17.873763973035555,
+      "cv_rmse": 0.101721876192049,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_south_kwh_m2",
+      "climate_key": "diyatalawa",
+      "r2": 0.6656433719305899,
+      "mae": 14.586419226779558,
+      "rmse": 19.117138422439744,
+      "cv_rmse": 0.24937617986647864,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_south_kwh_m2",
+      "climate_key": "galle",
+      "r2": 0.7934472120101415,
+      "mae": 14.02624457829727,
+      "rmse": 19.099869109306436,
+      "cv_rmse": 0.10226301085840608,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_south_kwh_m2",
+      "climate_key": "hambantota",
+      "r2": 0.8251396963484283,
+      "mae": 13.429881563772206,
+      "rmse": 17.120300491224267,
+      "cv_rmse": 0.09366961278265905,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_south_kwh_m2",
+      "climate_key": "jaffna",
+      "r2": 0.8025429320546347,
+      "mae": 13.70099323342412,
+      "rmse": 17.987138921584577,
+      "cv_rmse": 0.09352129279039345,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_south_kwh_m2",
+      "climate_key": "kandy",
+      "r2": 0.7335718744610301,
+      "mae": 14.788794556157246,
+      "rmse": 19.026779213013743,
+      "cv_rmse": 0.15195948790682604,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_south_kwh_m2",
+      "climate_key": "nuwara_eliya",
+      "r2": 0.647522653449075,
+      "mae": 11.760741682664282,
+      "rmse": 16.681104227919885,
+      "cv_rmse": 0.3690635738088995,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_south_kwh_m2",
+      "climate_key": "ratnapura",
+      "r2": 0.7277076200118096,
+      "mae": 13.387142766507663,
+      "rmse": 17.590395150324653,
+      "cv_rmse": 0.12153768064662612,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_south_kwh_m2",
+      "climate_key": "trincomalee",
+      "r2": 0.7935263547370425,
+      "mae": 14.652572187929685,
+      "rmse": 19.498715408119516,
+      "cv_rmse": 0.10440908820039212,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_east_kwh_m2",
+      "climate_key": "batticaloa",
+      "r2": 0.7818740844177697,
+      "mae": 18.131879084008766,
+      "rmse": 23.517086203584224,
+      "cv_rmse": 0.11269830292123273,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_east_kwh_m2",
+      "climate_key": "colombo",
+      "r2": 0.7836304015013835,
+      "mae": 17.702928964070164,
+      "rmse": 21.562758889441646,
+      "cv_rmse": 0.11083407850346695,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_east_kwh_m2",
+      "climate_key": "diyatalawa",
+      "r2": 0.6848505436380613,
+      "mae": 17.03338921964334,
+      "rmse": 22.838622845718636,
+      "cv_rmse": 0.2554837702884504,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_east_kwh_m2",
+      "climate_key": "galle",
+      "r2": 0.7959546958358558,
+      "mae": 16.97494816913993,
+      "rmse": 22.205788231825345,
+      "cv_rmse": 0.10847177333855693,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_east_kwh_m2",
+      "climate_key": "hambantota",
+      "r2": 0.7985035922582915,
+      "mae": 17.427266695337316,
+      "rmse": 22.295605432167797,
+      "cv_rmse": 0.1112626990685479,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_east_kwh_m2",
+      "climate_key": "jaffna",
+      "r2": 0.8000247459103283,
+      "mae": 16.086365722789893,
+      "rmse": 22.201764202230496,
+      "cv_rmse": 0.105829124319072,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_east_kwh_m2",
+      "climate_key": "kandy",
+      "r2": 0.7007590554103322,
+      "mae": 17.913517095104883,
+      "rmse": 24.25081196504265,
+      "cv_rmse": 0.1731595328128195,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_east_kwh_m2",
+      "climate_key": "nuwara_eliya",
+      "r2": 0.6776961999574512,
+      "mae": 15.049219614757167,
+      "rmse": 20.553705373805606,
+      "cv_rmse": 0.3802595692709794,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_east_kwh_m2",
+      "climate_key": "ratnapura",
+      "r2": 0.7560593134743133,
+      "mae": 16.765585011872904,
+      "rmse": 22.024480238942907,
+      "cv_rmse": 0.1346920606624421,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_east_kwh_m2",
+      "climate_key": "trincomalee",
+      "r2": 0.79524824847269,
+      "mae": 16.53684256592671,
+      "rmse": 21.52772936007764,
+      "cv_rmse": 0.10533740889751989,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_north_kwh_m2",
+      "climate_key": "batticaloa",
+      "r2": 0.7343140970110155,
+      "mae": 18.152002867036153,
+      "rmse": 24.258850628319635,
+      "cv_rmse": 0.12124909997676683,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_north_kwh_m2",
+      "climate_key": "colombo",
+      "r2": 0.7709725222364234,
+      "mae": 17.38713165830926,
+      "rmse": 21.036286970879647,
+      "cv_rmse": 0.11311441000513123,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_north_kwh_m2",
+      "climate_key": "diyatalawa",
+      "r2": 0.7200224073035408,
+      "mae": 17.89975248856254,
+      "rmse": 23.14861248912366,
+      "cv_rmse": 0.2530601581682381,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_north_kwh_m2",
+      "climate_key": "galle",
+      "r2": 0.7991273540429933,
+      "mae": 16.040853640789027,
+      "rmse": 20.95777705402682,
+      "cv_rmse": 0.10724498580491651,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_north_kwh_m2",
+      "climate_key": "hambantota",
+      "r2": 0.8075497134546401,
+      "mae": 15.95716207776024,
+      "rmse": 20.26458652254148,
+      "cv_rmse": 0.10494090000473438,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_north_kwh_m2",
+      "climate_key": "jaffna",
+      "r2": 0.8094488472557346,
+      "mae": 15.273495848893958,
+      "rmse": 19.22899883307069,
+      "cv_rmse": 0.09706046360505315,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_north_kwh_m2",
+      "climate_key": "kandy",
+      "r2": 0.6686413347833955,
+      "mae": 18.284959605634587,
+      "rmse": 23.94896092655417,
+      "cv_rmse": 0.17589138623119646,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_north_kwh_m2",
+      "climate_key": "nuwara_eliya",
+      "r2": 0.6357961362581026,
+      "mae": 16.18616375899795,
+      "rmse": 21.99380613992699,
+      "cv_rmse": 0.3927654544284975,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_north_kwh_m2",
+      "climate_key": "ratnapura",
+      "r2": 0.7193735804484189,
+      "mae": 16.780261310482125,
+      "rmse": 21.83917905268062,
+      "cv_rmse": 0.13793930569152668,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_north_kwh_m2",
+      "climate_key": "trincomalee",
+      "r2": 0.7793541245960312,
+      "mae": 17.060828479986245,
+      "rmse": 21.720966450872517,
+      "cv_rmse": 0.1113720832701681,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_west_kwh_m2",
+      "climate_key": "batticaloa",
+      "r2": 0.7537305261544516,
+      "mae": 17.862069844148422,
+      "rmse": 23.317958875094416,
+      "cv_rmse": 0.11635150503875888,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_west_kwh_m2",
+      "climate_key": "colombo",
+      "r2": 0.7553318570298599,
+      "mae": 17.08477135317461,
+      "rmse": 20.84501426298007,
+      "cv_rmse": 0.11401577711984733,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_west_kwh_m2",
+      "climate_key": "diyatalawa",
+      "r2": 0.6637302189467797,
+      "mae": 16.63641637052573,
+      "rmse": 22.517468906466032,
+      "cv_rmse": 0.2707491446368731,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_west_kwh_m2",
+      "climate_key": "galle",
+      "r2": 0.7853727633684691,
+      "mae": 16.430269587707524,
+      "rmse": 21.168948924092728,
+      "cv_rmse": 0.1093340619400866,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_west_kwh_m2",
+      "climate_key": "hambantota",
+      "r2": 0.7770164456794816,
+      "mae": 16.632971000621005,
+      "rmse": 22.120128064955193,
+      "cv_rmse": 0.11490823402056331,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_west_kwh_m2",
+      "climate_key": "jaffna",
+      "r2": 0.7762995781883921,
+      "mae": 15.7559372674516,
+      "rmse": 21.552483380821077,
+      "cv_rmse": 0.10827878353444842,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_west_kwh_m2",
+      "climate_key": "kandy",
+      "r2": 0.6969534869984563,
+      "mae": 17.84397411925517,
+      "rmse": 23.19595662678609,
+      "cv_rmse": 0.1752996171288616,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_west_kwh_m2",
+      "climate_key": "nuwara_eliya",
+      "r2": 0.6188760897582016,
+      "mae": 14.66510015516409,
+      "rmse": 21.600836020987096,
+      "cv_rmse": 0.4268667439012706,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_west_kwh_m2",
+      "climate_key": "ratnapura",
+      "r2": 0.6993637203166612,
+      "mae": 16.061004053702348,
+      "rmse": 21.72744551520498,
+      "cv_rmse": 0.14210967321308962,
+      "n": 400
+    },
+    {
+      "target": "zone_cooling_west_kwh_m2",
+      "climate_key": "trincomalee",
+      "r2": 0.7525873306736285,
+      "mae": 17.537249437119712,
+      "rmse": 23.521762217065344,
+      "cv_rmse": 0.12060693207458259,
+      "n": 400
+    }
+  ],
+  "learning_curve": [
+    {
+      "fraction": 0.4,
+      "n_designs": 1240,
+      "n_rows": 1519,
+      "target": "cooling_total_kwh_m2",
+      "design_skill": 0.617108603925792,
+      "r2": 0.8968743758022901
+    },
+    {
+      "fraction": 0.4,
+      "n_designs": 1240,
+      "n_rows": 1519,
+      "target": "eui_kwh_m2",
+      "design_skill": 0.6148612365815025,
+      "r2": 0.8995312798996806
+    },
+    {
+      "fraction": 0.4,
+      "n_designs": 1240,
+      "n_rows": 1519,
+      "target": "peak_cooling_w_m2",
+      "design_skill": 0.6155202521339832,
+      "r2": 0.7944577445660542
+    },
+    {
+      "fraction": 0.7,
+      "n_designs": 2170,
+      "n_rows": 2800,
+      "target": "cooling_total_kwh_m2",
+      "design_skill": 0.7088213384248887,
+      "r2": 0.9178552486425655
+    },
+    {
+      "fraction": 0.7,
+      "n_designs": 2170,
+      "n_rows": 2800,
+      "target": "eui_kwh_m2",
+      "design_skill": 0.7081156128894787,
+      "r2": 0.9201881001230852
+    },
+    {
+      "fraction": 0.7,
+      "n_designs": 2170,
+      "n_rows": 2800,
+      "target": "peak_cooling_w_m2",
+      "design_skill": 0.7339444102031278,
+      "r2": 0.8527696580166613
+    },
+    {
+      "fraction": 1.0,
+      "n_designs": 3100,
+      "n_rows": 4000,
+      "target": "cooling_total_kwh_m2",
+      "design_skill": 0.7356428432162565,
+      "r2": 0.9257542053842839
+    },
+    {
+      "fraction": 1.0,
+      "n_designs": 3100,
+      "n_rows": 4000,
+      "target": "eui_kwh_m2",
+      "design_skill": 0.7344203954986749,
+      "r2": 0.9277121243309912
+    },
+    {
+      "fraction": 1.0,
+      "n_designs": 3100,
+      "n_rows": 4000,
+      "target": "peak_cooling_w_m2",
+      "design_skill": 0.7588859521624497,
+      "r2": 0.8650121591671915
+    }
+  ],
+  "coverage_min_p": 1.0,
+  "coverage_flagged": [],
+  "input_corr": [
+    {
+      "climate_key": "batticaloa",
+      "max_abs_rho": 0.025742693951762603,
+      "pair": "n_floors ~ wall_u_value",
+      "flag": false
+    },
+    {
+      "climate_key": "colombo",
+      "max_abs_rho": 0.019534746323344475,
+      "pair": "n_floors ~ glazing_u",
+      "flag": false
+    },
+    {
+      "climate_key": "diyatalawa",
+      "max_abs_rho": 0.025941718103335277,
+      "pair": "n_floors ~ glazing_u",
+      "flag": false
+    },
+    {
+      "climate_key": "galle",
+      "max_abs_rho": 0.02572737855882789,
+      "pair": "n_floors ~ orientation",
+      "flag": false
+    },
+    {
+      "climate_key": "hambantota",
+      "max_abs_rho": 0.022833914974162255,
+      "pair": "n_floors ~ wwr_north",
+      "flag": false
+    },
+    {
+      "climate_key": "jaffna",
+      "max_abs_rho": 0.019649569304001746,
+      "pair": "n_floors ~ glazing_u",
+      "flag": false
+    },
+    {
+      "climate_key": "kandy",
+      "max_abs_rho": 0.028268741503575542,
+      "pair": "n_floors ~ wall_u_value",
+      "flag": false
+    },
+    {
+      "climate_key": "nuwara_eliya",
+      "max_abs_rho": 0.03311416777789879,
+      "pair": "n_floors ~ wall_u_value",
+      "flag": false
+    },
+    {
+      "climate_key": "ratnapura",
+      "max_abs_rho": 0.026408647530261436,
+      "pair": "n_floors ~ wwr_south",
+      "flag": false
+    },
+    {
+      "climate_key": "trincomalee",
+      "max_abs_rho": 0.02186177042112224,
+      "pair": "n_floors ~ glazing_shgc",
+      "flag": false
+    }
+  ],
+  "holdout_range": [
+    {
+      "batch": "holdout_both",
+      "rows": 60,
+      "min_share_inside": 1.0,
+      "input_least_inside": "floor_area"
+    },
+    {
+      "batch": "holdout_id",
+      "rows": 200,
+      "min_share_inside": 1.0,
+      "input_least_inside": "floor_area"
+    },
+    {
+      "batch": "holdout_ood",
+      "rows": 300,
+      "min_share_inside": 1.0,
+      "input_least_inside": "floor_area"
+    }
+  ],
+  "input_target_spearman": {
+    "floor_area": {
+      "cooling_total_kwh_m2": -0.2987,
+      "eui_kwh_m2": -0.2603,
+      "peak_cooling_w_m2": -0.3247,
+      "lighting_kwh_m2": 0.8253,
+      "zone_cooling_core_kwh_m2": -0.1179,
+      "zone_cooling_south_kwh_m2": -0.0171,
+      "zone_cooling_east_kwh_m2": -0.0864,
+      "zone_cooling_north_kwh_m2": -0.032,
+      "zone_cooling_west_kwh_m2": -0.0706
+    },
+    "aspect_ratio": {
+      "cooling_total_kwh_m2": 0.0616,
+      "eui_kwh_m2": 0.0506,
+      "peak_cooling_w_m2": 0.0741,
+      "lighting_kwh_m2": -0.2433,
+      "zone_cooling_core_kwh_m2": 0.0388,
+      "zone_cooling_south_kwh_m2": -0.0342,
+      "zone_cooling_east_kwh_m2": 0.0354,
+      "zone_cooling_north_kwh_m2": -0.0399,
+      "zone_cooling_west_kwh_m2": 0.0278
+    },
+    "n_floors": {
+      "cooling_total_kwh_m2": -0.196,
+      "eui_kwh_m2": -0.1987,
+      "peak_cooling_w_m2": -0.3277,
+      "lighting_kwh_m2": 0.0123,
+      "zone_cooling_core_kwh_m2": -0.3114,
+      "zone_cooling_south_kwh_m2": -0.095,
+      "zone_cooling_east_kwh_m2": -0.0687,
+      "zone_cooling_north_kwh_m2": -0.0941,
+      "zone_cooling_west_kwh_m2": -0.0931
+    },
+    "floor_height": {
+      "cooling_total_kwh_m2": 0.1785,
+      "eui_kwh_m2": 0.179,
+      "peak_cooling_w_m2": 0.165,
+      "lighting_kwh_m2": -0.094,
+      "zone_cooling_core_kwh_m2": 0.0417,
+      "zone_cooling_south_kwh_m2": 0.207,
+      "zone_cooling_east_kwh_m2": 0.1999,
+      "zone_cooling_north_kwh_m2": 0.1972,
+      "zone_cooling_west_kwh_m2": 0.1963
+    },
+    "wall_u_value": {
+      "cooling_total_kwh_m2": -0.0216,
+      "eui_kwh_m2": -0.0224,
+      "peak_cooling_w_m2": 0.0174,
+      "lighting_kwh_m2": 0.0059,
+      "zone_cooling_core_kwh_m2": -0.0172,
+      "zone_cooling_south_kwh_m2": -0.033,
+      "zone_cooling_east_kwh_m2": 0.0089,
+      "zone_cooling_north_kwh_m2": 0.0156,
+      "zone_cooling_west_kwh_m2": -0.0153
+    },
+    "roof_u_value": {
+      "cooling_total_kwh_m2": 0.1232,
+      "eui_kwh_m2": 0.1247,
+      "peak_cooling_w_m2": 0.3078,
+      "lighting_kwh_m2": -0.0081,
+      "zone_cooling_core_kwh_m2": 0.171,
+      "zone_cooling_south_kwh_m2": 0.0732,
+      "zone_cooling_east_kwh_m2": 0.0829,
+      "zone_cooling_north_kwh_m2": 0.0738,
+      "zone_cooling_west_kwh_m2": 0.0836
+    },
+    "wall_solar_absorptance": {
+      "cooling_total_kwh_m2": 0.1236,
+      "eui_kwh_m2": 0.1263,
+      "peak_cooling_w_m2": 0.1074,
+      "lighting_kwh_m2": -0.0195,
+      "zone_cooling_core_kwh_m2": 0.0265,
+      "zone_cooling_south_kwh_m2": 0.1495,
+      "zone_cooling_east_kwh_m2": 0.1578,
+      "zone_cooling_north_kwh_m2": 0.1682,
+      "zone_cooling_west_kwh_m2": 0.146
+    },
+    "roof_solar_absorptance": {
+      "cooling_total_kwh_m2": 0.5036,
+      "eui_kwh_m2": 0.5131,
+      "peak_cooling_w_m2": 0.4714,
+      "lighting_kwh_m2": 0.0136,
+      "zone_cooling_core_kwh_m2": 0.7629,
+      "zone_cooling_south_kwh_m2": 0.2594,
+      "zone_cooling_east_kwh_m2": 0.2418,
+      "zone_cooling_north_kwh_m2": 0.2268,
+      "zone_cooling_west_kwh_m2": 0.2531
+    },
+    "wall_thermal_mass": {
+      "cooling_total_kwh_m2": 0.0119,
+      "eui_kwh_m2": 0.0117,
+      "peak_cooling_w_m2": 0.0043,
+      "lighting_kwh_m2": -0.0064,
+      "zone_cooling_core_kwh_m2": 0.0272,
+      "zone_cooling_south_kwh_m2": 0.0019,
+      "zone_cooling_east_kwh_m2": -0.0445,
+      "zone_cooling_north_kwh_m2": 0.0078,
+      "zone_cooling_west_kwh_m2": -0.0446
+    },
+    "infiltration_q75": {
+      "cooling_total_kwh_m2": 0.0454,
+      "eui_kwh_m2": 0.0472,
+      "peak_cooling_w_m2": 0.0127,
+      "lighting_kwh_m2": 0.0199,
+      "zone_cooling_core_kwh_m2": 0.0346,
+      "zone_cooling_south_kwh_m2": 0.0541,
+      "zone_cooling_east_kwh_m2": 0.0317,
+      "zone_cooling_north_kwh_m2": 0.07,
+      "zone_cooling_west_kwh_m2": 0.0013
+    },
+    "wwr_north": {
+      "cooling_total_kwh_m2": 0.1383,
+      "eui_kwh_m2": 0.137,
+      "peak_cooling_w_m2": 0.0809,
+      "lighting_kwh_m2": -0.0885,
+      "zone_cooling_core_kwh_m2": 0.0285,
+      "zone_cooling_south_kwh_m2": 0.0013,
+      "zone_cooling_east_kwh_m2": 0.0013,
+      "zone_cooling_north_kwh_m2": 0.4863,
+      "zone_cooling_west_kwh_m2": 0.0107
+    },
+    "wwr_east": {
+      "cooling_total_kwh_m2": 0.0424,
+      "eui_kwh_m2": 0.0418,
+      "peak_cooling_w_m2": 0.0162,
+      "lighting_kwh_m2": -0.0362,
+      "zone_cooling_core_kwh_m2": -0.0052,
+      "zone_cooling_south_kwh_m2": -0.0193,
+      "zone_cooling_east_kwh_m2": 0.5265,
+      "zone_cooling_north_kwh_m2": -0.0159,
+      "zone_cooling_west_kwh_m2": -0.01
+    },
+    "wwr_south": {
+      "cooling_total_kwh_m2": 0.1423,
+      "eui_kwh_m2": 0.1424,
+      "peak_cooling_w_m2": 0.1552,
+      "lighting_kwh_m2": -0.0668,
+      "zone_cooling_core_kwh_m2": 0.0301,
+      "zone_cooling_south_kwh_m2": 0.516,
+      "zone_cooling_east_kwh_m2": -0.0088,
+      "zone_cooling_north_kwh_m2": 0.0005,
+      "zone_cooling_west_kwh_m2": -0.0026
+    },
+    "wwr_west": {
+      "cooling_total_kwh_m2": 0.0561,
+      "eui_kwh_m2": 0.056,
+      "peak_cooling_w_m2": 0.0508,
+      "lighting_kwh_m2": -0.0277,
+      "zone_cooling_core_kwh_m2": 0.0118,
+      "zone_cooling_south_kwh_m2": -0.0036,
+      "zone_cooling_east_kwh_m2": -0.0073,
+      "zone_cooling_north_kwh_m2": 0.0012,
+      "zone_cooling_west_kwh_m2": 0.4957
+    },
+    "glazing_u": {
+      "cooling_total_kwh_m2": -0.0719,
+      "eui_kwh_m2": -0.0736,
+      "peak_cooling_w_m2": -0.0356,
+      "lighting_kwh_m2": -0.0051,
+      "zone_cooling_core_kwh_m2": -0.0426,
+      "zone_cooling_south_kwh_m2": -0.066,
+      "zone_cooling_east_kwh_m2": -0.0616,
+      "zone_cooling_north_kwh_m2": -0.0415,
+      "zone_cooling_west_kwh_m2": -0.0621
+    },
+    "glazing_shgc": {
+      "cooling_total_kwh_m2": 0.4515,
+      "eui_kwh_m2": 0.4497,
+      "peak_cooling_w_m2": 0.3758,
+      "lighting_kwh_m2": -0.2477,
+      "zone_cooling_core_kwh_m2": 0.1007,
+      "zone_cooling_south_kwh_m2": 0.527,
+      "zone_cooling_east_kwh_m2": 0.5297,
+      "zone_cooling_north_kwh_m2": 0.5201,
+      "zone_cooling_west_kwh_m2": 0.5211
+    },
+    "vt_shgc_ratio": {
+      "cooling_total_kwh_m2": -0.0184,
+      "eui_kwh_m2": -0.033,
+      "peak_cooling_w_m2": -0.0207,
+      "lighting_kwh_m2": -0.2202,
+      "zone_cooling_core_kwh_m2": -0.0096,
+      "zone_cooling_south_kwh_m2": -0.0324,
+      "zone_cooling_east_kwh_m2": -0.0311,
+      "zone_cooling_north_kwh_m2": -0.03,
+      "zone_cooling_west_kwh_m2": -0.0364
+    },
+    "overhang_depth_n": {
+      "cooling_total_kwh_m2": -0.0575,
+      "eui_kwh_m2": -0.0539,
+      "peak_cooling_w_m2": -0.0453,
+      "lighting_kwh_m2": 0.0541,
+      "zone_cooling_core_kwh_m2": -0.0048,
+      "zone_cooling_south_kwh_m2": 0.0072,
+      "zone_cooling_east_kwh_m2": -0.0111,
+      "zone_cooling_north_kwh_m2": -0.1831,
+      "zone_cooling_west_kwh_m2": -0.0238
+    },
+    "overhang_depth_e": {
+      "cooling_total_kwh_m2": -0.0167,
+      "eui_kwh_m2": -0.0171,
+      "peak_cooling_w_m2": -0.0151,
+      "lighting_kwh_m2": 0.0047,
+      "zone_cooling_core_kwh_m2": -0.0042,
+      "zone_cooling_south_kwh_m2": 0.0222,
+      "zone_cooling_east_kwh_m2": -0.2001,
+      "zone_cooling_north_kwh_m2": 0.027,
+      "zone_cooling_west_kwh_m2": -0.0081
+    },
+    "overhang_depth_s": {
+      "cooling_total_kwh_m2": -0.0632,
+      "eui_kwh_m2": -0.062,
+      "peak_cooling_w_m2": -0.0693,
+      "lighting_kwh_m2": 0.0327,
+      "zone_cooling_core_kwh_m2": -0.0114,
+      "zone_cooling_south_kwh_m2": -0.1907,
+      "zone_cooling_east_kwh_m2": -0.0043,
+      "zone_cooling_north_kwh_m2": -0.0004,
+      "zone_cooling_west_kwh_m2": 0.0019
+    },
+    "overhang_depth_w": {
+      "cooling_total_kwh_m2": 0.0006,
+      "eui_kwh_m2": 0.002,
+      "peak_cooling_w_m2": -0.0037,
+      "lighting_kwh_m2": 0.0118,
+      "zone_cooling_core_kwh_m2": 0.0058,
+      "zone_cooling_south_kwh_m2": 0.0148,
+      "zone_cooling_east_kwh_m2": -0.003,
+      "zone_cooling_north_kwh_m2": 0.0189,
+      "zone_cooling_west_kwh_m2": -0.1758
+    },
+    "sidefin_depth": {
+      "cooling_total_kwh_m2": 0.0099,
+      "eui_kwh_m2": 0.0106,
+      "peak_cooling_w_m2": 0.0266,
+      "lighting_kwh_m2": 0.0085,
+      "zone_cooling_core_kwh_m2": 0.0091,
+      "zone_cooling_south_kwh_m2": 0.0051,
+      "zone_cooling_east_kwh_m2": -0.012,
+      "zone_cooling_north_kwh_m2": 0.0019,
+      "zone_cooling_west_kwh_m2": -0.0093
+    },
+    "orientation": {
+      "cooling_total_kwh_m2": 0.0013,
+      "eui_kwh_m2": 0.0009,
+      "peak_cooling_w_m2": 0.0022,
+      "lighting_kwh_m2": -0.0023,
+      "zone_cooling_core_kwh_m2": -0.0078,
+      "zone_cooling_south_kwh_m2": -0.1157,
+      "zone_cooling_east_kwh_m2": -0.1389,
+      "zone_cooling_north_kwh_m2": 0.1199,
+      "zone_cooling_west_kwh_m2": 0.1199
+    }
+  },
+  "climate_index_corr": {
+    "hdd18": {
+      "hdd18": 1.0,
+      "cdd10": -0.7277,
+      "annual_ghi": -0.2846,
+      "mean_dbt": -0.7277,
+      "mean_rh": 0.5034,
+      "latitude": -0.1207,
+      "mean_wind": 0.0024,
+      "mean_dew_point": -0.7028,
+      "mean_daily_range": 0.371,
+      "cdh24": -0.5237,
+      "cdh26": -0.4909,
+      "diffuse_fraction": 0.2242
+    },
+    "cdd10": {
+      "hdd18": -0.7277,
+      "cdd10": 1.0,
+      "annual_ghi": 0.5078,
+      "mean_dbt": 1.0,
+      "mean_rh": -0.4443,
+      "latitude": 0.3308,
+      "mean_wind": 0.2945,
+      "mean_dew_point": 0.9833,
+      "mean_daily_range": -0.6252,
+      "cdh24": 0.9593,
+      "cdh26": 0.9409,
+      "diffuse_fraction": -0.3741
+    },
+    "annual_ghi": {
+      "hdd18": -0.2846,
+      "cdd10": 0.5078,
+      "annual_ghi": 1.0,
+      "mean_dbt": 0.5077,
+      "mean_rh": -0.4175,
+      "latitude": 0.1655,
+      "mean_wind": 0.5881,
+      "mean_dew_point": 0.4624,
+      "mean_daily_range": -0.5805,
+      "cdh24": 0.5855,
+      "cdh26": 0.5772,
+      "diffuse_fraction": -0.9654
+    },
+    "mean_dbt": {
+      "hdd18": -0.7277,
+      "cdd10": 1.0,
+      "annual_ghi": 0.5077,
+      "mean_dbt": 1.0,
+      "mean_rh": -0.4443,
+      "latitude": 0.3308,
+      "mean_wind": 0.2945,
+      "mean_dew_point": 0.9833,
+      "mean_daily_range": -0.6252,
+      "cdh24": 0.9592,
+      "cdh26": 0.9409,
+      "diffuse_fraction": -0.3741
+    },
+    "mean_rh": {
+      "hdd18": 0.5034,
+      "cdd10": -0.4443,
+      "annual_ghi": -0.4175,
+      "mean_dbt": -0.4443,
+      "mean_rh": 1.0,
+      "latitude": -0.5229,
+      "mean_wind": -0.1861,
+      "mean_dew_point": -0.2778,
+      "mean_daily_range": 0.2097,
+      "cdh24": -0.4314,
+      "cdh26": -0.4746,
+      "diffuse_fraction": 0.3243
+    },
+    "latitude": {
+      "hdd18": -0.1207,
+      "cdd10": 0.3308,
+      "annual_ghi": 0.1655,
+      "mean_dbt": 0.3308,
+      "mean_rh": -0.5229,
+      "latitude": 1.0,
+      "mean_wind": 0.5067,
+      "mean_dew_point": 0.2437,
+      "mean_daily_range": -0.3668,
+      "cdh24": 0.4068,
+      "cdh26": 0.4542,
+      "diffuse_fraction": -0.0299
+    },
+    "mean_wind": {
+      "hdd18": 0.0024,
+      "cdd10": 0.2945,
+      "annual_ghi": 0.5881,
+      "mean_dbt": 0.2945,
+      "mean_rh": -0.1861,
+      "latitude": 0.5067,
+      "mean_wind": 1.0,
+      "mean_dew_point": 0.2769,
+      "mean_daily_range": -0.5013,
+      "cdh24": 0.4246,
+      "cdh26": 0.4348,
+      "diffuse_fraction": -0.5541
+    },
+    "mean_dew_point": {
+      "hdd18": -0.7028,
+      "cdd10": 0.9833,
+      "annual_ghi": 0.4624,
+      "mean_dbt": 0.9833,
+      "mean_rh": -0.2778,
+      "latitude": 0.2437,
+      "mean_wind": 0.2769,
+      "mean_dew_point": 1.0,
+      "mean_daily_range": -0.6388,
+      "cdh24": 0.9341,
+      "cdh26": 0.9037,
+      "diffuse_fraction": -0.3414
+    },
+    "mean_daily_range": {
+      "hdd18": 0.371,
+      "cdd10": -0.6252,
+      "annual_ghi": -0.5805,
+      "mean_dbt": -0.6252,
+      "mean_rh": 0.2097,
+      "latitude": -0.3668,
+      "mean_wind": -0.5013,
+      "mean_dew_point": -0.6388,
+      "mean_daily_range": 1.0,
+      "cdh24": -0.6772,
+      "cdh26": -0.6411,
+      "diffuse_fraction": 0.4966
+    },
+    "cdh24": {
+      "hdd18": -0.5237,
+      "cdd10": 0.9593,
+      "annual_ghi": 0.5855,
+      "mean_dbt": 0.9592,
+      "mean_rh": -0.4314,
+      "latitude": 0.4068,
+      "mean_wind": 0.4246,
+      "mean_dew_point": 0.9341,
+      "mean_daily_range": -0.6772,
+      "cdh24": 1.0,
+      "cdh26": 0.9949,
+      "diffuse_fraction": -0.4404
+    },
+    "cdh26": {
+      "hdd18": -0.4909,
+      "cdd10": 0.9409,
+      "annual_ghi": 0.5772,
+      "mean_dbt": 0.9409,
+      "mean_rh": -0.4746,
+      "latitude": 0.4542,
+      "mean_wind": 0.4348,
+      "mean_dew_point": 0.9037,
+      "mean_daily_range": -0.6411,
+      "cdh24": 0.9949,
+      "cdh26": 1.0,
+      "diffuse_fraction": -0.4247
+    },
+    "diffuse_fraction": {
+      "hdd18": 0.2242,
+      "cdd10": -0.3741,
+      "annual_ghi": -0.9654,
+      "mean_dbt": -0.3741,
+      "mean_rh": 0.3243,
+      "latitude": -0.0299,
+      "mean_wind": -0.5541,
+      "mean_dew_point": -0.3414,
+      "mean_daily_range": 0.4966,
+      "cdh24": -0.4404,
+      "cdh26": -0.4247,
+      "diffuse_fraction": 1.0
+    }
+  },
+  "shap_importance": {
+    "cooling_total_kwh_m2": {
+      "roof_solar_absorptance": 7.656510215850436,
+      "mean_dbt": 6.222375310725304,
+      "glazing_shgc": 6.15950628625034,
+      "cdh24": 5.676982151898469,
+      "cdd10": 4.949290659558542,
+      "cdh26": 4.63074278516183,
+      "floor_area": 4.473253964256797,
+      "mean_dew_point": 4.343698790922937,
+      "n_floors": 3.581995067711078,
+      "annual_ghi": 2.0031404700590483,
+      "floor_height": 1.620296996406118,
+      "roof_u_value": 1.5948926899746212,
+      "mean_wind": 1.3595502168882307,
+      "diffuse_fraction": 1.1275192892422097,
+      "wwr_north": 1.0370359564976537,
+      "wwr_south": 0.9991400372281214,
+      "mean_daily_range": 0.6942175525114942,
+      "wall_solar_absorptance": 0.5722588359520956,
+      "hdd18": 0.505757754357875,
+      "glazing_u": 0.4362723655814489,
+      "aspect_ratio": 0.40151672905473146,
+      "mean_rh": 0.36395593449585634,
+      "wwr_east": 0.2698905489616817,
+      "overhang_depth_s": 0.265221002122008,
+      "overhang_depth_n": 0.2591742652188673,
+      "wwr_west": 0.2588717923414341,
+      "infiltration_q75": 0.25757662155880134,
+      "orientation": 0.23844953044922945,
+      "latitude": 0.22823189976708882,
+      "wall_thermal_mass": 0.17084504921515742,
+      "wall_u_value": 0.16369695175808407,
+      "overhang_depth_e": 0.14116953513988545,
+      "vt_shgc_ratio": 0.1378157040632724,
+      "overhang_depth_w": 0.11816831907814372,
+      "sidefin_depth": 0.11379168178387755
+    },
+    "eui_kwh_m2": {
+      "roof_solar_absorptance": 7.784740140041586,
+      "glazing_shgc": 6.075818377256908,
+      "mean_dbt": 5.927832022189066,
+      "cdh24": 5.393812009970272,
+      "cdh26": 5.059309450628858,
+      "cdd10": 4.8892002168496855,
+      "mean_dew_point": 4.359920744046345,
+      "floor_area": 3.741196815221265,
+      "n_floors": 3.649731238364979,
+      "annual_ghi": 2.2663225275272567,
+      "mean_wind": 1.7037161716546412,
+      "roof_u_value": 1.5749742369679964,
+      "floor_height": 1.5715264934122983,
+      "diffuse_fraction": 1.2368794232477531,
+      "wwr_north": 1.0267714061836895,
+      "wwr_south": 0.9541355737144008,
+      "wall_solar_absorptance": 0.5850715483381758,
+      "hdd18": 0.5411534068566822,
+      "mean_daily_range": 0.48744128889663124,
+      "glazing_u": 0.46702006975931626,
+      "mean_rh": 0.3668829211492549,
+      "aspect_ratio": 0.31018508627213265,
+      "wwr_east": 0.26921066803089316,
+      "overhang_depth_s": 0.26644204001335253,
+      "infiltration_q75": 0.2625398077333325,
+      "wwr_west": 0.260254850279211,
+      "overhang_depth_n": 0.2493470297612868,
+      "orientation": 0.2249019165191206,
+      "latitude": 0.20846638689366634,
+      "vt_shgc_ratio": 0.18657081909221773,
+      "wall_u_value": 0.16215961844896087,
+      "wall_thermal_mass": 0.1595621201776883,
+      "overhang_depth_e": 0.1407700589383586,
+      "sidefin_depth": 0.11578813883882233,
+      "overhang_depth_w": 0.1156518627099376
+    },
+    "peak_cooling_w_m2": {
+      "roof_solar_absorptance": 5.085088579728085,
+      "n_floors": 3.9708008425007995,
+      "glazing_shgc": 3.03945042030271,
+      "roof_u_value": 2.9939731847181794,
+      "floor_area": 2.962779116223908,
+      "mean_dbt": 2.4780409233359166,
+      "cdh24": 2.182748834967709,
+      "cdd10": 2.081267491644982,
+      "cdh26": 1.9581530203384296,
+      "mean_dew_point": 1.6921508945357326,
+      "floor_height": 0.7597699228107287,
+      "wwr_south": 0.7133828007038944,
+      "mean_rh": 0.5709596659074696,
+      "annual_ghi": 0.41947210489893866,
+      "diffuse_fraction": 0.3808334514417699,
+      "wall_solar_absorptance": 0.2889117923096341,
+      "wwr_north": 0.27503823817374684,
+      "aspect_ratio": 0.2517949443918616,
+      "overhang_depth_s": 0.23336496873699455,
+      "hdd18": 0.1994992971721132,
+      "mean_daily_range": 0.18104010349524313,
+      "latitude": 0.1697267185742354,
+      "mean_wind": 0.16394718876295145,
+      "glazing_u": 0.14574193794380905,
+      "orientation": 0.14165650041151753,
+      "overhang_depth_n": 0.13836450502730152,
+      "wwr_east": 0.13390226876880001,
+      "wwr_west": 0.12133287649070071,
+      "wall_u_value": 0.11169582637279124,
+      "wall_thermal_mass": 0.11014040892655705,
+      "overhang_depth_e": 0.09951181394964081,
+      "infiltration_q75": 0.09667534177855243,
+      "overhang_depth_w": 0.09413836943507078,
+      "sidefin_depth": 0.09007008784168041,
+      "vt_shgc_ratio": 0.0831123234803095
+    },
+    "lighting_kwh_m2": {
+      "floor_area": 0.6747226857472071,
+      "aspect_ratio": 0.17306541304614606,
+      "vt_shgc_ratio": 0.17215619748884825,
+      "glazing_shgc": 0.15549121214162404,
+      "floor_height": 0.032909417552070545,
+      "wwr_north": 0.03211590528056255,
+      "wwr_south": 0.02129187059973617,
+      "overhang_depth_n": 0.011473338862450142,
+      "wwr_west": 0.010183384820589204,
+      "overhang_depth_s": 0.009601523447734382,
+      "wwr_east": 0.006523510347871638,
+      "wall_u_value": 0.004634990258339035,
+      "wall_thermal_mass": 0.004611777621286298,
+      "glazing_u": 0.0042214299901776895,
+      "overhang_depth_w": 0.0041035417764048844,
+      "infiltration_q75": 0.003957047874009877,
+      "overhang_depth_e": 0.0038806939323652017,
+      "sidefin_depth": 0.0035106530320026317,
+      "wall_solar_absorptance": 0.00301710420797109,
+      "orientation": 0.002858326038596941,
+      "roof_solar_absorptance": 0.0027100164046218464,
+      "roof_u_value": 0.002598442072381251,
+      "cdh24": 0.0014779149718310652,
+      "n_floors": 0.0014264083930783475,
+      "mean_dew_point": 0.0013898566534915604,
+      "diffuse_fraction": 0.0013891784494138193,
+      "cdd10": 0.0013369341061501656,
+      "cdh26": 0.0013284338993507399,
+      "mean_dbt": 0.0012995511878961107,
+      "mean_daily_range": 0.0011795862553404175,
+      "annual_ghi": 0.0011743984636345417,
+      "mean_wind": 0.000828553804854139,
+      "mean_rh": 0.0007004941876620436,
+      "latitude": 0.0006555889666928936,
+      "hdd18": 0.00010044610601098893
+    },
+    "zone_cooling_core_kwh_m2": {
+      "roof_solar_absorptance": 8.742229860941789,
+      "n_floors": 5.51958447515942,
+      "cdd10": 4.297584851683229,
+      "mean_dbt": 4.296501087521442,
+      "cdh24": 3.985586608948421,
+      "cdh26": 3.8560833526972784,
+      "mean_dew_point": 3.2773724050187707,
+      "roof_u_value": 2.6256610202282618,
+      "annual_ghi": 1.3168588146176676,
+      "mean_wind": 1.0261158416829432,
+      "diffuse_fraction": 0.7053530994702732,
+      "floor_area": 0.6544694894937567,
+      "glazing_shgc": 0.40737737088684156,
+      "mean_daily_range": 0.3768569198505207,
+      "hdd18": 0.34320146153672115,
+      "mean_rh": 0.18711410935203843,
+      "floor_height": 0.17184640415045896,
+      "glazing_u": 0.1683981117572064,
+      "latitude": 0.1597598393961532,
+      "infiltration_q75": 0.15609569031139428,
+      "aspect_ratio": 0.13325470989890895,
+      "wwr_south": 0.10456488944544216,
+      "overhang_depth_s": 0.09952482243802481,
+      "wall_thermal_mass": 0.09140882775826764,
+      "wwr_north": 0.08837956669664612,
+      "sidefin_depth": 0.0854324441520751,
+      "overhang_depth_w": 0.07933366720273481,
+      "wwr_east": 0.07180552098537772,
+      "wall_solar_absorptance": 0.07095453605514093,
+      "wall_u_value": 0.06862979863684293,
+      "orientation": 0.06294493324143534,
+      "overhang_depth_e": 0.06272104915623142,
+      "overhang_depth_n": 0.06261266125827039,
+      "wwr_west": 0.05723810757185144,
+      "vt_shgc_ratio": 0.05702713026842905
+    },
+    "zone_cooling_south_kwh_m2": {
+      "glazing_shgc": 14.481953721876808,
+      "wwr_south": 14.01514039405169,
+      "cdh24": 8.354340450062455,
+      "mean_dbt": 8.130617905883813,
+      "cdd10": 7.020819473822353,
+      "cdh26": 6.353760571007464,
+      "mean_dew_point": 5.616949387632365,
+      "orientation": 4.544417078032497,
+      "overhang_depth_s": 3.9017075745240937,
+      "roof_solar_absorptance": 3.8212719977337275,
+      "floor_height": 3.5730802608283976,
+      "annual_ghi": 3.0887771953762555,
+      "diffuse_fraction": 1.9799395123262549,
+      "wall_solar_absorptance": 1.286383252182569,
+      "n_floors": 1.1925530205219343,
+      "mean_wind": 1.1893030314342563,
+      "glazing_u": 0.9550845972951235,
+      "mean_daily_range": 0.8970062596169069,
+      "roof_u_value": 0.7763062948591705,
+      "mean_rh": 0.7286899905993043,
+      "hdd18": 0.4295902523787553,
+      "wall_u_value": 0.33435908987630164,
+      "infiltration_q75": 0.311868581224261,
+      "latitude": 0.3044933986669357,
+      "floor_area": 0.2777870462752033,
+      "wall_thermal_mass": 0.2554866721766615,
+      "vt_shgc_ratio": 0.24441034114854251,
+      "overhang_depth_n": 0.2295063823615204,
+      "aspect_ratio": 0.22119955171109884,
+      "overhang_depth_w": 0.20263343681918908,
+      "sidefin_depth": 0.16150778309565367,
+      "wwr_west": 0.15349399271635994,
+      "overhang_depth_e": 0.14350209991524157,
+      "wwr_east": 0.14229695499009215,
+      "wwr_north": 0.12468099996018826
+    },
+    "zone_cooling_east_kwh_m2": {
+      "wwr_east": 17.488487636678695,
+      "glazing_shgc": 16.915460528147985,
+      "mean_dbt": 8.961538239917612,
+      "cdh24": 8.618525325886843,
+      "cdd10": 7.677444802522014,
+      "cdh26": 7.067195175303396,
+      "orientation": 6.081104698194573,
+      "mean_dew_point": 5.399620099133761,
+      "overhang_depth_e": 4.922150642777034,
+      "floor_height": 4.421864870028002,
+      "roof_solar_absorptance": 4.33059173715196,
+      "annual_ghi": 3.036471543586751,
+      "diffuse_fraction": 1.9295593445271364,
+      "wall_solar_absorptance": 1.5625404976956105,
+      "mean_wind": 1.2770232123575742,
+      "floor_area": 1.0970823697500174,
+      "n_floors": 1.0533608818454192,
+      "mean_daily_range": 0.9091293900565425,
+      "roof_u_value": 0.8560677093084623,
+      "glazing_u": 0.7559549298628225,
+      "hdd18": 0.6144019518560189,
+      "mean_rh": 0.6135804106107482,
+      "aspect_ratio": 0.4072336848035399,
+      "wall_thermal_mass": 0.38240212113632793,
+      "latitude": 0.3791100647174729,
+      "infiltration_q75": 0.3520479018593035,
+      "wall_u_value": 0.3360908797527492,
+      "sidefin_depth": 0.3324202221008071,
+      "overhang_depth_n": 0.22645253486613806,
+      "wwr_south": 0.22570809059911862,
+      "vt_shgc_ratio": 0.22233780309663995,
+      "overhang_depth_w": 0.18557049701871753,
+      "wwr_north": 0.18164106523064938,
+      "overhang_depth_s": 0.17199297084213755,
+      "wwr_west": 0.1718386075099908
+    },
+    "zone_cooling_north_kwh_m2": {
+      "glazing_shgc": 17.68359448384674,
+      "wwr_north": 15.09112493462098,
+      "orientation": 7.4958881256667,
+      "cdh24": 7.4890695406001715,
+      "mean_dbt": 7.483558573431798,
+      "cdd10": 7.150465068878168,
+      "cdh26": 6.952637787412881,
+      "mean_dew_point": 5.773694461798506,
+      "floor_height": 4.442666468180951,
+      "roof_solar_absorptance": 3.885393383020278,
+      "overhang_depth_n": 3.1096455170408084,
+      "annual_ghi": 2.484816536407034,
+      "wall_solar_absorptance": 2.0080028289236656,
+      "diffuse_fraction": 1.5058951900493083,
+      "n_floors": 1.2340052335020575,
+      "mean_wind": 1.0104174288100318,
+      "mean_daily_range": 0.9795675778009958,
+      "glazing_u": 0.8293250893456989,
+      "hdd18": 0.7498729042059001,
+      "mean_rh": 0.6732042086954919,
+      "roof_u_value": 0.6578030732169573,
+      "infiltration_q75": 0.5848841137111953,
+      "wall_u_value": 0.4069650579558089,
+      "wall_thermal_mass": 0.38719433746643106,
+      "wwr_south": 0.37342994007572616,
+      "aspect_ratio": 0.36760413120441043,
+      "latitude": 0.3477666160924245,
+      "floor_area": 0.3412787239314532,
+      "vt_shgc_ratio": 0.2994567533620861,
+      "overhang_depth_w": 0.2920842412783522,
+      "sidefin_depth": 0.2580264074834219,
+      "wwr_east": 0.2344669033403549,
+      "overhang_depth_e": 0.21007778978381716,
+      "overhang_depth_s": 0.17400597228273174,
+      "wwr_west": 0.16634604607603132
+    },
+    "zone_cooling_west_kwh_m2": {
+      "glazing_shgc": 17.08176442822722,
+      "wwr_west": 13.97715506164706,
+      "cdh24": 8.33726600234348,
+      "mean_dbt": 7.9942087261081545,
+      "orientation": 7.69856064333946,
+      "cdd10": 7.549542815388442,
+      "cdh26": 7.029650360471224,
+      "mean_dew_point": 6.134073747135826,
+      "roof_solar_absorptance": 4.391576260846542,
+      "floor_height": 4.0924865945035265,
+      "overhang_depth_w": 3.1293251717221415,
+      "annual_ghi": 2.800716300471804,
+      "diffuse_fraction": 1.9905252376781186,
+      "wall_solar_absorptance": 1.4550234369673576,
+      "n_floors": 1.2402767698379071,
+      "roof_u_value": 0.9298713551969223,
+      "mean_daily_range": 0.8717993996951026,
+      "floor_area": 0.8683917292930254,
+      "mean_rh": 0.8415127030955709,
+      "glazing_u": 0.8354915042244688,
+      "mean_wind": 0.8253204963461379,
+      "hdd18": 0.44331421439954993,
+      "aspect_ratio": 0.37279710268409083,
+      "wall_thermal_mass": 0.35719265349675433,
+      "overhang_depth_e": 0.3203679707080874,
+      "wall_u_value": 0.3200967720565589,
+      "sidefin_depth": 0.30841484952517706,
+      "infiltration_q75": 0.2739067385220168,
+      "latitude": 0.25939685937335183,
+      "overhang_depth_s": 0.2563001506125763,
+      "vt_shgc_ratio": 0.2528385719104218,
+      "wwr_east": 0.21683111319187282,
+      "overhang_depth_n": 0.19011570492879756,
+      "wwr_north": 0.17936399579855827,
+      "wwr_south": 0.17004828620469756
+    }
+  },
+  "shap_group_share": {
+    "cooling_total_kwh_m2": {
+      "climate": 0.5639342734232702,
+      "geometry": 0.12910060172417334,
+      "opaque_envelope": 0.14735582895997684,
+      "glazing": 0.11572912833143202,
+      "window_area": 0.028340713769131446,
+      "shading": 0.011086205262513032,
+      "orientation": 0.004453248529503036
+    },
+    "eui_kwh_m2": {
+      "climate": 0.5696103922236738,
+      "geometry": 0.12036353737199042,
+      "opaque_envelope": 0.15119937848957649,
+      "glazing": 0.1155794050268409,
+      "window_area": 0.028029245222465575,
+      "shading": 0.010970543540617779,
+      "orientation": 0.004247498124834908
+    },
+    "peak_cooling_w_m2": {
+      "climate": 0.4232966149835824,
+      "geometry": 0.20888260039200382,
+      "opaque_envelope": 0.20591854983356533,
+      "glazing": 0.1108315635699744,
+      "window_area": 0.030369835983033867,
+      "shading": 0.015575764697423111,
+      "orientation": 0.005125070540417043
+    },
+    "lighting_kwh_m2": {
+      "climate": 0.009921489060840874,
+      "geometry": 0.6620080775129916,
+      "opaque_envelope": 0.014148859878729185,
+      "glazing": 0.24817056869795912,
+      "window_area": 0.04415816593708175,
+      "shading": 0.01889893320754898,
+      "orientation": 0.002693905704848433
+    },
+    "zone_cooling_core_kwh_m2": {
+      "climate": 0.5924970636260363,
+      "geometry": 0.1482273272998327,
+      "opaque_envelope": 0.23203672549292978,
+      "glazing": 0.012382969659049255,
+      "window_area": 0.005826117493560469,
+      "shading": 0.007371979418898663,
+      "orientation": 0.001657817009693017
+    },
+    "zone_cooling_south_kwh_m2": {
+      "climate": 0.48388911799456796,
+      "geometry": 0.041967187701081064,
+      "opaque_envelope": 0.04700603899724163,
+      "glazing": 0.16493590672468544,
+      "window_area": 0.16271903056651846,
+      "shading": 0.046830819549952246,
+      "orientation": 0.05265189846595323
+    },
+    "zone_cooling_east_kwh_m2": {
+      "climate": 0.4419804467866666,
+      "geometry": 0.0485574950021352,
+      "opaque_envelope": 0.05082108482359224,
+      "glazing": 0.16945211102262575,
+      "window_area": 0.17638010029126533,
+      "shading": 0.051352778717704946,
+      "orientation": 0.061455983356009845
+    },
+    "zone_cooling_north_kwh_m2": {
+      "climate": 0.4284325548843993,
+      "geometry": 0.049212720848172534,
+      "opaque_envelope": 0.05052401369713308,
+      "glazing": 0.18952517133771002,
+      "window_area": 0.1648415051136722,
+      "shading": 0.037027673474109894,
+      "orientation": 0.08043636064480303
+    },
+    "zone_cooling_west_kwh_m2": {
+      "climate": 0.45597391489194783,
+      "geometry": 0.0466338821734002,
+      "opaque_envelope": 0.05210544586881828,
+      "glazing": 0.18093082308311734,
+      "window_area": 0.1501336269010941,
+      "shading": 0.03214718765595414,
+      "orientation": 0.08207511942566807
+    }
+  },
+  "shap_design_share_by_station": {
+    "cooling_total_kwh_m2": {
+      "batticaloa": {
+        "geometry": 0.32517868205935846,
+        "opaque_envelope": 0.3279713403510556,
+        "glazing": 0.253325445766114,
+        "window_area": 0.05928665772166994,
+        "shading": 0.024302869243312406,
+        "orientation": 0.009935004858489607
+      },
+      "colombo": {
+        "geometry": 0.3348806896369269,
+        "opaque_envelope": 0.31841133966397744,
+        "glazing": 0.25077859615139314,
+        "window_area": 0.06242490944689097,
+        "shading": 0.02431112490569324,
+        "orientation": 0.009193340195118343
+      },
+      "diyatalawa": {
+        "geometry": 0.180975692282742,
+        "opaque_envelope": 0.3667865285208916,
+        "glazing": 0.32818352307242976,
+        "window_area": 0.07818712703558994,
+        "shading": 0.027710729273725553,
+        "orientation": 0.018156399814621183
+      },
+      "galle": {
+        "geometry": 0.3361055653907212,
+        "opaque_envelope": 0.3297244732697057,
+        "glazing": 0.24158369668670646,
+        "window_area": 0.0626451074496636,
+        "shading": 0.021514788441254925,
+        "orientation": 0.008426368761948303
+      },
+      "hambantota": {
+        "geometry": 0.3451188218278499,
+        "opaque_envelope": 0.331137405116963,
+        "glazing": 0.23343091624329793,
+        "window_area": 0.05919872871818676,
+        "shading": 0.022276229675437978,
+        "orientation": 0.008837898418264253
+      },
+      "jaffna": {
+        "geometry": 0.3646717779019746,
+        "opaque_envelope": 0.3010016636990644,
+        "glazing": 0.23482597992707308,
+        "window_area": 0.06662456855821136,
+        "shading": 0.023557460662527747,
+        "orientation": 0.009318549251148844
+      },
+      "kandy": {
+        "geometry": 0.23113884351993658,
+        "opaque_envelope": 0.36867966593123497,
+        "glazing": 0.2949091478956007,
+        "window_area": 0.06471795130681086,
+        "shading": 0.03165053163584572,
+        "orientation": 0.008903859710571213
+      },
+      "nuwara_eliya": {
+        "geometry": 0.16364888025644134,
+        "opaque_envelope": 0.38784890224490776,
+        "glazing": 0.3257701766820614,
+        "window_area": 0.07768839855886486,
+        "shading": 0.03127589861259317,
+        "orientation": 0.013767743645131392
+      },
+      "ratnapura": {
+        "geometry": 0.2477492920874678,
+        "opaque_envelope": 0.3397117456730249,
+        "glazing": 0.3006946060481058,
+        "window_area": 0.07409038796581781,
+        "shading": 0.02757419984551663,
+        "orientation": 0.010179768380067388
+      },
+      "trincomalee": {
+        "geometry": 0.3278157837825291,
+        "opaque_envelope": 0.34101722908541454,
+        "glazing": 0.24318442025224424,
+        "window_area": 0.05488473108696277,
+        "shading": 0.02462451468668067,
+        "orientation": 0.008473321106168512
+      }
+    },
+    "eui_kwh_m2": {
+      "batticaloa": {
+        "geometry": 0.3125570338448367,
+        "opaque_envelope": 0.3379483394085283,
+        "glazing": 0.25634679238275315,
+        "window_area": 0.05887503573944447,
+        "shading": 0.02479438855948568,
+        "orientation": 0.009478410064951688
+      },
+      "colombo": {
+        "geometry": 0.317315689265952,
+        "opaque_envelope": 0.33168781448120893,
+        "glazing": 0.2553842277643452,
+        "window_area": 0.062068509016974784,
+        "shading": 0.024719168237476934,
+        "orientation": 0.008824591234042146
+      },
+      "diyatalawa": {
+        "geometry": 0.16630082787515962,
+        "opaque_envelope": 0.3807310718484857,
+        "glazing": 0.3268583043338403,
+        "window_area": 0.08131493732760749,
+        "shading": 0.027224450510815717,
+        "orientation": 0.01757040810409116
+      },
+      "galle": {
+        "geometry": 0.32101763432250957,
+        "opaque_envelope": 0.3407165693794033,
+        "glazing": 0.24698573567005347,
+        "window_area": 0.06143845652137626,
+        "shading": 0.021378320846265442,
+        "orientation": 0.008463283260391774
+      },
+      "hambantota": {
+        "geometry": 0.33043915623566456,
+        "opaque_envelope": 0.34405406385511406,
+        "glazing": 0.23523006344249167,
+        "window_area": 0.05820169928618372,
+        "shading": 0.023368056983742013,
+        "orientation": 0.008706960196803944
+      },
+      "jaffna": {
+        "geometry": 0.3474341250113341,
+        "opaque_envelope": 0.314505868648971,
+        "glazing": 0.23993935464762634,
+        "window_area": 0.06634205038400846,
+        "shading": 0.022518332318289622,
+        "orientation": 0.009260268989770426
+      },
+      "kandy": {
+        "geometry": 0.214562396300858,
+        "opaque_envelope": 0.38516422183162374,
+        "glazing": 0.2981734506835265,
+        "window_area": 0.06375986926641465,
+        "shading": 0.03060066642539718,
+        "orientation": 0.007739395492180187
+      },
+      "nuwara_eliya": {
+        "geometry": 0.1410984982529903,
+        "opaque_envelope": 0.40317397034802693,
+        "glazing": 0.33122738372940075,
+        "window_area": 0.07885638062684804,
+        "shading": 0.03194643202443906,
+        "orientation": 0.013697335018295015
+      },
+      "ratnapura": {
+        "geometry": 0.22555593528799942,
+        "opaque_envelope": 0.3585819661829544,
+        "glazing": 0.30132835335190356,
+        "window_area": 0.07702001597972274,
+        "shading": 0.028105146170794577,
+        "orientation": 0.009408583026625313
+      },
+      "trincomalee": {
+        "geometry": 0.31361205634386,
+        "opaque_envelope": 0.35238522798909805,
+        "glazing": 0.24587631119003178,
+        "window_area": 0.05487904500687486,
+        "shading": 0.024901727187363533,
+        "orientation": 0.008345632282771846
+      }
+    },
+    "peak_cooling_w_m2": {
+      "batticaloa": {
+        "geometry": 0.3738426471618482,
+        "opaque_envelope": 0.36207168757329355,
+        "glazing": 0.18081132823333199,
+        "window_area": 0.04954537976715996,
+        "shading": 0.024773194156110897,
+        "orientation": 0.008955763108255282
+      },
+      "colombo": {
+        "geometry": 0.38771776589984597,
+        "opaque_envelope": 0.33829173181748945,
+        "glazing": 0.18690008080583928,
+        "window_area": 0.05183022586836442,
+        "shading": 0.026195612182416107,
+        "orientation": 0.009064583426044834
+      },
+      "diyatalawa": {
+        "geometry": 0.303096474345025,
+        "opaque_envelope": 0.3595875704638223,
+        "glazing": 0.23124056549481287,
+        "window_area": 0.06051187629034256,
+        "shading": 0.03148425011401596,
+        "orientation": 0.01407926329198133
+      },
+      "galle": {
+        "geometry": 0.3639381824067098,
+        "opaque_envelope": 0.37094912611453473,
+        "glazing": 0.18580126383867948,
+        "window_area": 0.04981402275853878,
+        "shading": 0.023040415004802625,
+        "orientation": 0.006456989876734545
+      },
+      "hambantota": {
+        "geometry": 0.39350914639415263,
+        "opaque_envelope": 0.3542369956307441,
+        "glazing": 0.1712140184629958,
+        "window_area": 0.04761621616680358,
+        "shading": 0.02482170637897035,
+        "orientation": 0.008601916966333474
+      },
+      "jaffna": {
+        "geometry": 0.41219451998415846,
+        "opaque_envelope": 0.33261691756173484,
+        "glazing": 0.16763323337943015,
+        "window_area": 0.05410230176224212,
+        "shading": 0.02383249467927793,
+        "orientation": 0.009620532633156532
+      },
+      "kandy": {
+        "geometry": 0.3289537312801542,
+        "opaque_envelope": 0.3738444442284664,
+        "glazing": 0.20309993574552743,
+        "window_area": 0.053717451569718654,
+        "shading": 0.03346526581212547,
+        "orientation": 0.006919171364007928
+      },
+      "nuwara_eliya": {
+        "geometry": 0.2779317694760338,
+        "opaque_envelope": 0.3845864651181276,
+        "glazing": 0.23276145804735535,
+        "window_area": 0.05907431994164451,
+        "shading": 0.03582122717424299,
+        "orientation": 0.009824760242595723
+      },
+      "ratnapura": {
+        "geometry": 0.35142300756177147,
+        "opaque_envelope": 0.3433546319103043,
+        "glazing": 0.21392422523729274,
+        "window_area": 0.05725112477381067,
+        "shading": 0.02607963299260974,
+        "orientation": 0.007967377524210915
+      },
+      "trincomalee": {
+        "geometry": 0.3844235060148721,
+        "opaque_envelope": 0.36044040157714846,
+        "glazing": 0.17452571142905288,
+        "window_area": 0.0474793194111026,
+        "shading": 0.024935908603847215,
+        "orientation": 0.008195152963976975
+      }
+    }
+  },
+  "figures": [
+    "F01_targets_by_station",
+    "F02_input_histograms",
+    "F03_input_correlation",
+    "F04_climate_space",
+    "F05_target_correlation",
+    "F06_input_target_spearman",
+    "F07_rf_parity",
+    "F08_shap_groups",
+    "F09_shap_by_station",
+    "F10_learning_curve",
+    "F11_shap_features"
+  ],
+  "environment": {
+    "python": "3.13.9",
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "numpy": "2.5.3",
+    "pandas": "3.0.6",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.9.1",
+    "shap": "0.52.0",
+    "matplotlib": "3.11.2"
+  },
+  "runtime_s": 276.0
+}
