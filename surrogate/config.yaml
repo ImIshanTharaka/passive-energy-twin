@@ -1,579 +1,86 @@
-# surrogate/config.yaml - Phase 3 evaluation protocol and go/no-go gate, FROZEN BEFORE ANY TUNING.
-# Source: claude/Phase3_Execution_Plan.md Rev 2 (M1, M2, M6, M7, M10 and gate §6),
-# signed off by Ishan on 30 Oct 2026. Do not edit after Sub-task 3.1 without a dated note here
-# and in the plan; test_cv.py checks these values against the Phase 2.8 library.
+# surrogate/config.yaml - Study 2 (Sri Lankan offices) surrogate protocol and gate G-E,
+# FROZEN BEFORE ANY MODEL IS TRAINED OR TUNED.
+# Source: claude/Phase3T.1_Execution_Plan.md Rev 1.1 (decisions 3T1-D1...D6, approved by Ishan
+# 11 Dec 2026). Study 1 (global) settings: git tag study1-final (local copy
+# surrogate/_archive/config_study1.yaml, git-ignored).
+#
+# Append-only (3T1-D1): nothing above a dated block may be edited. Each later step (3T.2 ...)
+# appends its own dated block BEFORE the run that uses it. test_cv.py checks the values below
+# against the dataset manifest and the 2T.7 library.
 
-signed_off: "2026-10-30"
-frozen_in_code: "2026-11-02"
+study: 2
+signed_off: "2026-12-11"
+frozen_in_code: "2026-12-11"
 
-dataset_sha256:                      # frozen Phase 2 dataset (2.7 manifest)
-  training: b826d61b541fc59d40df9ba21a75dde37d37c0a025a3f09cc3f277c21df5216e
-  holdout: d14bc0b03d1e2e804f09b32b6d10e4c73a2f794cfde416dbf3ed8fcd6d501ea4
+dataset_sha256:                      # frozen Study 2 dataset (2T.7 manifest, commit 5f94d17, tag study2-phase2)
+  training: 806943b122be4fffb6740aaa32ec31eee352bceedb24d8001c9cf15f2e02b8ed
+  holdout: 3f69f2428b0310225c4389361033fca825c8274f1a2c7cb6d126420d55751af3
 
 protocol:                            # M1
   seed: 42
-  grouped_cv: {n_folds: 5, shuffle: true, group: design_id}   # development: all selection and tuning
-  loco: {group: climate_key}                                   # diagnostic only, never used for tuning
-  holdout: {in_distribution: 300, london: 100, scored_once_in: "3.7"}
+  grouped_cv: {n_folds: 5, shuffle: true, group: design_id}   # development: all selection and tuning (= 2T.7 folds)
+  loco:                                                        # leave one station out: diagnostic only, never tuning
+    group: climate_key
+    extrapolation_stations: [nuwara_eliya]                     # 3T1-D4: cold edge, reported on its own line
+  holdout:
+    batches: {holdout_id: 200, holdout_ood: 300, holdout_both: 60}
+    scored_once_in: "3T.7"
 
-targets:
-  primary: [heating_demand_kwh_m2, cooling_demand_kwh_m2, eui_kwh_m2]
-  secondary: [peak_heating_w_m2, peak_cooling_w_m2, zone_cooling_core_kwh_m2, zone_cooling_south_kwh_m2,
+targets:                             # 3T1-D2: = dataset manifest roles (schema 2); heating is a diagnostic, not a target
+  primary: [cooling_total_kwh_m2, eui_kwh_m2, peak_cooling_w_m2]
+  secondary: [lighting_kwh_m2, zone_cooling_core_kwh_m2, zone_cooling_south_kwh_m2,
               zone_cooling_east_kwh_m2, zone_cooling_north_kwh_m2, zone_cooling_west_kwh_m2]
-  heating: [heating_demand_kwh_m2, peak_heating_w_m2]   # scored over the heating climates only
-  heating_climate_min_median: 1.0                       # kWh/m2, as 2.8 (E4)
 
-metrics:                             # M2 definitions
+station_groups:                      # 3T1-D3: by EEBC 2021 climate zone (Table 5.1-1), not by a chosen number
+  rule: "EEBC 2021 climate zone (dataset column eebc_zone)"
+  cool: {zones: [mixed, upland], stations: [diyatalawa, kandy, nuwara_eliya, ratnapura]}
+  warm: {zones: [warm-dry, warm-humid], stations: [batticaloa, colombo, galle, hambantota, jaffna, trincomalee]}
+
+metrics:                             # M2 definitions (as Study 1)
   top_fraction: 0.10                 # top-10 % hit rate: share of the truly best 10 % (lowest) designs
-  mape_min_y: 1.0                    # MAPE uses rows with |y| >= this (avoids dividing by near-zero heating)
+  mape_min_y: 1.0                    # MAPE uses rows with |y| >= this
 
-target_forms:                        # M6 constants, fixed from archetype physics (not tuned)
-  hdd_base_c: 15
-  hdd_offset: 50
-  eui_constant_kwh_m2: 48.87         # plug + lighting electricity of the archetype
-  index_setpoints: {heating_c: 21, cooling_c: 24, room_rh: 0.50}
-
-selection:                           # M10, pre-registered
+selection:                           # M10, pre-registered (3T1-D5, unchanged from Study 1)
   primary_skill_min: 0.90
   secondary_skill_min: 0.85
-  primary_rule: lowest_loco_mape
+  primary_rule: lowest_loco_mape     # LOCO MAPE over the interpolation stations (Nuwara Eliya excluded, 3T1-D4)
   secondary_rule: highest_grouped_skill
   tie_mape_points: 0.5
   tie_skill: 0.005
   tie_break: lightgbm
 
-m7_trigger:                          # propose Sub-task 2.9 if exceeded after 3.4
+m7_trigger:                          # 3T1-D5: review station coverage if exceeded after 3T.4
   loco_median_abs_bias_pct: 10.0
-  targets: [heating_demand_kwh_m2, eui_kwh_m2]
+  targets: [cooling_total_kwh_m2, eui_kwh_m2]
 
-reference_2_8:                       # S0: untuned RF on the 28 raw inputs (outputs/eda/eda_metrics.json)
+reference_2t7:                       # S0: untuned RF on the 35 inputs (simulation/outputs/eda/eda_metrics.json)
   rf_params: {n_estimators: 300, min_samples_leaf: 2, max_features: 0.3333333333333333, n_jobs: -1, random_state: 42}
   design_skill:
-    heating_demand_kwh_m2: 0.704321
-    cooling_demand_kwh_m2: 0.748890
-    eui_kwh_m2: 0.679843
-    peak_heating_w_m2: 0.764403
-    peak_cooling_w_m2: 0.744728
-    zone_cooling_core_kwh_m2: 0.868029
-    zone_cooling_south_kwh_m2: 0.830055
-    zone_cooling_east_kwh_m2: 0.852220
-    zone_cooling_north_kwh_m2: 0.825538
-    zone_cooling_west_kwh_m2: 0.766184
+    cooling_total_kwh_m2: 0.735643
+    eui_kwh_m2: 0.734420
+    peak_cooling_w_m2: 0.758886
+    lighting_kwh_m2: 0.908920
+    zone_cooling_core_kwh_m2: 0.888011
+    zone_cooling_south_kwh_m2: 0.767209
+    zone_cooling_east_kwh_m2: 0.765186
+    zone_cooling_north_kwh_m2: 0.750634
+    zone_cooling_west_kwh_m2: 0.736436
   tolerance: 0.002
 
-gate:                                # §6: NO-GO on any FAIL, REVIEW on any WARN, else GO
-  S0: {check: "RF raw reproduces 2.8", tolerance: 0.002, severity: FAIL}
-  S1: {check: "primary, grouped CV", design_skill_min: 0.90, pooled_r2_min: 0.95, severity: FAIL}
-  S2: {check: "secondary, grouped CV", design_skill_min: 0.85, severity: WARN}
-  S3: {check: "in-distribution holdout vs CV", design_skill_min: 0.88, pooled_r2_max_drop: 0.03, severity: FAIL}
-  S4: {check: "London", cooling_eui_mape_max_pct: 10, heating_mape_max_pct: 25, spearman_min: 0.90, severity: WARN}
-  S5: {check: "OAT sign agreement", strong_params_all_correct: true, share_sign_correct_min: 0.90,
-       min_abs_delta_pct: 2, severity: FAIL}
-  S6: {check: "monotonic sweeps", max_share_reversals: 0.01, severity: WARN}
-  S7: {check: "conformal 90 % coverage, holdout", coverage_min: 0.85, coverage_max: 0.95, severity: WARN}
-  S8: {check: "speed on the Mac", single_design_ms_max: 50, batch_designs_per_s_min: 10000, severity: FAIL}
-
-# ── Added 3 Nov 2026 (Sub-task 3.2, claude/Phase3.2_Execution_Plan.md D2-D4), BEFORE any 3.2 run. ──
-# Nothing above this line was changed. Untuned ("default") settings for the feature ablation:
-# RF = the 2.8/S0 forest (reference_2_8.rf_params); LightGBM = the library defaults of 4.7.0,
-# written out so they cannot drift with a library update, plus a seed and determinism flags.
-ablation_3_2:
-  feature_sets: [R, G, S, U, C, C-G, C-S, C-U]        # D2: ladder + leave-one-group-out
-  models: [rf, lgbm]
-  targets: primary                                     # 3 primary targets, direct form
-  protocols: [grouped, loco]                           # LOCO reported only, never used to select (D3)
-  lgbm_params: {n_estimators: 100, learning_rate: 0.1, num_leaves: 31, max_depth: -1, min_child_samples: 20,
-                subsample: 1.0, colsample_bytree: 1.0, reg_alpha: 0.0, reg_lambda: 0.0,
-                random_state: 42, n_jobs: -1, deterministic: true, force_col_wise: true, verbose: -1}
-  selection:                                           # D3 + D4
-    score: mean_grouped_design_skill_over_primary_targets_and_models
-    tie_skill: 0.005
-    tie_break: fewest_features
-
-# ── Added 5 Nov 2026 (Sub-task 3.3, claude/Phase3.3_Execution_Plan.md Rev 1.1, E1-E6 agreed 5 Nov),
-# BEFORE any 3.3 run. Nothing above this line was changed. Model benchmark and tuning (M4, M5, M10).
-benchmark_3_3:
-  feature_set: C-G                                     # 3.2 winner (63 features)
-  reference_set: R                                     # untuned reference rows (E2)
-  models: [rf, xgb, lgbm, gpr, mlp]
-  targets: primary                                     # direct form only (E1); secondary in run D
-  defaults:                                            # untuned settings (E2); written out, cannot drift
-    rf: reference_2_8                                  # = reference_2_8.rf_params (the 2.8/S0 forest)
-    lgbm: ablation_3_2                                 # = ablation_3_2.lgbm_params (LightGBM 4.7.0 defaults)
-    xgb: {n_estimators: 100, learning_rate: 0.3, max_depth: 6, min_child_weight: 1.0, subsample: 1.0,
-          colsample_bytree: 1.0, reg_lambda: 1.0, reg_alpha: 0.0, tree_method: hist, max_bin: 256,
-          random_state: 42, n_jobs: -1}                # XGBoost 3.4.1 library defaults
-    gpr: {nu: 2.5, length_scale_init: 1.0, length_scale_bounds: [0.01, 1000.0], constant_init: 1.0,
-          constant_bounds: [0.001, 1000.0], noise_init: 0.01, noise_bounds: [1.0e-6, 10.0],
-          normalize_y: true, n_restarts_optimizer: 0, random_state: 42, top_k: null}   # E5
-    mlp: {n_layers: 3, width: 128, dropout: 0.0, lr: 1.0e-3, weight_decay: 1.0e-4, batch_size: 128}
-  mlp_fixed: {activation: silu, optimizer: adamw, max_epochs: 1000, patience: 50, val_fraction: 0.10,
-              device: cpu, seed: 42, targets: all}      # E6: one multi-output net over all 10 targets
-  fixed:                                               # always set, tuned or not
-    rf: {n_jobs: -1, random_state: 42}
-    lgbm: {random_state: 42, n_jobs: -1, deterministic: true, force_col_wise: true, verbose: -1, subsample_freq: 1}
-    xgb: {tree_method: hist, random_state: 42, n_jobs: -1}
-  tuning:                                              # M5
-    sampler: tpe
-    seed: 42
-    n_startup_trials: 10
-    pruning: false                                     # every trial is a full 5-fold CV (equal budgets)
-    trials: {rf: 60, xgb: 60, lgbm: 60, mlp: 30, gpr: 0}   # gpr: marginal likelihood instead (E5)
-    objective: grouped_cv_rmse_on_scored_rows           # heating climates for heating targets
-    mlp_objective: mean_primary_rmse_over_sd            # E6: mean of RMSE / SD(y) over the 3 primary targets
-  search_spaces:                                       # int/float: [low, high], log; categorical: choices
-    rf:
-      n_estimators: {type: fixed, value: 500}
-      max_features: {type: float, low: 0.1, high: 1.0}
-      min_samples_leaf: {type: int, low: 1, high: 10}
-      max_depth: {type: categorical, choices: [null, 10, 15, 20, 30, 40]}
-      max_samples: {type: float, low: 0.5, high: 1.0}
-    lgbm:
-      n_estimators: {type: int, low: 100, high: 2000, log: true}
-      learning_rate: {type: float, low: 0.01, high: 0.2, log: true}
-      num_leaves: {type: int, low: 8, high: 128, log: true}
-      min_child_samples: {type: int, low: 5, high: 60}
-      subsample: {type: float, low: 0.5, high: 1.0}
-      colsample_bytree: {type: float, low: 0.3, high: 1.0}
-      reg_alpha: {type: float, low: 1.0e-8, high: 10.0, log: true}
-      reg_lambda: {type: float, low: 1.0e-8, high: 10.0, log: true}
-    xgb:
-      n_estimators: {type: int, low: 100, high: 2000, log: true}
-      learning_rate: {type: float, low: 0.01, high: 0.2, log: true}
-      max_depth: {type: int, low: 3, high: 10}
-      min_child_weight: {type: float, low: 1.0, high: 20.0, log: true}
-      subsample: {type: float, low: 0.5, high: 1.0}
-      colsample_bytree: {type: float, low: 0.3, high: 1.0}
-      reg_alpha: {type: float, low: 1.0e-8, high: 10.0, log: true}
-      reg_lambda: {type: float, low: 1.0e-8, high: 10.0, log: true}
-    mlp:
-      n_layers: {type: int, low: 2, high: 4}
-      width: {type: categorical, choices: [64, 128, 256, 512]}
-      dropout: {type: float, low: 0.0, high: 0.3}
-      lr: {type: float, low: 1.0e-4, high: 3.0e-3, log: true}
-      weight_decay: {type: float, low: 1.0e-6, high: 1.0e-2, log: true}
-      batch_size: {type: categorical, choices: [64, 128, 256]}
-  fresh_fold_seed: 7                                   # E4: tuned params re-scored once on GroupKFold(5, seed 7)
-  gpr_fallback: {max_fit_minutes: 10, top_k: 15, ranker: lgbm_gain_in_training_fold}   # E5
-  d5:                                                  # E3, applied after the untuned grid, before tuning
-    models: [xgb, gpr, mlp]
-    score: mean_untuned_grouped_design_skill_over_primary_targets
-    rule: feature_set_must_score_higher_than_reference_set
-  secondary:
-    models: [lgbm, best_other]
-    best_other_rule: highest_mean_tuned_primary_design_skill_excluding_lgbm
-  selection_status: {primary: provisional_until_3_4, secondary: final}   # E1; rule = selection (M10)
-
-# ── Added 7 Nov 2026 (after Sub-task 3.3 was complete), BEFORE any run that uses it. Nothing above
-# this line was changed. Sensitivity analysis requested by Ishan: the 3.3 grid measured feature gains
-# before tuning and tuning gains after features, so the two are confounded by order and by the skill
-# ceiling. Adding the missing cell (tuned on R) completes a 2 x 2 factorial {R, C-G} x {untuned, tuned}.
-# Same budgets, search spaces, sampler, objective and folds as benchmark_3_3. Reported only:
-# it does NOT change the 3.3 selection or any gate.
-sensitivity_3_3:
-  name: factorial_features_x_tuning
-  feature_set: R
-  models: [rf, xgb, lgbm, mlp]                         # GPR has no Optuna tuning (E5): its R cell = untuned
-  targets: primary
-  protocol: grouped                                    # seed-42 folds, as the RQ1 grid
-  budgets: benchmark_3_3.tuning.trials                 # 60 per target (rf, xgb, lgbm), 30 (mlp, one study)
-  relative_measure: share_of_remaining_error_removed   # (skill_after - skill_before) / (1 - skill_before)
-  selection_effect: none
-
-# ── Added 8 Nov 2026 (Sub-task 3.4, claude/Phase3.4_Execution_Plan.md Rev 1.3, F1-F6 agreed 7 Nov),
-# BEFORE any 3.4 run. Nothing above this line was changed. Climate generalisation (M6, M7, M10).
-# Constants of the target forms (HDD base 15 C, offset 50, 48.87 kWh/m2, setpoints 21/24 C, 50 % RH)
-# are the `target_forms` block above (frozen 30 Oct), used unchanged.
-climate_gen_3_4:
-  feature_set: C-G+I                                   # F1: C-G (63) + the 7 indices = 70 columns
-  base_feature_set: C-G
-  indices: [occ_enth_excess, occ_latent_excess, occ_band_dh, occ_cool_dh, occ_heat_dh, hdd15, hdd12]
-  index_definition:                                    # surrogate/climate_indices.py (step 1)
-    occupied_hours_ending: {mon_fri: [7, 22], sat: [7, 18], sun: none}   # year starts Sunday 1 Jan
-    room_reference: {temperature_c: 24, rh: 0.50, pressure: hourly_epw_station}
-    psychrometrics: ashrae_fundamentals_2017_ch1   # Hyland-Wexler saturation pressure; W from dew point
-    band: clip(24 - T, 0, 3)
-    degree_days: daily_mean_of_24_hourly_values      # as Phase 2.3
-    holdout_indices: final_test_only                 # London computed only in final_test.py (3.7)
-  models: [rf, xgb, lgbm, gpr, mlp]                    # F2: every family gets every form
-  forms:                                               # F2 / M6
-    heating_demand_kwh_m2: [direct, log1p, ratio]      # ratio = y / (HDD15 + 50)
-    cooling_demand_kwh_m2: [direct]
-    eui_kwh_m2: [direct, decomposed]
-    peak_heating_w_m2: {forms: [direct, ratio], models: [lgbm, mlp]}   # secondary
-  decomposed_eui:                                      # F3
-    identity: eui = 48.87 + heating + cooling + oa_level + oa_dev
-    heating_form: ratio
-    oa_level: {model: ols_with_intercept, x: [occ_enth_excess, occ_band_dh, occ_heat_dh],
-               y: per_climate_mean_oa_term, fitted_on: training_climates_of_each_fold}
-    oa_dev: {target: oa_term_minus_training_climate_mean, model: same_family_as_candidate,
-             params: family_tuned_eui_settings}
-  hyperparameters:                                     # F2: no re-tuning (E1)
-    source: surrogate/outputs/tuning/best_params.json  # 3.3 studies, tuned on C-G
-    rule: same_family_and_original_target              # heating forms -> heating settings, etc.
-    gpr: {params: benchmark_3_3.defaults.gpr, top_k: 15}   # E5 fallback, as 3.3
-    mlp: mlp__all                                      # the one 3.3 MLP study
-    tuned_on_feature_set: C-G                          # reused on C-G+I: documented simplification
-  mlp_outputs:                                         # F4: one network, 14 outputs
-    direct: all_10_targets
-    extra: [heating_ratio, heating_log1p, peak_heating_ratio, oa_dev]
-  protocols:
-    grouped: {folds: benchmark grouped folds, seed: 42}  # selection skill (M10 step 1)
-    loco: {folds: 10, group: climate_key}               # M10 step 2 + M7; reported per held-out climate
-  baseline_pool: 3.3 tuned C-G direct candidates (outputs/benchmark/tuned_table.csv)   # stay candidates
-  skew_check:                                          # F2: log1p "where skew > 1" (M6)
-    threshold: 1.0
-    statistic: pandas_skew_on_scored_rows              # heating climates for heating targets
-    model: lgbm
-    targets: secondary_only                            # heating already has log1p in the grid
-    enters_selection: false                            # reported only; secondary picks stay final (F6)
-  fix4:                                                # F5, conditional
-    trigger: selected_primary_candidate_loco_median_abs_bias_pct_gt
-    trigger_value: 5.0
-    drop_climate_inputs: [mean_dbt, latitude, mean_wind]   # none is used by a C-group feature
-    keep: [hdd18, cdd10, annual_ghi, mean_rh, 7_indices]
-    applies_to: the_triggering_selected_candidate_only
-    enters_selection: true
-  selection:                                           # F6: M10 (`selection` block) unchanged
-    pool: baseline_pool + grid + fix4
-    candidate_key: [model, feature_set, form]
-    primary: lowest_loco_mape_among_grouped_skill_ge_0.90
-    tie_break: lightgbm_candidate_with_best_value_within_margin
-    secondary_rechecked: [peak_heating_w_m2]           # highest grouped skill (secondary rule)
-    secondary_unchanged: final_3_3_picks               # all MLP direct
-    record_one_family: true                            # master plan §1 preference (Phase 5)
-  m7: m7_trigger                                       # block above, applied to the selected candidates
-  reporting:
-    climate_distance: {features: phase2_7_climate_inputs, scaling: zscore_over_10_training_climates,
-                       measure: euclidean_to_nearest_other_training_climate}
-    ranking_metrics: [spearman_median, bias_removed_r2, top_hit_mean]   # M2, as 3.3
-    gpr_selected_features_per_fold: true               # open item 5 (handoff §8)
-    save_oof: {grouped: true, loco: true}              # grouped OOF feeds 3.5
-
-# ── Added 9 Nov 2026, AFTER the final 3.4 selection and BEFORE this run (claude/Phase3.4_Execution_Plan.md
-# open item b, agreed by Ishan 9 Nov). Reported only: cannot change the 3.4 selection. Nothing above changed.
-sensitivity_3_4:
-  question: does the LightGBM ratio-form result depend on scale-dependent regularisation re-used from 3.3?
-  model: lgbm
-  candidates:                                          # (target, form) on C-G+I, same folds as the grid
-    - [heating_demand_kwh_m2, ratio]
-    - [peak_heating_w_m2, ratio]
-    - [eui_kwh_m2, decomposed]                         # its heating part in the scaled ratio form
-  scaling: {rule: z_scaled = z * s, s: sd_y_over_sd_z_on_training_rows_of_each_fold, ddof: 0,
-            inverse: z = output / s}
-  params: same_as_grid                                 # 3.3 tuned settings, unchanged (reg_alpha etc.)
-  protocols: [grouped, loco]
-  enters_selection: false
-
-# ── Added 10 Nov 2026 (Sub-task 3.5, claude/Phase3.5_Execution_Plan.md G1-G7, agreed by Ishan 10 Nov),
-# BEFORE any 3.5 run. Nothing above this line was changed. Read by surrogate/uncertainty.py (single source).
-uncertainty_3_5:
-  alpha: 0.10                                          # 90 % intervals (M8, gate S7)
-  levels: [0.50, 0.80, 0.90, 0.95]                     # reliability curve (G4, report only)
-  lower_bound: 0.0                                     # every target is >= 0
-  residuals: original_units_after_inverse_transform    # handoff §7
-  quantile: ceil((n+1)*level)-th_smallest_calibration_score   # finite-sample split conformal
-  interval_types:                                      # G1
-    standard: {calibration: grouped_oof, inner_group: design_id, used_for: training_climates}
-    new_site: {calibration: loco_oof, inner_group: climate_key, used_for: any_other_site}
-  method:                                              # G2
-    primary: normalised                                # yhat +/- q * sigma(x)
-    reference: plain                                   # yhat +/- q
-    difficulty_model:
-      model: lgbm
-      target: log(abs_residual + eps)
-      eps_fraction: 0.01                               # eps = 1 % of the median |r| of the calibration rows
-      inputs: C-G+I_plus_yhat                          # 70 columns + yhat
-      params: {n_estimators: 300, num_leaves: 15, learning_rate: 0.05, min_child_samples: 40,
-               random_state: 42, n_jobs: 1, deterministic: true, force_col_wise: true, verbose: -1}
-    inner_cross_fit: {logo_max_groups: 12, group_kfold_splits: 5, shuffle: true, seed: 42}
-    selection: {scheme: grouped, band: [0.85, 0.95], level: 0.90,
-                rule: normalised_unless_more_climates_outside_band_than_plain, tie: normalised}
-  nesting:                                             # G3
-    standard_grouped: {cal: grouped_oof, test: grouped_oof, outer: fold}
-    new_site_loco: {cal: loco_oof, test: loco_oof, outer: climate_key}
-    standard_in_loco: {cal: grouped_oof, test: loco_oof, outer: climate_key}   # reported: under-coverage
-    final_calibration: all_rows                        # objects saved in 3.8
-  scored_rows: {heating_targets: heating_climates, other_targets: all_climates}   # G4 (3.1 definition)
-  picks:                                               # final 3.4 / 3.3 selection; OOF sources
-    heating_demand_kwh_m2: {model: gpr, feature_set: C-G+I, form: log1p, source: climate_gen_grid}
-    cooling_demand_kwh_m2: {model: mlp, feature_set: C-G, form: direct, source: benchmark_tuned}
-    eui_kwh_m2: {model: xgb, feature_set: C-G+I, form: decomposed, source: climate_gen_grid}
-    peak_heating_w_m2: {model: mlp, feature_set: C-G+I, form: direct, source: climate_gen_grid}
-    peak_cooling_w_m2: {model: mlp, feature_set: C-G, form: direct, source: benchmark_secondary}
-    zone_cooling_core_kwh_m2: {model: mlp, feature_set: C-G, form: direct, source: benchmark_secondary}
-    zone_cooling_south_kwh_m2: {model: mlp, feature_set: C-G, form: direct, source: benchmark_secondary}
-    zone_cooling_east_kwh_m2: {model: mlp, feature_set: C-G, form: direct, source: benchmark_secondary}
-    zone_cooling_north_kwh_m2: {model: mlp, feature_set: C-G, form: direct, source: benchmark_secondary}
-    zone_cooling_west_kwh_m2: {model: mlp, feature_set: C-G, form: direct, source: benchmark_secondary}
-  gap_runs:                                            # plan §3
-    r1_mlp_cg_loco: {model: mlp, feature_set: C-G, scheme: loco, params: mlp__all, outputs: all_10_targets,
-                     check: {cooling_loco_mape_pct: 3.34, tolerance_points: 0.05}}
-    r2_gpr_heating_sd: {model: gpr, target: heating_demand_kwh_m2, feature_set: C-G+I, form: log1p, top_k: 15,
-                        schemes: [grouped, loco], return_std: true, check: {mean_equals_saved_yhat_rel: 1.0e-6}}
-  gpr_comparison:                                      # G5 (heating only)
-    native: expm1(mu +/- z*sd)                         # sd includes the white-noise term
-    hybrid: {scale: given, sigma: exp(mu)*sd}          # delta method, original units
-    deploy_rule: {use: hybrid_if, max_width_ratio: 0.90, all_heating_climates_in_band: true, scheme: grouped,
-                  otherwise: normalised_conformal}
-  domain:
-    design:                                            # G6
-      bounds: simulation/config/design_space.yaml
-      tolerance: half_last_decimal
-      integer: [n_floors]
-      api_default: strict                              # 3.8: refuse; strict=False -> flag, no interval guarantee
-    climate:                                           # G7
-      distance: {features: phase2_7_climate_inputs, scaling: zscore_over_10_training_climates, ddof: 0,
-                 measure: euclidean_to_nearest_training_climate}
-      range_check: phase2_7_climate_inputs_plus_7_indices
-      d_max: max_nearest_neighbour_distance_among_training_climates   # 3.559 (phoenix)
-      training_tolerance: 1.0e-6
-      levels: {training: distance_below_tolerance, new: distance_le_d_max_and_all_in_range,
-               extrapolation: otherwise}
-      holdout: final_test_only                         # London checked only in final_test.py (3.7)
-
-# ── Added 14 Nov 2026 (Sub-task 3.6, claude/Phase3.6_Execution_Plan.md H1-H8, agreed by Ishan 14 Nov),
-# BEFORE any 3.6 run. Nothing above this line was changed. Read by surrogate/explain.py (single source).
-explain_3_6:
-  final_models:                                        # H1: fitted once, here; 3.7 tests these files
-    fit_rows: all_training_rows                        # 3,000 (holdout never read)
-    picks: uncertainty_3_5.picks                       # same final model per target (3.3 / 3.4 selection)
-    objects:                                           # one fitted object can serve several targets
-      gpr_heating: {model: gpr, feature_set: C-G+I, form: log1p, top_k: 15}
-      xgb_eui: {model: xgb, feature_set: C-G+I, form: decomposed}
-      mlp_cg: {model: mlp, feature_set: C-G, form: direct, params: mlp__all}
-      mlp_physics: {model: mlp, feature_set: C-G+I, form: direct, params: mlp__all, net: MLPPhysics}
-    params: same_as_cv                                 # best_params.json / gpr defaults + top_k (no re-tuning)
-    store: {dir: surrogate/outputs/models, format: pickle, manifest: manifest.json, hash: sha256}
-    predict_chunk_rows: 10000
-  oat:                                                 # H5, gate S5
-    samples: simulation/sampling/samples_oat.csv
-    results: simulation/outputs/oat/results.csv        # re-parsed 14 Nov 2026 (step 1)
-    climates: [colombo, minneapolis]
-    duplicate_of_base: drop                            # orientation__hi = base (K2)
-    heating_targets: heating_climates_only             # handoff §4
-    counted_if_abs_delta_ep_gt_share_of_base: 0.02
-    strong_set:                                        # all counted deltas here must be sign-correct
-      glazing_shgc: [heating_demand_kwh_m2, cooling_demand_kwh_m2, eui_kwh_m2]
-      glazing_u: [heating_demand_kwh_m2, cooling_demand_kwh_m2, eui_kwh_m2]
-      wwr_north: [heating_demand_kwh_m2, cooling_demand_kwh_m2, eui_kwh_m2, zone_cooling_north_kwh_m2]
-      wwr_east: [heating_demand_kwh_m2, cooling_demand_kwh_m2, eui_kwh_m2, zone_cooling_east_kwh_m2]
-      wwr_south: [heating_demand_kwh_m2, cooling_demand_kwh_m2, eui_kwh_m2, zone_cooling_south_kwh_m2]
-      wwr_west: [heating_demand_kwh_m2, cooling_demand_kwh_m2, eui_kwh_m2, zone_cooling_west_kwh_m2]
-    min_share_sign_correct: 0.90
-    zero_response_rel: 1.0e-6                          # |surrogate delta| <= this x |surrogate base|
-  sweeps:                                              # H6, gate S6
-    designs_per_climate: 200                           # random training designs, per climate
-    seed: 42
-    n_points: 21                                       # evenly spaced, design_space.yaml bounds
-    expectations:                                      # [input, target, direction, climates]
-      - [glazing_shgc, cooling_demand_kwh_m2, up, all]
-      - [glazing_shgc, heating_demand_kwh_m2, down, heating]
-      - [glazing_u, heating_demand_kwh_m2, up, heating]
-      - [wwr_north, zone_cooling_north_kwh_m2, up, all]
-      - [wwr_east, zone_cooling_east_kwh_m2, up, all]
-      - [wwr_south, zone_cooling_south_kwh_m2, up, all]
-      - [wwr_west, zone_cooling_west_kwh_m2, up, all]
-    reversal_size: largest_move_against_expected_direction   # up: max over i<j of y_i - y_j
-    threshold: pooled_grouped_cv_rmse_of_pick              # saved OOF of the pick, scored rows, original units
-    max_share_reversing: 0.01                              # per (input, target), pooled over climates
-    adjudication: {when: share_gt_max, max_designs: 20, points: 5, batch: sweep_check,
-                   generator_and_runner: phase2_unchanged, physics_if_energyplus_also_reverses: true}
-  zone_sum:                                            # H8, report only
-    perimeter_depth_m: 4.57
-    zone_area: {north_south: d*(L-d), east_west: d*(W-d), core: (L-2d)*(W-2d)}
-    gap: (sum(zone_area*zone_cooling)/floor_area - cooling)/cooling
-    min_cooling_kwh_m2: 1.0
-    sources: [energyplus_training_rows, grouped_oof_of_picks, final_models_new_designs]
-    new_designs: {per_climate: 200, sampler: scipy_lhs, seed: 42, n_floors: floor_of_uniform_1_6}
-  shap:                                                # H2 / H3
-    explainer: shap.PermutationExplainer
-    masker: independent_background
-    max_evals: 500
-    seed: 42
-    rows_per_climate: 100                              # stratified random training rows, seed 42
-    background: {overall: 100, per_climate: 50}        # random training rows (overall: across climates)
-    heating_targets: heating_climates_only             # rows and background (handoff §4)
-    views:
-      overall: {players: 21_design_inputs_plus_one_climate_block}   # block = 7 climate inputs + 7 indices
-      per_climate: {players: 21_design_inputs, climate: fixed}
-    units: original_after_inverse_transform
-    additivity_rel_tol: 1.0e-4                         # base + sum(SHAP) = prediction; 1e-4 (not 1e-6): the MLPs
-                                                       # compute in float32 (~1e-7 per evaluation, summed over ~500
-                                                       # evaluations). Changed 14 Nov 2026 after the Mac dev run,
-                                                       # before any official 3.6 run (gap seen: 1.05e-6).
-    groups: eda_lib.FEATURE_GROUPS                     # as 2.8; climate = the one block in the overall view
-    compare_2_8:
-      groups_by_climate: per_climate_view_vs_shap_group_share_by_climate
-      spearman_design_inputs: overall_view_mean_abs_vs_shap_importance   # 21 design inputs
-      top_k: 5
-    runtime_guard: {probe_rows: 10, max_hours_per_object_view: 2.0,
-                    fallback: {rows_per_climate: 50, background_overall: 50, background_per_climate: 50},
-                    applies_to: all_objects_and_views}
-    phase5_timing: {view: per_climate, background: 50, designs: 5, all_10_targets: true}
-
-# ── Added 15 Nov 2026 (Sub-task 3.6 step 6, H6 adjudication details), after the official sweeps flagged
-# wwr_north / wwr_south / wwr_west (S6 WARN) and BEFORE any EnergyPlus adjudication run.
-# Nothing above this line was changed. Read by surrogate/explain.py (stage adjudicate).
-explain_3_6_adjudication:
-  pairs: flagged_by_official_sweeps                  # (input, target) with share_reversing > 1 %
-  designs_per_pair: 20                               # random among that pair's reversing designs
-  seed: 42
-  grid_points: [0, 5, 10, 15, 20]                    # indices on the 21-point sweep: min, 25 %, 50 %, 75 %, max
-  batch: sweep_check                                 # simulation/sampling/samples_sweep_check.csv -> simulation/outputs/sweep_check/
-  generator_runner_parser: phase2_unchanged          # build_idf, batch_runner.py, output_parser.py as frozen in Phase 2
-  values: design_space_rounding                      # sampling.transform.DesignSpace.from_values (VT = SHGC)
-  compare_on: same_rounded_designs                   # surrogate re-predicted on exactly what EnergyPlus received
-  confirmed_by_energyplus_if: energyplus_reversal_gt_cv_rmse   # same reversal size and threshold as the sweep
-  otherwise: model_error                             # incl. reversals the 5 points cannot show (conservative)
-  adjusted_share: observed_share_x_share_not_confirmed
-  s6_after_adjudication: WARN_if_adjusted_share_gt_max_share_reversing_for_any_pair   # 1 %
-  interval: wilson_95_on_confirmed_share             # report only
-
-# ── Added 17 Nov 2026 (Sub-task 3.7, claude/Phase3.7_Execution_Plan.md I1-I6, agreed 17 Nov 2026),
-# BEFORE any 3.7 run and before the holdout was read. Nothing above this line was changed.
-# Read by surrogate/final_test.py and surrogate/timing.py.
-final_test_3_7:
-  models: explain_3_6.final_models                   # the files fitted in 3.6, loaded with SHA-256 check (no refit)
-  write_once:                                        # I1
-    out_dir: surrogate/outputs/final_test
-    lock_file: RUN_STARTED                           # created before the holdout is read; never removed by code
-    result_file: final_test_result.json
-    requires: [confirm_flag, clean_git_tree, config_block_present]
-    clean_tree_paths: [surrogate, simulation]        # no modified tracked files here (untracked allowed)
-  holdout:
-    loader: eda_lib.load_split                       # sha256-verified Phase 2 loader, checked against dataset_sha256.holdout
-    in_distribution: {design_set: holdout, rows: 300, per_climate: 30}
-    london: {design_set: anchor, rows: 100, climate_key: london}
-    london_indices: climate_indices.indices_for_key(london, allow_holdout=True)   # only here
-    london_heating_scored: true                      # London is scored as a heating climate (median reported)
-  intervals:                                         # I2 - fitted from training out-of-fold rows only
-    method: uncertainty_3_5.selection                # deployed method per target (all "lgbm" = scaled conformal)
-    calibration: {standard: [grouped, design_id], new_site: [loco, climate_key]}   # same calls as U.final_quantiles
-    must_reproduce: outputs/uncertainty/selection.json final_quantiles   # |dq| <= 1e-9, else stop
-    store: {dir: surrogate/outputs/models, file: intervals.pkl, manifest: intervals_manifest.json, hash: sha256}
-    in_distribution_rows: standard                   # gate S7 (binding)
-    london_rows: new_site                            # report; standard also shown for comparison
-    levels: uncertainty_3_5.levels                   # 0.5, 0.8, 0.9, 0.95 (reliability, report)
-  variants:                                          # I3 - both scored in the same single run
-    primary: uncertainty_3_5.picks                   # GPR heating, XGB EUI, MLPs
-    all_mlp:                                         # reported only; NOT used to choose (decided in 3.8 on handoff §7 evidence)
-      heating_demand_kwh_m2: {object: mlp_physics, form: ratio}
-      eui_kwh_m2: {object: mlp_physics, form: decomposed}
-      others: same_as_primary                        # already MLP
-  s3:                                                # I4 - reference = grouped-CV OOF of the same model, same metric code
-    targets: primary                                 # FAIL-level on the 3 primary targets
-    reference: grouped_cv_oof_of_the_variant         # uncertainty.pick_oof (primary) / climate_gen grid rows (all_mlp)
-    design_skill_min: 0.88
-    pooled_r2_max_drop: 0.03
-    secondary_report: {design_skill_min: 0.85}       # secondary targets: same table, flag only (no gate effect)
-    heating_targets: heating_climates_only           # the 7 training heating climates
-  s4:                                                # I5 - London, WARN-level
-    metrics: [bias_pct, mape_pct, mae, rmse, r2, r2_bias_removed, spearman, top_hit]
-    mape_max_pct: {cooling_demand_kwh_m2: 10, eui_kwh_m2: 10, heating_demand_kwh_m2: 25}
-    spearman_min: 0.90                               # each primary target, within London
-  s7:
-    level: 0.90
-    targets: all                                     # all 10 targets, scored rows (heating: heating climates)
-    coverage_band: [0.85, 0.95]
-  dev:                                               # code check only, never a result
-    in_distribution_per_climate: 30                  # training designs posing as the holdout (seed below)
-    new_site_climate: san_francisco                  # training climate posing as London (EPW path, new-site intervals)
-    seed: 42
-  timing:                                            # I6 - never reads the holdout
-    designs_from: training_rows                      # raw 28 inputs, cycled / resampled (seed below)
-    seed: 42
-    warmup_calls: 3
-    single_calls: 500                                # one design per call, raw inputs -> all 10 targets
-    batch_sizes: [10000, 100000]
-    batch_repeats: 5                                 # median reported
-    with_intervals: report_only                      # S8 is judged on point predictions
-    variants: [primary, all_mlp]                     # S8 judged on primary
-    s8: {single_statistic: median, batch_size_for_gate: 100000}
-    energyplus_s_per_run: {single: 16.7, campaign_throughput: 2.3}   # Phase 2 (master plan §2.3)
-    torch_threads: 1
-  prior_gate:                                        # recorded results (handoff §1), for the Phase 4 decision
-    S0: PASS
-    S1: PASS
-    S2: PASS
-    S5: PASS
-    S6: OK_after_adjudication                        # WARN -> adjusted shares 0.27-0.71 % <= 1 %
-
-# ── Added 18 Nov 2026 (Sub-task 3.8, claude/Phase3.8_Execution_Plan.md J1-J7, agreed 18 Nov 2026),
-# BEFORE any 3.8 run. Nothing above this line was changed (prefix MD5 e5487b73...).
-# Read by surrogate/registry.py. No refit and no choice uses holdout or London numbers (3.7 I1).
-registry_3_8:
-  deployed:                                          # J1 = option A: the tested mixed set (M10 picks, 3.4)
-    variant: primary                                 # final_test_3_7.variants.primary; all-MLP = reported alternative only
-    models: explain_3_6.final_models                 # same fitted objects, SHA-256 checked against models/manifest.json
-    target_object: from_models_manifest              # heating gpr_heating, EUI xgb_eui, peak heating mlp_physics, others mlp_cg
-  storage:                                           # J2
-    gpr_slim:
-      source: gpr_heating.pkl                        # 3.6 file, kept unchanged as the archived artefact
-      file: gpr_heating_slim.pkl                     # same object, gp_.L_ removed (only used for the GPR's own SD)
-      return_std: refuse                             # deployed intervals are conformal (3.5 G5)
-      equality_rel_tol: 1.0e-12                      # slim vs full predictions
-      equality_rows: [training_all, lhs_500, non_training_site]
-      lhs_seed: 42
-      tracked_in_git: true
-    mlp_format: torch_cpu_pickle                     # no ONNX (future work)
-    manifest: registry.json                          # in surrogate/outputs/models
-  intervals:                                         # J3 = option A
-    method: uncertainty_3_5.selection                # scaled conformal for both types, all 10 targets (unchanged)
-    file: final_test_3_7.intervals.store             # intervals.pkl fitted in 3.7, SHA-256 checked
-    levels: [0.5, 0.8, 0.9, 0.95]
-    default_level: 0.9
-    type_by_climate_level: {training: standard, new: new_site, extrapolation: new_site}
-    clip_lower: 0.0
-  domain:                                            # J4: 3.5 G7 levels unchanged
-    levels: [training, new, extrapolation]
-    d_max: 3.559                                     # stored and restored explicitly (from_dict fix)
-    d_max_tol: 0.001                                 # must equal the recomputed 10-climate value within this
-    strict_default: true                             # 3.5 G6: refuse designs outside design_space.yaml
-    readable_names:                                  # shown in warnings instead of column names
-      hdd18: heating degree-days (base 18 °C)
-      cdd10: cooling degree-days (base 10 °C)
-      annual_ghi: annual solar radiation
-      mean_dbt: mean outdoor air temperature
-      mean_rh: mean relative humidity
-      latitude: latitude
-      mean_wind: mean wind speed
-      occ_enth_excess: humid heat during office hours
-      occ_latent_excess: outdoor moisture during office hours
-      occ_band_dh: mild hours (21-24 °C) during office hours
-      occ_cool_dh: hot hours (above 24 °C) during office hours
-      occ_heat_dh: cold hours (below 21 °C) during office hours
-      hdd15: heating degree-days (base 15 °C)
-      hdd12: heating degree-days (base 12 °C)
-  prediction:                                        # J5, J6
-    path: shared_features_per_chunk                  # = final_test.predict_variant; registry must not import final_test
-    one_site_per_call: true
-    site_sources: [training_key, epw_file, explicit_values]
-    epw_default_ashrae_zone: unknown                 # metadata only; not a model input
-    torch_threads: 1                                 # boosting libraries imported before torch (handoff §2.4)
-    equality_with_3_7_path: {exact_rel_tol: 1.0e-12, mlp_rel_tol: 1.0e-5}   # GPR/XGB exact; MLP float32
-  messages:                                          # J7, shown by Phase 5 as written; no internal codes
-    version: 1
-    training: >-
-      This site is one of the 10 climates the model was trained on. Each range shows where the
-      full EnergyPlus result is expected to fall 9 times out of 10.
-    new: >-
-      This is a new site, similar to the training climates (nearest: {nearest}). Predictions are
-      less certain than for a training climate, so the ranges are wider.
-    extrapolation: >-
-      This site is outside the model's experience (nearest training climate: {nearest}; outside
-      the training range for: {inputs}). Absolute values may be off by 15 % or more - in a test on
-      an unseen cool, low-sun site, cooling was over-predicted by about 14 % and heating
-      under-predicted by about 16 % - but the ranking of designs stayed reliable. Use the results
-      to compare designs, and confirm the chosen design with an EnergyPlus simulation.
-    heating_note: >-
-      Heating predictions hardly respond to shading devices or thermal mass (their simulated effect
-      on heating is below 2 %). Judge shading through cooling and total energy use.
-    design_refused: "{input} = {value} is outside the allowed range {min}-{max}."
-  acceptance:                                        # --stage check (Mac, official); regression of 3.7, no new gate
-    timing: final_test_3_7.timing                    # same protocol (seed, warm-up, 500 single calls, 10^4/10^5 batches)
-    single_max_ms: 50                                # S8 thresholds
-    batch_min_per_s: 10000
-    with_intervals: report_only
-  dev:
-    out_dir: surrogate/outputs/registry_dev          # git-ignored; never a result
+gate:                                # G-E (3T1-D6): NO-GO on any FAIL, REVIEW on any WARN, else GO
+  S0: {check: "RF of 2T.7 reproduced through the surrogate code", tolerance: 0.002, severity: FAIL, step: "3T.1"}
+  S1: {check: "primary, grouped CV, final picks", design_skill_min: 0.90, severity: FAIL, step: "3T.3-3T.4",
+       note: "pooled R2 reported, no mark (3T1-D6)"}
+  S1c: {check: "cooler stations, primary, grouped CV", within_station_r2_min: 0.80, stations_from: station_groups.cool,
+        severity: WARN, step: "3T.3-3T.4"}
+  S2: {check: "secondary, grouped CV", design_skill_min: 0.85, severity: WARN, step: "3T.3"}
+  S3: {check: "new designs at training stations (holdout_id) vs CV", design_skill_min: 0.88,
+       pooled_r2_max_drop: 0.03, severity: FAIL, step: "3T.7"}
+  S4: {check: "held-out stations (holdout_ood + holdout_both)", cooling_eui_mape_max_pct: 10, peak_mape_max_pct: 15,
+       spearman_min: 0.90, severity: WARN, step: "3T.7"}
+  S5: {check: "OAT sign agreement (2T.5 runs)", strong_params_all_correct: true, share_sign_correct_min: 0.90,
+       min_abs_delta_pct: 2, severity: FAIL, step: "3T.6"}
+  S6: {check: "monotonic sweeps", max_share_reversals: 0.01, severity: WARN, step: "3T.6"}
+  S7: {check: "conformal 90 % coverage, holdout", coverage_min: 0.85, coverage_max: 0.95, severity: WARN, step: "3T.7"}
+  S8: {check: "speed on a rested Mac", single_design_ms_max: 50, batch_designs_per_s_min: 10000, severity: FAIL,
+       step: "3T.7"}

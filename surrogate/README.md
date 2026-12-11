@@ -8,6 +8,22 @@ Reads Phase 2 artefacts read-only through `paths.py`; all outputs go to `surroga
 Status: Sub-tasks 3.1–3.7 complete; 3.8 (packaging) in progress — the deployed surrogate is
 `registry.py` (plan `claude/Phase3.8_Execution_Plan.md`, decisions J1–J7).
 
+## Study 2 (Sri Lankan offices) — current
+
+**Since 11 Dec 2026 (step 3T.1) this folder works on the Study 2 dataset** (4,000 training runs at
+10 Sri Lankan stations, 35 inputs, 9 targets: total cooling, EUI and peak cooling primary; lighting and
+five zone-group cooling secondary; heating is a diagnostic, not a target). Plans:
+`claude/Study2_Execution_Plan.md` §6 and `claude/Phase3T.<n>_Execution_Plan.md`.
+
+- `config.yaml` is the **Study 2** protocol and gate G-E (decisions 3T1-D1…D6), append-only. The Study 1
+  file is in git at tag `study1-final` (local copy `_archive/config_study1.yaml`, git-ignored).
+- Working for Study 2: `config.py`, `cv.py`, `metrics.py` (station groups: "cool" = EEBC zones mixed +
+  upland; Nuwara Eliya leave-one-out fold reported as extrapolation), `s0_check.py`, `tests/test_cv.py`.
+- Every other module and test suite below is still **Study 1** and is rebuilt in its own 3T step
+  (features/ablation/climate indices 3T.2, models/tune/benchmark 3T.3, climate_gen 3T.4, uncertainty
+  3T.5, explain 3T.6, final_test/timing 3T.7, registry 3T.8). Their suites fail until then; the usage
+  text below describes the Study 1 API and is kept as the contract for 3T.8.
+
 ## How to use the surrogate
 
 Phase 4 (optimiser) and Phase 5 (web service) use **only** `surrogate.registry`. Demo with outputs:

@@ -1,7 +1,7 @@
 """
-config.py - loads surrogate/config.yaml (the frozen Phase 3 protocol and gate).
+config.py - loads surrogate/config.yaml (the frozen Study 2 protocol and gate G-E, 3T.1).
 
-    from surrogate.config import CONFIG
+    from surrogate.config import CONFIG, PRIMARY_TARGETS, COOL_STATIONS
     CONFIG["protocol"]["seed"]   # 42
 """
 
@@ -19,7 +19,18 @@ def load_config(path: Path = CONFIG_PATH) -> dict:
 
 
 CONFIG = load_config()
+STUDY: int = CONFIG["study"]
 PRIMARY_TARGETS: list[str] = CONFIG["targets"]["primary"]
 SECONDARY_TARGETS: list[str] = CONFIG["targets"]["secondary"]
 ALL_TARGETS: list[str] = PRIMARY_TARGETS + SECONDARY_TARGETS
 SEED: int = CONFIG["protocol"]["seed"]
+
+# 3T1-D3: station groups by EEBC 2021 climate zone ("cool" = mixed + upland, "warm" = warm-dry + warm-humid)
+STATION_GROUPS: dict[str, list[str]] = {g: list(v["stations"]) for g, v in CONFIG["station_groups"].items()
+                                        if isinstance(v, dict)}
+STATION_GROUP_ZONES: dict[str, list[str]] = {g: list(v["zones"]) for g, v in CONFIG["station_groups"].items()
+                                             if isinstance(v, dict)}
+COOL_STATIONS: list[str] = STATION_GROUPS["cool"]
+
+# 3T1-D4: stations whose leave-one-station-out fold is an extrapolation (reported separately)
+EXTRAPOLATION_STATIONS: list[str] = list(CONFIG["protocol"]["loco"]["extrapolation_stations"])

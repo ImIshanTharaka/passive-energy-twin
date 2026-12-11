@@ -1,29 +1,30 @@
 """
-cv.py - model-agnostic cross-validation harness for Phase 3 (plan M1, §4.2).
+cv.py - model-agnostic cross-validation harness (Study 1 3.1, re-used for Study 2 in 3T.1).
 
 Two protocols on the TRAINING split only:
-    grouped_folds(df)  development: GroupKFold(5, shuffle, seed 42) on design_id -
-                       the exact folds of Sub-task 2.8, so every number is comparable.
-    loco_folds(df)     diagnostic: leave-one-climate-out (10 folds), never used for tuning.
+    grouped_folds(df)  development: GroupKFold(5, shuffle, seed 42) on design_id - the exact folds of
+                       the 2T.7 baseline (eda_lib.grouped_folds), so every number is comparable.
+    loco_folds(df)     diagnostic: leave one station out (10 folds), never used for tuning. The
+                       Nuwara Eliya fold is an extrapolation (cold edge) and is summarised separately
+                       by metrics.loco_summary (3T1-D4).
 
     df, cols = load_training()
     oof = cross_val_predict(df, df[cols["inputs"]], targets, factory, grouped_folds(df), "grouped")
 
-Multi-output models (the MLP, Sub-task 3.3) use cross_val_predict_multi: one fit per fold for all
-targets, same folds, guards and output frame.
+Multi-output models (the MLP) use cross_val_predict_multi: one fit per fold for all targets, same
+folds, guards and output frame.
 
-`factory(target)` returns a fresh, unfitted estimator with fit(X, y) and predict(X), so any
-model family (RF, XGBoost, LightGBM, GPR, MLP, a target-transform wrapper) runs through the same
-code. The output is one long frame of out-of-fold predictions (same columns as eda_lib, plus
-design_id and fit time), scored by surrogate.metrics.
+`factory(target)` returns a fresh, unfitted estimator with fit(X, y) and predict(X), so any model
+family (RF, XGBoost, LightGBM, GPR, MLP, a target-transform wrapper) runs through the same code.
+The output is one long frame of out-of-fold predictions, scored by surrogate.metrics.
 
-Fit context (added 8 Nov 2026, Sub-task 3.4): if a model's fit() accepts `context`, it receives
-the TRAINING rows of df for that fold (targets and metadata such as climate_key) - used by the
-decomposed EUI and the physics MLP (models.py). Test rows are never passed.
+Fit context: if a model's fit() accepts `context`, it receives the TRAINING rows of df for that fold
+(targets and metadata such as climate_key). Test rows are never passed.
 
-Guards (plan §8): every entry point refuses non-training rows (eda_lib.HoldoutLeakError);
-grouped folds never share a design_id; a LOCO fold never trains on its held-out climate;
-every row is predicted exactly once per target.
+Guards: every entry point refuses non-training rows (eda_lib.HoldoutLeakError; the holdout batches
+holdout_id, holdout_ood, holdout_both stay sealed until 3T.7); grouped folds never share a design_id;
+a LOCO fold never trains on its held-out station; every row is predicted exactly once per target.
+load_training() refuses a dataset whose hash, target roles or station zones differ from config.yaml.
 """
 
 from __future__ import annotations
@@ -37,7 +38,8 @@ import pandas as pd
 from sklearn.model_selection import GroupKFold
 
 from eda import eda_lib as L
-from surrogate.config import CONFIG
+from surrogate.config import (CONFIG, PRIMARY_TARGETS, SECONDARY_TARGETS, STATION_GROUP_ZONES,
+                              STATION_GROUPS)
 
 HoldoutLeakError = L.HoldoutLeakError
 ModelFactory = Callable[[str], object]   # target name -> unfitted estimator
@@ -45,7 +47,7 @@ ModelFactory = Callable[[str], object]   # target name -> unfitted estimator
 
 @dataclass(frozen=True)
 class Fold:
-    name: str               # "0".."4" for grouped CV, the held-out climate_key for LOCO
+    name: str               # "0".."4" for grouped CV, the held-out station (climate_key) for LOCO
     train: np.ndarray       # row positions (iloc)
     test: np.ndarray
 
@@ -53,13 +55,33 @@ class Fold:
 # ── data ──────────────────────────────────────────────────────────────────────
 
 def load_training() -> tuple[pd.DataFrame, dict]:
-    """Training split via the sha256-verified Phase 2 loader, checked against config.yaml."""
+    """Training split via the sha256-verified 2T.7 loader, checked against config.yaml.
+
+    Refuses: a different dataset hash; target roles that differ from the manifest (3T1-D2);
+    station groups that differ from the dataset's EEBC zones (3T1-D3); any non-training row.
+    """
     df, cols, sha = L.load_split("training")
     expected = CONFIG["dataset_sha256"]["training"]
     if sha != expected:
         raise RuntimeError(f"training sha256 {sha[:12]}... differs from config.yaml {expected[:12]}...")
+    if list(cols["primary_targets"]) != PRIMARY_TARGETS or list(cols["secondary_targets"]) != SECONDARY_TARGETS:
+        raise RuntimeError("config.yaml targets differ from the dataset manifest roles")
+    check_station_groups(df)
     L.require_training(df)
     return df, cols
+
+
+def check_station_groups(df: pd.DataFrame) -> None:
+    """Every station is in exactly one config group, and the group matches its EEBC zone (3T1-D3)."""
+    zone = df.groupby("climate_key")["eebc_zone"].agg(lambda z: sorted(set(z.astype(str))))
+    listed = [s for g in STATION_GROUPS.values() for s in g]
+    if sorted(listed) != sorted(zone.index.astype(str)) or len(set(listed)) != len(listed):
+        raise RuntimeError(f"station groups {sorted(listed)} do not partition the stations {sorted(zone.index)}")
+    for g, stations in STATION_GROUPS.items():
+        for s in stations:
+            z = zone[s]
+            if len(z) != 1 or z[0] not in STATION_GROUP_ZONES[g]:
+                raise RuntimeError(f"station {s} has EEBC zone {z}, not in group {g!r} zones {STATION_GROUP_ZONES[g]}")
 
 
 # ── folds ─────────────────────────────────────────────────────────────────────
@@ -75,7 +97,7 @@ def _check_partition(folds: list[Fold], n: int) -> None:
 
 def grouped_folds(df: pd.DataFrame, n_folds: int | None = None, seed: int | None = None,
                   group: str | None = None) -> list[Fold]:
-    """GroupKFold on design_id, identical to eda_lib.cv_grouped (2.8)."""
+    """GroupKFold on design_id, identical to eda_lib.grouped_folds / cv_grouped (2T.7)."""
     L.require_training(df)
     p = CONFIG["protocol"]["grouped_cv"]
     n_folds = n_folds or p["n_folds"]
@@ -92,7 +114,7 @@ def grouped_folds(df: pd.DataFrame, n_folds: int | None = None, seed: int | None
 
 
 def loco_folds(df: pd.DataFrame, group: str | None = None) -> list[Fold]:
-    """Leave-one-climate-out: one fold per climate, sorted by climate_key."""
+    """Leave one station out: one fold per station (fold name = climate_key), sorted by key."""
     L.require_training(df)
     climate = df[group or CONFIG["protocol"]["loco"]["group"]].astype(str).to_numpy()
     folds = []
@@ -100,7 +122,7 @@ def loco_folds(df: pd.DataFrame, group: str | None = None) -> list[Fold]:
         te = np.flatnonzero(climate == key)
         tr = np.flatnonzero(climate != key)
         if key in set(climate[tr]):
-            raise AssertionError(f"LOCO fold {key}: held-out climate present in training rows")
+            raise AssertionError(f"LOCO fold {key}: held-out station present in training rows")
         folds.append(Fold(key, tr, te))
     _check_partition(folds, len(df))
     return folds
