@@ -22,6 +22,7 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from climate.climate_features import load_climate_registry   # noqa: E402
 from dataset import assemble as A        # noqa: E402
 
 INPUTS = ["floor_area", "n_floors", "wwr_south"]
@@ -40,7 +41,8 @@ def _climate():
     for i, (k, role, ez, az, cdd) in enumerate(STATIONS):
         row = {"key": k, "role": role, "eebc_zone": ez, "ashrae_zone": az}
         row.update({f: float(i * 100 + j) for j, f in enumerate(CI)})
-        row["cdd10"] = cdd
+        row[A.WARMTH_INDEX] = cdd                  # hottest-first order and T2 follow the station warmth
+        row[A.LOAD_INDEX] = cdd * 10
         rows.append(row)
     return pd.DataFrame(rows)
 
@@ -128,14 +130,44 @@ def _status(b, cid):
 def check_column_order_and_roles():
     cols = A.column_order(INPUTS)
     assert cols[:7] == A.ID_COLUMNS + ["eebc_zone", "ashrae_zone"]
-    assert cols[7:10] == INPUTS and cols[10:22] == CI and cols[22:] == A.TARGET_NAMES
-    assert len(CI) == 12 and "hdd18" in CI and "mean_dew_point" in CI
+    assert cols[7:10] == INPUTS and cols[10:14] == CI and cols[14:] == A.TARGET_NAMES
+    assert CI == ["ac_enth_excess", "ac_cool_dh25", "ac_ghi", "ac_mean_wind"], "schema 3 climate inputs (3T2-D3)"
+    assert A.SCHEMA_VERSION == 3 and set(A.CLIMATE_UNITS) == set(CI)
     assert len(A.TARGET_NAMES) == 9 and A.PRIMARY_TARGETS == ["cooling_total_kwh_m2", "eui_kwh_m2",
                                                               "peak_cooling_w_m2"]
     assert len(A.SECONDARY_TARGETS) == 6 and "glazing_vt" not in cols
     assert not any("heat" in t for t in A.TARGET_NAMES), "heating is a diagnostic, not a target (2T3-D3)"
     r = A.roles(INPUTS)
     assert r["inputs"] == INPUTS + CI and r["group"] == "design_id"
+
+
+def check_climate_frame_and_indices():
+    """Schema 3 (3T2-D3): climate columns come from ac_indices; a station without indices is refused;
+    the AC-hour weights follow operation.yaml (2,586.5 h in 2026, Thursday start, holidays off)."""
+    class R:                                                     # minimal registry record
+        def __init__(self, role, ez, az):
+            self.role, self.eebc_zone = role, ez
+            self.features = type("F", (), {"ashrae_zone": az})()
+    reg = {"colombo": R("training", "warm-humid", "0A"), "badulla": R("holdout", "mixed", "2A")}
+    idx = pd.DataFrame({c: [1.0 + j, 2.0 + j] for j, c in enumerate(A.AC.INDEX_COLUMNS)},
+                       index=["colombo", "badulla"])
+    f = A.climate_frame(reg, idx)
+    assert list(f.columns) == ["key", "role", "eebc_zone", "ashrae_zone"] + CI
+    assert f.set_index("key").loc["badulla", "ac_cool_dh25"] == 3.0
+    try:
+        A.climate_frame(reg, idx.drop(index="badulla"))
+        raise AssertionError("station without indices accepted")
+    except A.AssemblyError:
+        pass
+    from idf_generator.operation.operation import load_operation
+    w = A.AC.ac_weights(load_operation(ROOT / A.OPERATION))
+    assert abs(w.sum() - 2586.5) < 1e-9 and set(np.unique(w)) <= {0.0, 0.5, 1.0}
+    day = w.reshape(365, 24)
+    assert day[0].sum() == 9.5, "Thu 1 Jan 2026: working day 08:00-17:30"
+    assert day[0, 7] == 0.0 and day[0, 8] == 1.0 and day[0, 16] == 1.0 and day[0, 17] == 0.5 and day[0, 18] == 0.0, \
+        "hour-ending weights: 07-08 off, 08-09 on, 17-18 half"
+    assert day[2].sum() == 0.0 and day[3].sum() == 0.0, "Sat 3 Jan (Poya holiday) and Sun 4 Jan: no AC"
+    assert day[9].sum() == 5.0, "Sat 10 Jan: half day 08:00-13:00"
 
 
 def check_clean_build_is_go():
@@ -153,7 +185,7 @@ def check_join_values():
     tr = b.data["training"].set_index("run_id")
     row = tr.loc["main_A001_nuwara_eliya"]
     assert row.eebc_zone == "upland" and row.ashrae_zone == "3A"
-    assert row.cdd10 == 3156.0 and row.cooling_total_kwh_m2 == 47.0 + 10 * row.wwr_south
+    assert row.ac_cool_dh25 == 3156.0 and row.cooling_total_kwh_m2 == 47.0 + 10 * row.wwr_south
     assert row.eui_kwh_m2 == row.cooling_total_kwh_m2 + 43.5
     assert "sys_heat_kwh_m2" not in tr.columns and "operation_sha256" not in tr.columns
 
@@ -361,8 +393,9 @@ def check_write_loader_batch_and_tampering():
     with tempfile.TemporaryDirectory() as tmp:
         out = Path(tmp)
         m = A.write_outputs(src, b, out)
-        assert m["gate"] == "GO" and m["columns"]["group"] == "design_id" and m["schema_version"] == 2
-        assert len(m["columns"]["inputs"]) == len(INPUTS) + 12 and m["target_roles"]["eui_kwh_m2"] == "primary"
+        assert m["gate"] == "GO" and m["columns"]["group"] == "design_id" and m["schema_version"] == 3
+        assert m["climate_indices"]["stations"]["colombo"]["ac_cool_dh25"] == 6527.0
+        assert len(m["columns"]["inputs"]) == len(INPUTS) + 4 and m["target_roles"]["eui_kwh_m2"] == "primary"
         assert m["operation_sha256"] == OP
         df, cols = A.load_dataset("training", out)
         assert list(df.columns) == cols["all"] and df.design_id.iloc[0] == "A001"
@@ -398,7 +431,13 @@ def check_end_to_end_on_campaign():
     assert not bad, bad
     tr, ho = b.data["training"], b.data["holdout"]
     assert len(tr) == 4000 and len(ho) == 560
-    assert tr.shape[1] == 5 + 2 + 23 + 12 + 9 == 51
+    assert tr.shape[1] == 5 + 2 + 23 + 4 + 9 == 43
+    # climate columns = a fresh computation from the EPWs and operation.yaml, constant per station
+    fresh = A.climate_indices(load_climate_registry(check_files=False), ROOT)[0]
+    for k, g in tr.groupby("climate_key"):
+        for c in A.CLIMATE_INPUTS:
+            assert g[c].nunique() == 1 and g[c].iloc[0] == fresh.loc[k, c], (k, c)
+    assert sum(f"climate/epw_files/{k}.epw" in src.file_hashes for k in fresh.index) == 13
     assert tr.groupby("climate_key").size().eq(400).all() and tr.climate_key.nunique() == 10
     assert ho.batch.value_counts().to_dict() == {"holdout_ood": 300, "holdout_id": 200, "holdout_both": 60}
     assert set(ho.loc[ho.batch != "holdout_id", "climate_key"]) == {"badulla", "kurunegala", "mannar"}
@@ -414,10 +453,10 @@ def check_end_to_end_on_campaign():
     with tempfile.TemporaryDirectory() as tmp:
         A.write_outputs(src, b, Path(tmp))
         df, cols = A.load_dataset("holdout", Path(tmp), batch="holdout_ood")
-        assert len(df) == 300 and len(cols["inputs"]) == 35 and len(cols["targets"]) == 9
+        assert len(df) == 300 and len(cols["inputs"]) == 27 and len(cols["targets"]) == 9
 
 
-ALL_CHECKS = [check_column_order_and_roles, check_clean_build_is_go, check_join_values, check_missing_result_fails,
+ALL_CHECKS = [check_column_order_and_roles, check_climate_frame_and_indices, check_clean_build_is_go, check_join_values, check_missing_result_fails,
               check_extra_and_duplicate_results_fail, check_failed_run_fails, check_provenance_fails,
               check_operation_fails, check_code_version_fails, check_campaign_gate_fails, check_leakage_fails,
               check_row_counts, check_input_bounds_fail, check_geometry_fails, check_bad_targets_fail,

@@ -40,7 +40,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from dataset.assemble import (CLIMATE_INPUTS, MANIFEST_NAME, OUT_DIR as DATASET_DIR,  # noqa: E402
-                              PRIMARY_TARGETS, SECONDARY_TARGETS, load_dataset)
+                              PRIMARY_TARGETS, SECONDARY_TARGETS, WARMTH_INDEX, load_dataset)
 
 DESIGN_SPACE = ROOT / "config" / "design_space.yaml"
 TRAINING_BATCH = "main"
@@ -112,8 +112,8 @@ def design_bounds(path: Path = DESIGN_SPACE) -> dict[str, dict]:
 
 
 def station_order(df: pd.DataFrame) -> list[str]:
-    """Stations hottest first (cdd10 descending), the order used in every table and figure."""
-    return list(df.groupby("climate_key")["cdd10"].first().sort_values(ascending=False).index.astype(str))
+    """Stations hottest first (AC-hour degree-hours above 25 °C, descending), the order of every table and figure."""
+    return list(df.groupby("climate_key")[WARMTH_INDEX].first().sort_values(ascending=False).index.astype(str))
 
 
 def stratified_sample(df: pd.DataFrame, per_station: int, seed: int = SEED) -> pd.DataFrame:
@@ -194,7 +194,7 @@ def input_target_spearman(df: pd.DataFrame, inputs: list[str], targets: list[str
 
 
 def climate_index_correlation(climate: pd.DataFrame, indices: list[str]) -> pd.DataFrame:
-    """Pearson r between candidate climate indices across stations (input to 3T.2 redundancy pruning)."""
+    """Pearson r between the climate input indices across stations (descriptive)."""
     return climate[indices].astype(float).corr()
 
 

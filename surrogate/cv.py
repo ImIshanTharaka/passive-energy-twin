@@ -38,8 +38,8 @@ import pandas as pd
 from sklearn.model_selection import GroupKFold
 
 from eda import eda_lib as L
-from surrogate.config import (CONFIG, PRIMARY_TARGETS, SECONDARY_TARGETS, STATION_GROUP_ZONES,
-                              STATION_GROUPS)
+from surrogate.config import (CONFIG, DATASET_SHA256, PRIMARY_TARGETS, SECONDARY_TARGETS,
+                              STATION_GROUP_ZONES, STATION_GROUPS)
 
 HoldoutLeakError = L.HoldoutLeakError
 ModelFactory = Callable[[str], object]   # target name -> unfitted estimator
@@ -61,7 +61,7 @@ def load_training() -> tuple[pd.DataFrame, dict]:
     station groups that differ from the dataset's EEBC zones (3T1-D3); any non-training row.
     """
     df, cols, sha = L.load_split("training")
-    expected = CONFIG["dataset_sha256"]["training"]
+    expected = DATASET_SHA256["training"]
     if sha != expected:
         raise RuntimeError(f"training sha256 {sha[:12]}... differs from config.yaml {expected[:12]}...")
     if list(cols["primary_targets"]) != PRIMARY_TARGETS or list(cols["secondary_targets"]) != SECONDARY_TARGETS:

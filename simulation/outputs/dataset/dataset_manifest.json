@@ -1,8 +1,8 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "study": 2,
   "generated_by": "dataset/assemble.py",
-  "created_utc": "2026-12-09T16:31:21Z",
+  "created_utc": "2026-12-14T13:45:36Z",
   "gate": "GO",
   "columns": {
     "id": [
@@ -42,18 +42,10 @@
       "orientation"
     ],
     "climate_inputs": [
-      "hdd18",
-      "cdd10",
-      "annual_ghi",
-      "mean_dbt",
-      "mean_rh",
-      "latitude",
-      "mean_wind",
-      "mean_dew_point",
-      "mean_daily_range",
-      "cdh24",
-      "cdh26",
-      "diffuse_fraction"
+      "ac_enth_excess",
+      "ac_cool_dh25",
+      "ac_ghi",
+      "ac_mean_wind"
     ],
     "inputs": [
       "floor_area",
@@ -79,18 +71,10 @@
       "overhang_depth_w",
       "sidefin_depth",
       "orientation",
-      "hdd18",
-      "cdd10",
-      "annual_ghi",
-      "mean_dbt",
-      "mean_rh",
-      "latitude",
-      "mean_wind",
-      "mean_dew_point",
-      "mean_daily_range",
-      "cdh24",
-      "cdh26",
-      "diffuse_fraction"
+      "ac_enth_excess",
+      "ac_cool_dh25",
+      "ac_ghi",
+      "ac_mean_wind"
     ],
     "targets": [
       "cooling_total_kwh_m2",
@@ -148,18 +132,10 @@
       "overhang_depth_w",
       "sidefin_depth",
       "orientation",
-      "hdd18",
-      "cdd10",
-      "annual_ghi",
-      "mean_dbt",
-      "mean_rh",
-      "latitude",
-      "mean_wind",
-      "mean_dew_point",
-      "mean_daily_range",
-      "cdh24",
-      "cdh26",
-      "diffuse_fraction",
+      "ac_enth_excess",
+      "ac_cool_dh25",
+      "ac_ghi",
+      "ac_mean_wind",
       "cooling_total_kwh_m2",
       "eui_kwh_m2",
       "peak_cooling_w_m2",
@@ -206,18 +182,10 @@
     "overhang_depth_w": "m",
     "sidefin_depth": "m",
     "orientation": "degrees",
-    "hdd18": "°C·day (base 18 °C)",
-    "cdd10": "°C·day (base 10 °C)",
-    "annual_ghi": "kWh/m²·yr",
-    "mean_dbt": "°C",
-    "mean_rh": "%",
-    "latitude": "° N",
-    "mean_wind": "m/s",
-    "mean_dew_point": "°C",
-    "mean_daily_range": "°C",
-    "cdh24": "°C·h (base 24 °C)",
-    "cdh26": "°C·h (base 26 °C)",
-    "diffuse_fraction": "fraction",
+    "ac_enth_excess": "kJ/kg·h (AC hours, above 25 °C / 55 % RH room air)",
+    "ac_cool_dh25": "°C·h (AC hours, base 25 °C)",
+    "ac_ghi": "kWh/m² (AC hours)",
+    "ac_mean_wind": "m/s (AC-hour mean)",
     "cooling_total_kwh_m2": "kWh/m²·yr",
     "eui_kwh_m2": "kWh/m²·yr",
     "peak_cooling_w_m2": "W/m²",
@@ -297,12 +265,12 @@
     "training": {
       "path": "dataset_training.csv",
       "rows": 4000,
-      "sha256": "806943b122be4fffb6740aaa32ec31eee352bceedb24d8001c9cf15f2e02b8ed"
+      "sha256": "b957100c7494fca6d9c2e78a268536b02906732dc3ed7998c2048413ee71c71e"
     },
     "holdout": {
       "path": "dataset_holdout.csv",
       "rows": 560,
-      "sha256": "3f69f2428b0310225c4389361033fca825c8274f1a2c7cb6d126420d55751af3"
+      "sha256": "ea9b2e1df9430ce231c93303a076493cd819c8e93be2618257215591b2cdf30a"
     },
     "diagnostics": {
       "path": "dataset_diagnostics.csv",
@@ -311,7 +279,124 @@
     }
   },
   "operation_sha256": "a760b023d7c9249e30866965c97e83ff76d951de8e6b96d8a01fd9c598ec5c11",
+  "climate_indices": {
+    "module": "climate/ac_indices.py",
+    "decision": "3T2-D1..D3",
+    "room_rh": 0.55,
+    "inputs": [
+      "ac_enth_excess",
+      "ac_cool_dh25",
+      "ac_ghi",
+      "ac_mean_wind"
+    ],
+    "stations": {
+      "badulla": {
+        "role": "holdout",
+        "ac_enth_excess": 25876.580033948034,
+        "ac_cool_dh25": 4045.55,
+        "ac_ghi": 1352.9915,
+        "ac_mean_wind": 1.2414073071718537
+      },
+      "batticaloa": {
+        "role": "training",
+        "ac_enth_excess": 68582.18976874897,
+        "ac_cool_dh25": 12950.849999999999,
+        "ac_ghi": 1448.4705,
+        "ac_mean_wind": 1.9632321670210708
+      },
+      "colombo": {
+        "role": "training",
+        "ac_enth_excess": 65359.10355932363,
+        "ac_cool_dh25": 11264.8,
+        "ac_ghi": 1344.9435,
+        "ac_mean_wind": 1.7972356466267156
+      },
+      "diyatalawa": {
+        "role": "training",
+        "ac_enth_excess": 8176.4637132962525,
+        "ac_cool_dh25": 686.7,
+        "ac_ghi": 1354.376,
+        "ac_mean_wind": 2.418809201623816
+      },
+      "galle": {
+        "role": "training",
+        "ac_enth_excess": 70294.65272211036,
+        "ac_cool_dh25": 9381.6,
+        "ac_ghi": 1455.4725,
+        "ac_mean_wind": 2.65203943553064
+      },
+      "hambantota": {
+        "role": "training",
+        "ac_enth_excess": 70544.0868148009,
+        "ac_cool_dh25": 13078.7,
+        "ac_ghi": 1443.5345,
+        "ac_mean_wind": 4.24127198917456
+      },
+      "jaffna": {
+        "role": "training",
+        "ac_enth_excess": 69241.76425473744,
+        "ac_cool_dh25": 12026.05,
+        "ac_ghi": 1409.3575,
+        "ac_mean_wind": 3.498550164314711
+      },
+      "kandy": {
+        "role": "training",
+        "ac_enth_excess": 42262.805296520826,
+        "ac_cool_dh25": 5711.85,
+        "ac_ghi": 1334.355,
+        "ac_mean_wind": 1.171409240286101
+      },
+      "kurunegala": {
+        "role": "holdout",
+        "ac_enth_excess": 58815.226874116765,
+        "ac_cool_dh25": 12137.15,
+        "ac_ghi": 1334.57,
+        "ac_mean_wind": 1.3386429537985696
+      },
+      "mannar": {
+        "role": "holdout",
+        "ac_enth_excess": 70234.57334802809,
+        "ac_cool_dh25": 11404.55,
+        "ac_ghi": 1400.9425,
+        "ac_mean_wind": 3.25389522520781
+      },
+      "nuwara_eliya": {
+        "role": "training",
+        "ac_enth_excess": 3567.614808592177,
+        "ac_cool_dh25": 89.80000000000001,
+        "ac_ghi": 1312.181,
+        "ac_mean_wind": 2.3989367871641214
+      },
+      "ratnapura": {
+        "role": "training",
+        "ac_enth_excess": 63908.50877577071,
+        "ac_cool_dh25": 9697.9,
+        "ac_ghi": 1286.0775,
+        "ac_mean_wind": 0.972897738256331
+      },
+      "trincomalee": {
+        "role": "training",
+        "ac_enth_excess": 63903.858379852856,
+        "ac_cool_dh25": 13194.9,
+        "ac_ghi": 1425.497,
+        "ac_mean_wind": 2.4382949932341
+      }
+    }
+  },
   "sources_sha256": {
+    "climate/epw_files/badulla.epw": "0b65a28cb6282da559480827fca6862ed14b1f58f6c490fed045b53a04365a3e",
+    "climate/epw_files/batticaloa.epw": "56f93c74951640f18a9564a45108b43450f3dfaaa8813e5ed052400aa6c6fe3f",
+    "climate/epw_files/colombo.epw": "fae992e8bcf43a55aa267d4a4b4fcefd79f95afc3c99af25d477634bb7ecd2c1",
+    "climate/epw_files/diyatalawa.epw": "a702c0839ec859ca881690575f409f888e93eb72566fb6f5039869584fc284c7",
+    "climate/epw_files/galle.epw": "f7f0ac48b5a40bd62efa4acacdcb7d3d9f302bc05bdf39a770a5c9e4b5dde247",
+    "climate/epw_files/hambantota.epw": "f2b476d45951d4e9442abd28f22273475dddb9fcf0cbf2f71a096f7b01ed9f21",
+    "climate/epw_files/jaffna.epw": "45f55a3cb1aaca6b97dbf214300eb4ead3fbcaabbdbfd00303d97d2f98b657b4",
+    "climate/epw_files/kandy.epw": "5e56f5794634096c3b44ddebab62f32408c33ca22b65f7f6f5cd996f3099cb1e",
+    "climate/epw_files/kurunegala.epw": "360528ae17dd6a763139f8b7c857e8a23d7d39df7203e1e6faf6246ad3683f29",
+    "climate/epw_files/mannar.epw": "c16ec42dc99a53eaab760f423eb4cf93b4abef3b6ead5c14924a8e7181f7b5c5",
+    "climate/epw_files/nuwara_eliya.epw": "6d724f4ab44966b61d3fc6af3d89fde6d821762432afcd8cb8c44cdb3b0222b1",
+    "climate/epw_files/ratnapura.epw": "043b82d5a00cb3766c0dbb1f78637fd0d1202292382e518484a03b3d43626490",
+    "climate/epw_files/trincomalee.epw": "8069d264b8108365fb9bb5e126d59f097b6d9fcba1e14a7968849591a8b41269",
     "sampling/samples_main.csv": "d36ca1f95c7c2491ab79ced2310f80fe294b3ac2450931776d6b9f0dbd8f3c6a",
     "outputs/main/results.csv": "d645d4f9f242cf5fe4a2915e6d2751ae53bf2ecb16171a6c0e0dc3981071ab43",
     "outputs/main/run_log.csv": "05ec1a0a39f315f034efd17150a4045ba0a03d447809d502d936a4437fc9e9a7",
@@ -364,7 +449,7 @@
       "id": "S1",
       "name": "schema",
       "status": "PASS",
-      "detail": "51 columns = 5 id + 2 meta + 23 design + 12 climate + 9 targets; no glazing_vt, no diagnostics; all values finite"
+      "detail": "43 columns = 5 id + 2 meta + 23 design + 4 climate + 9 targets; no glazing_vt, no diagnostics; all values finite"
     },
     {
       "id": "L1",
@@ -412,7 +497,7 @@
       "id": "T2",
       "name": "station physics",
       "status": "PASS",
-      "detail": "Spearman(station median total cooling, cdd10) = 0.84; lowest median cooling nuwara_eliya (47.0); highest jaffna (148.6) kWh/m²·yr; largest diagnostic heating 0.25 kWh/m²"
+      "detail": "Spearman(station median total cooling, ac_enth_excess) = 0.81; lowest median cooling nuwara_eliya (47.0); highest jaffna (148.6) kWh/m²·yr; largest diagnostic heating 0.25 kWh/m²"
     },
     {
       "id": "T3",
@@ -430,7 +515,7 @@
   "notes": {
     "cv": "split and cross-validate by design_id (GroupKFold): the 100 anchors appear at all 10 training stations",
     "holdout": "three batches, scored separately in 3T.7: holdout_id (new designs, training stations), holdout_ood (training anchors at the held-out stations), holdout_both (new designs at the held-out stations). Select with load_dataset('holdout', batch=...)",
-    "climate_inputs": "12 candidate indices (2T7-D1); 3T.2 selects the final set. hdd18 is 0 except at Nuwara Eliya",
+    "climate_inputs": "4 AC-hour indices (3T2-D3, schema 3) from climate/ac_indices.py: summed over the AC hours of config/operation.yaml (2,586.5 h in 2026) against room air at the cooling set-point and 55% RH; recomputed from the EPW files at every assembly",
     "meta": "eebc_zone and ashrae_zone are metadata only, never model inputs",
     "heating": "diagnostic only (2T3-D3): sys_heat_kwh_m2 etc. in dataset_diagnostics.csv",
     "glazing_vt": "not a sampled input; visible transmittance = vt_shgc_ratio x glazing_shgc (capped)"

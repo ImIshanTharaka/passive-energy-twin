@@ -11,7 +11,8 @@ Never writes to outputs/dataset/.
     python eda/run_eda.py --fast     # development only: 50 trees, small SHAP sample - not the gate
     python eda/run_eda.py --out DIR  # write somewhere else
 
-The holdout is only described (E1): its inputs appear in F02 and its stations in F04;
+The holdout is only described (E1): its inputs appear in F02 and its stations in F04, and the
+held-out stations' climate inputs are checked against the training range (descriptive);
 no model is fitted or scored on it (that happens once, in 3T.7).
 """
 
@@ -117,7 +118,7 @@ def f01_targets(df, hold, order, zones, figdir, w):
     handles.append(plt.Rectangle((0, 0), 1, 1, facecolor=SURFACE, hatch="///", edgecolor=INK2))
     axes[0].legend(handles, [f"EEBC {z}" for z in ZONE_ORDER] + ["held-out station (anchors, not trained on)"],
                    ncol=5, loc="upper right", fontsize=7.5)
-    fig.suptitle("F01  Targets by station, hottest first (cdd10). Training: 400 runs per station; "
+    fig.suptitle("F01  Targets by station, hottest first (AC-hour degree-hours > 25 °C). Training: 400 runs per station; "
                  "held-out: the 100 anchors", x=0.01, ha="left")
     fig.tight_layout()
     save(fig, figdir, "F01_targets_by_station", w)
@@ -162,44 +163,46 @@ def f03_correlation(df, cols, figdir, w):
 
 
 def f04_climate(clim, figdir, w):
-    """a) station climate space (cdd10 vs dew point), b) |r| between candidate indices (for 3T.2)."""
-    fig, (ax, bx) = plt.subplots(1, 2, figsize=(13, 5.2), gridspec_kw={"width_ratios": [1, 1.1]})
+    """a) station climate space (AC-hour heat vs outdoor-air enthalpy), b) |r| between the 4 climate inputs."""
+    X, Y = "ac_cool_dh25", "ac_enth_excess"
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(13, 5.2), gridspec_kw={"width_ratios": [1.25, 0.85]})
     # the hot lowland stations sit close together: list their labels in a column at the left, with leaders
-    hot = clim[clim["cdd10"] >= 6300].sort_values("mean_dew_point", ascending=False)
-    x_lab = float(clim["cdd10"].min()) + 0.35 * float(clim["cdd10"].max() - clim["cdd10"].min())
-    y_top = float(clim["mean_dew_point"].max()) + 0.3
-    lab_y = {k: y_top - i * 0.55 for i, k in enumerate(hot.index)}
+    span_x = float(clim[X].max() - clim[X].min())
+    hot = clim[clim[X] >= clim[X].min() + 0.6 * span_x].sort_values(Y, ascending=False)
+    x_lab = float(clim[X].min()) + 0.30 * span_x
+    step_y = 0.045 * float(clim[Y].max() - clim[Y].min())
+    lab_y = {k: float(clim[Y].max()) + step_y - i * step_y for i, k in enumerate(hot.index)}
     for k, r in clim.iterrows():
         held = r["role"] == "holdout"
-        ax.scatter(r["cdd10"], r["mean_dew_point"], s=70, color=ZONE_COLOR[r["eebc_zone"]],
+        ax.scatter(r[X], r[Y], s=70, color=ZONE_COLOR[r["eebc_zone"]],
                    edgecolor=INK if held else SURFACE, linewidth=1.5 if held else 2, zorder=3,
                    marker="D" if held else "o")
         text = nice(k) + (" (held out)" if held else "")
         if k in lab_y:
-            ax.annotate(text, (r["cdd10"], r["mean_dew_point"]), xytext=(x_lab, lab_y[k]), textcoords="data",
+            ax.annotate(text, (r[X], r[Y]), xytext=(x_lab, lab_y[k]), textcoords="data",
                         fontsize=7.5, color=INK2, ha="left", va="center",
                         arrowprops=dict(arrowstyle="-", color=AXIS, linewidth=0.7))
         else:
-            dy = -12 if r["cdd10"] >= 5800 else 4          # below the leader lines near the lowland cluster
-            ax.annotate(text, (r["cdd10"], r["mean_dew_point"]), xytext=(6, dy), textcoords="offset points",
-                        fontsize=8, color=INK2)
-    ax.set_xlabel("CDD10 (°C·day)")
-    ax.set_ylabel("mean dew point (°C)")
-    ax.set_title("a) Stations: heat vs humidity (◇ = held out)", loc="left", fontsize=9.5)
+            ax.annotate(text, (r[X], r[Y]), xytext=(6, -10), textcoords="offset points", fontsize=8, color=INK2)
+    ax.set_xlabel("AC-hour degree-hours above 25 °C (°C·h)")
+    ax.set_ylabel("AC-hour outdoor-air enthalpy excess (kJ/kg·h)")
+    ax.set_title("a) Stations: heat vs heat + moisture of outdoor air, AC hours only (◇ = held out)",
+                 loc="left", fontsize=9.5)
     idx = L.CLIMATE_INPUTS
     m = L.climate_index_correlation(clim, idx).abs().to_numpy()
     im = bx.imshow(m, cmap=SEQ, vmin=0, vmax=1)
     for i in range(len(idx)):
         for j in range(len(idx)):
             if np.isfinite(m[i, j]):
-                bx.text(j, i, f"{m[i, j]:.2f}", ha="center", va="center", fontsize=6,
+                bx.text(j, i, f"{m[i, j]:.2f}", ha="center", va="center", fontsize=8,
                         color=SURFACE if m[i, j] > 0.6 else INK)
-    bx.set_xticks(range(len(idx)), idx, rotation=60, ha="right", fontsize=7)
-    bx.set_yticks(range(len(idx)), idx, fontsize=7)
+    bx.set_xticks(range(len(idx)), idx, rotation=45, ha="right", fontsize=8)
+    bx.set_yticks(range(len(idx)), idx, fontsize=8)
     bx.grid(False)
     fig.colorbar(im, ax=bx, shrink=0.8).set_label("|Pearson r| across the 13 stations")
-    bx.set_title("b) Candidate climate indices: which ones say the same thing (3T.2)", loc="left", fontsize=9.5)
-    fig.suptitle("F04  Climate of the 13 Sri Lankan stations", x=0.01, ha="left")
+    bx.set_title("b) The 4 climate inputs", loc="left", fontsize=9.5)
+    fig.suptitle("F04  Climate of the 13 Sri Lankan stations (AC-hour indices, climate/ac_indices.py)",
+                 x=0.01, ha="left")
     fig.tight_layout()
     save(fig, figdir, "F04_climate_space", w)
 
@@ -333,7 +336,7 @@ def f11_shap_features(shap_imp, figdir, w):
         ax.set_xlabel(f"mean |SHAP| ({unit(t)})")
         ax.set_title(LABEL[t], fontsize=10, loc="left")
         ax.grid(axis="y", visible=False)
-    fig.suptitle("F11  Top 15 inputs by mean |SHAP| (orange = climate index; the 12 indices share one signal "
+    fig.suptitle("F11  Top 15 inputs by mean |SHAP| (orange = climate index; the 4 indices share one main signal "
                  "across 10 stations, so read them as a group, F08)", x=0.01, ha="left", fontsize=9.5)
     fig.tight_layout()
     save(fig, figdir, "F11_shap_features", w)
@@ -382,6 +385,10 @@ def write_report(path: Path, M: dict, T: dict, figs: list, fast: bool):
         "## Coverage", "",
         f"- C1: {T['c1']}", f"- C2: {T['c2']}", "",
         "### Holdout inputs inside the training range (descriptive, E1)", "", md_table(T["hold_range"]), "",
+        "### Held-out stations: climate inputs inside the training range (descriptive, E1)", "",
+        "Share of holdout rows whose 4 AC-hour climate indices lie inside the training min-max "
+        "(1.0 = every held-out station is an interpolation case).", "",
+        md_table(T["hold_climate_range"]), "",
         "## SHAP: share of mean |SHAP| by input group", "", md_table(T["shares"], "{:.1%}"), "",
         "## Largest out-of-fold errors (top 5 per primary target; all 20 in top_residuals.csv)", "",
         md_table(T["resid"]), "",
@@ -444,6 +451,7 @@ def main(argv=None) -> int:
     c1, c2 = L.check_coverage(cov), L.check_correlation(cor)
     checks += [c1, c2]
     hold_range = L.holdout_range_check(df, hold, cols["design_inputs"])
+    hold_climate_range = L.holdout_range_check(df, hold, cols["climate_inputs"])
 
     step("C relations")
     rho = L.input_target_spearman(df, cols["design_inputs"], cols["targets"])
@@ -513,6 +521,7 @@ def main(argv=None) -> int:
          "learning_curve": lc.to_dict("records"), "coverage_min_p": float(cov["p"].min()),
          "coverage_flagged": c1.data.get("flagged", []), "input_corr": cor.to_dict("records"),
          "holdout_range": hold_range.to_dict("records"),
+         "holdout_climate_range": hold_climate_range.to_dict("records"),
          "input_target_spearman": rho.round(4).to_dict("index"),
          "climate_index_corr": L.climate_index_correlation(clim, L.CLIMATE_INPUTS).round(4).to_dict("index"),
          "shap_importance": {t: s.to_dict() for t, s in shap_imp.items()},
@@ -524,7 +533,7 @@ def main(argv=None) -> int:
          "summary": summ[["target", "r2", "station_only_r2", "design_skill", "within_r2_mean", "within_r2_min",
                           "worst_station", "mae", "rmse", "cv_rmse"]],
          "within": within, "leak": leak, "learning": lc, "c1": c1.detail, "c2": c2.detail,
-         "hold_range": hold_range,
+         "hold_range": hold_range, "hold_climate_range": hold_climate_range,
          "shares": shares_df.reset_index().rename(columns={"index": "target"}),
          "resid": resid.groupby("target", sort=False).head(5)[
              [c for c in ("target", "run_id", "y", "yhat", "abs_err", "sim_n_floors", "unmet_cool_h",

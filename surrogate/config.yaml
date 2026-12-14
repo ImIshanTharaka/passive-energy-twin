@@ -84,3 +84,31 @@ gate:                                # G-E (3T1-D6): NO-GO on any FAIL, REVIEW o
   S7: {check: "conformal 90 % coverage, holdout", coverage_min: 0.85, coverage_max: 0.95, severity: WARN, step: "3T.7"}
   S8: {check: "speed on a rested Mac", single_design_ms_max: 50, batch_designs_per_s_min: 10000, severity: FAIL,
        step: "3T.7"}
+
+# ── Added 14 Dec 2026: dataset revision to schema 3 (claude/Phase2T.7_Revision_Schema3.md; decisions
+# 3T2-D1..D3, Ishan 13 Dec 2026), BEFORE any 3T.2 model run. Nothing above this line was changed.
+# The dataset's 12 annual climate indices were replaced by the 4 AC-hour indices of
+# simulation/climate/ac_indices.py; design inputs and targets are identical (checked cell by cell).
+# This block SUPERSEDES `dataset_sha256` and `reference_2t7` above, which stay as the schema 2 record
+# (S0 PASS on schema 2, 11 Dec). config.py exposes the current values as DATASET_SHA256 and S0_REFERENCE.
+dataset_revision:
+  schema: 3
+  date: "2026-12-14"
+  supersedes: [dataset_sha256, reference_2t7]
+  dataset_sha256:                    # official Mac build, 14 Dec 2026
+    training: b957100c7494fca6d9c2e78a268536b02906732dc3ed7998c2048413ee71c71e
+    holdout: ea9b2e1df9430ce231c93303a076493cd819c8e93be2618257215591b2cdf30a
+  climate_inputs: [ac_enth_excess, ac_cool_dh25, ac_ghi, ac_mean_wind]
+  reference:                         # S0: untuned 2T.7 RF on the 27 inputs (simulation/outputs/eda/eda_metrics.json, 14 Dec)
+    rf_params: {n_estimators: 300, min_samples_leaf: 2, max_features: 0.3333333333333333, n_jobs: -1, random_state: 42}
+    design_skill:
+      cooling_total_kwh_m2: 0.740426
+      eui_kwh_m2: 0.736341
+      peak_cooling_w_m2: 0.759096
+      lighting_kwh_m2: 0.914242
+      zone_cooling_core_kwh_m2: 0.895625
+      zone_cooling_south_kwh_m2: 0.770995
+      zone_cooling_east_kwh_m2: 0.769028
+      zone_cooling_north_kwh_m2: 0.758833
+      zone_cooling_west_kwh_m2: 0.742620
+    tolerance: 0.002

@@ -25,6 +25,13 @@ SECONDARY_TARGETS: list[str] = CONFIG["targets"]["secondary"]
 ALL_TARGETS: list[str] = PRIMARY_TARGETS + SECONDARY_TARGETS
 SEED: int = CONFIG["protocol"]["seed"]
 
+# Current dataset and S0 reference: the dated `dataset_revision` block (schema 3, 14 Dec 2026)
+# supersedes the 3T.1 `dataset_sha256` / `reference_2t7` (kept unchanged in the file as the schema 2 record).
+_REV = CONFIG.get("dataset_revision")
+DATASET_SCHEMA: int = int(_REV["schema"]) if _REV else 2
+DATASET_SHA256: dict[str, str] = dict(_REV["dataset_sha256"] if _REV else CONFIG["dataset_sha256"])
+S0_REFERENCE: dict = dict(_REV["reference"] if _REV else CONFIG["reference_2t7"])
+
 # 3T1-D3: station groups by EEBC 2021 climate zone ("cool" = mixed + upland, "warm" = warm-dry + warm-humid)
 STATION_GROUPS: dict[str, list[str]] = {g: list(v["stations"]) for g, v in CONFIG["station_groups"].items()
                                         if isinstance(v, dict)}

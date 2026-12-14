@@ -1,9 +1,10 @@
 """
 s0_check.py - Study 2 step 3T.1: gate check S0 (claude/Phase3T.1_Execution_Plan.md §4).
 
-The untuned 2T.7 random forest (300 trees, 35 inputs = 23 design + 12 climate) is re-run through the
-surrogate harness (surrogate.cv + surrogate.metrics). Its grouped-CV design skill must equal the 2T.7
-result (simulation/outputs/eda/eda_metrics.json, copied into config.yaml reference_2t7) within
+The untuned 2T.7 random forest (300 trees, 27 inputs = 23 design + 4 AC-hour climate indices, dataset
+schema 3) is re-run through the surrogate harness (surrogate.cv + surrogate.metrics). Its grouped-CV
+design skill must equal the 2T.7 result (simulation/outputs/eda/eda_metrics.json, copied into
+config.yaml as dataset_revision.reference = config.S0_REFERENCE; schema 2: reference_2t7) within
 +/- 0.002 for all 9 targets (an exact match is expected: same folds, same forest). A pass proves the
 harness reads the Study 2 dataset exactly as the dataset gate G-D did, so every later 3T number is
 comparable with the 2T.7 baseline.
@@ -26,7 +27,8 @@ import pandas as pd
 from sklearn.ensemble import RandomForestRegressor
 
 from surrogate import cv, metrics as M
-from surrogate.config import ALL_TARGETS, CONFIG, COOL_STATIONS, PRIMARY_TARGETS
+from surrogate.config import (ALL_TARGETS, CONFIG, COOL_STATIONS, DATASET_SCHEMA, DATASET_SHA256,
+                              PRIMARY_TARGETS, S0_REFERENCE)
 from surrogate.paths import OUT
 
 OUT_DIR = OUT / "s0"
@@ -34,7 +36,7 @@ OUT_DIR = OUT / "s0"
 
 def main() -> int:
     t0 = time.time()
-    ref = CONFIG["reference_2t7"]
+    ref = S0_REFERENCE
     tol = ref["tolerance"]
     params = dict(ref["rf_params"])
 
@@ -67,7 +69,8 @@ def main() -> int:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     record = {"check": "S0", "study": CONFIG["study"], "status": status, "tolerance": tol,
               "created_utc": datetime.now(timezone.utc).isoformat(),
-              "dataset_sha256_training": CONFIG["dataset_sha256"]["training"], "rf_params": params,
+              "dataset_schema": DATASET_SCHEMA, "dataset_sha256_training": DATASET_SHA256["training"],
+              "rf_params": params,
               "inputs": len(cols["inputs"]), "cool_stations": COOL_STATIONS, "runtime_s": round(runtime, 1),
               "results": rows,
               "environment": {"python": platform.python_version(), "platform": platform.platform(),
@@ -78,7 +81,7 @@ def main() -> int:
              f"**{status}** - the untuned random forest of the dataset gate (2T.7) re-run through the surrogate "
              f"harness; design skill must match 2T.7 within ± {tol} for all {len(ALL_TARGETS)} targets.", "",
              f"Run {record['created_utc'][:19]} UTC, {runtime:.0f} s, dataset sha256 "
-             f"`{record['dataset_sha256_training'][:12]}…`, {len(cols['inputs'])} inputs, "
+             f"`{record['dataset_sha256_training'][:12]}…` (schema {DATASET_SCHEMA}), {len(cols['inputs'])} inputs, "
              f"scikit-learn {version('scikit-learn')}.", "",
              "| Target | Role | Design skill, 2T.7 | Design skill, now | Difference | Result | Pooled R² | "
              "Lowest within-station R² (station) | Cooler stations: design skill | Cooler stations: lowest "

@@ -4,7 +4,9 @@ assemble.py - Build the surrogate-model dataset from the 2T.6 campaign (Study 2,
 
 Joins, for every simulated run,
     sampling/samples_<main|holdout>.csv      what the building was   (23 design inputs)
-    climate/climate_metadata.csv             where it was simulated  (12 candidate climate indices)
+    climate/climate_metadata.csv             where it was simulated  (station role, EEBC/ASHRAE zone)
+    climate/epw_files/<station>.epw          + climate/ac_indices.py -> 4 AC-hour climate indices
+      + config/operation.yaml                  (AC hours, set-point; schema 3, 3T2-D3)
     outputs/<main|holdout>/results.csv       how it performed        (9 TARGETS, schema 2)
 on run_id / climate_key, validates the result, and writes
 
@@ -14,11 +16,11 @@ on run_id / climate_key, validates the result, and writes
     outputs/dataset/dataset_manifest.json    column roles, units, target roles, sources + sha256, checks
     outputs/dataset/data_quality_report.md   checks, counts, per-station target summary, gate
 
-Column order of both dataset files (fixed; recorded in the manifest), 51 columns:
+Column order of both dataset files (fixed; recorded in the manifest), 43 columns:
     id       run_id, batch, design_set, design_id, climate_key
     meta     eebc_zone, ashrae_zone                      (NOT model inputs)
     design   samples_manifest.json -> parameters.model_inputs (23)
-    climate  CONTINUOUS_FEATURES (7) + TROPICAL_CANDIDATES (5)   (2T7-D1; 3T.2 selects the final set)
+    climate  ac_indices.INPUT_COLUMNS (4): ac_enth_excess, ac_cool_dh25, ac_ghi, ac_mean_wind
     target   output_parser.TARGETS keys (9): 3 primary, 6 secondary (TARGET_ROLES)
 
 Decisions (claude/Phase2T.7_Execution_Plan.md; DS1-DS6 carried over from Study 1, 2.7):
@@ -28,7 +30,10 @@ Decisions (claude/Phase2T.7_Execution_Plan.md; DS1-DS6 carried over from Study 1
     DS4  outliers (> 4 sigma from the station mean) are flagged, never removed
     DS5  group column for cross-validation = design_id (anchors repeat across stations)
     DS6  values are written exactly as read (no rounding); CSVs are byte-deterministic
-    2T7-D1  all 12 candidate climate indices are columns
+    2T7-D1  (schema 2, superseded) the 12 annual candidate indices were the climate columns
+    3T2-D3  (schema 3, 13 Dec 2026) the climate columns are the 4 AC-hour indices of climate/ac_indices.py
+            (AC hours of config/operation.yaml, room = cooling set-point / 55 % RH); computed from the EPW
+            files at assembly time, so they always match the operation file of the campaign
     2T7-D2  one holdout file with three batches; load_dataset("holdout", batch=...) selects one
 
 USAGE (from simulation/)
@@ -58,12 +63,14 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from climate.climate_features import (CONTINUOUS_FEATURES,                  # noqa: E402
-                                      TROPICAL_CANDIDATES, load_climate_registry)
+from climate import ac_indices as AC                                       # noqa: E402
+from climate.climate_features import load_climate_registry                 # noqa: E402
+from climate.epw_parser import parse_epw                                   # noqa: E402
+from idf_generator.operation.operation import load_operation               # noqa: E402
 from runner.output_parser import COLUMNS as RESULT_COLUMNS                 # noqa: E402
 from runner.output_parser import TARGET_ROLES, TARGETS                     # noqa: E402
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3                               # 3: 4 AC-hour climate indices (3T2-D3); 2: 12 annual
 OUTPUTS = ROOT / "outputs"
 OUT_DIR = OUTPUTS / "dataset"
 MANIFEST_NAME = "dataset_manifest.json"
@@ -84,7 +91,7 @@ EXPECTED_ROWS = {"main": 4000, "holdout_id": 200, "holdout_ood": 300, "holdout_b
 
 ID_COLUMNS = ["run_id", "batch", "design_set", "design_id", "climate_key"]
 META_COLUMNS = ["eebc_zone", "ashrae_zone"]
-CLIMATE_INPUTS = list(CONTINUOUS_FEATURES) + list(TROPICAL_CANDIDATES)
+CLIMATE_INPUTS = list(AC.INPUT_COLUMNS)
 GROUP_COLUMN = "design_id"
 TARGET_NAMES = list(TARGETS)
 TARGET_SOURCES = list(TARGETS.values())
@@ -93,14 +100,13 @@ SECONDARY_TARGETS = [t for t in TARGET_NAMES if TARGET_ROLES[t] == "secondary"]
 COOL, EUI, PEAK = "cooling_total_kwh_m2", "eui_kwh_m2", "peak_cooling_w_m2"
 POSITIVE_TARGETS = (COOL, EUI, PEAK)
 
-CLIMATE_UNITS = {"hdd18": "°C·day (base 18 °C)", "cdd10": "°C·day (base 10 °C)", "annual_ghi": "kWh/m²·yr",
-                 "mean_dbt": "°C", "mean_rh": "%", "latitude": "° N", "mean_wind": "m/s",
-                 "mean_dew_point": "°C", "mean_daily_range": "°C", "cdh24": "°C·h (base 24 °C)",
-                 "cdh26": "°C·h (base 26 °C)", "diffuse_fraction": "fraction"}
+CLIMATE_UNITS = {c: AC.UNITS[c] for c in CLIMATE_INPUTS}
+WARMTH_INDEX = "ac_cool_dh25"                    # station order "hottest first" (tables, figures)
+LOAD_INDEX = "ac_enth_excess"                    # T2: station median cooling must follow it
 TARGET_UNITS = {t: ("W/m²" if t.startswith("peak_") else "kWh/m²·yr") for t in TARGET_NAMES}
 
 COLDEST = "nuwara_eliya"                         # lowest median cooling expected (T2)
-CDD_RHO_MIN = 0.8                                # station median cooling vs cdd10 (T2, WARN)
+LOAD_RHO_MIN = 0.8                               # station median cooling vs ac_enth_excess (T2, WARN)
 HEATING_MAX = 1.0                                # kWh/m2, largest diagnostic heating (T2, WARN; 2T3-D3)
 OUTLIER_SIGMA = 4.0
 AREA_TOL = 0.001                                 # cond_area vs floor_area * n_floors
@@ -146,7 +152,7 @@ class SplitSource:
 @dataclass
 class Sources:
     splits: dict[str, SplitSource]
-    climate: pd.DataFrame                          # key, role, meta, 12 climate inputs (from the registry)
+    climate: pd.DataFrame                          # key, role, meta, 4 climate inputs (ac_indices)
     inputs: list[str]                              # the 23 design inputs, manifest order
     bounds: dict[str, tuple[float, float]]
     input_units: dict[str, str]
@@ -169,13 +175,31 @@ class Sources:
         return sorted(self.climate.loc[self.climate.role == "holdout", "key"])
 
 
-def climate_frame(registry) -> pd.DataFrame:
+def climate_frame(registry, indices: pd.DataFrame) -> pd.DataFrame:
+    """One row per registered station: key, role, meta (EEBC / ASHRAE zone) and the 4 AC-hour indices."""
+    missing = sorted(set(registry) - set(indices.index))
+    if missing:
+        raise AssemblyError(f"no AC-hour climate indices for {missing}")
     rows = []
     for k, r in sorted(registry.items()):
         rows.append({"key": k, "role": r.role, "eebc_zone": r.eebc_zone, "ashrae_zone": r.features.ashrae_zone,
-                     **{n: getattr(r.features, n) for n in CONTINUOUS_FEATURES},
-                     **{n: getattr(r.tropical, n) for n in TROPICAL_CANDIDATES}})
+                     **{n: float(indices.loc[k, n]) for n in CLIMATE_INPUTS}})
     return pd.DataFrame(rows)
+
+
+def climate_indices(registry, root: Path) -> tuple[pd.DataFrame, dict[str, str]]:
+    """AC-hour indices for every registered station from its EPW and config/operation.yaml (3T2-D3),
+    plus the sha256 of each EPW read."""
+    op = load_operation(root / OPERATION)
+    epw_dir = root / "climate" / "epw_files"
+    rows, hashes = {}, {}
+    for k, r in sorted(registry.items()):
+        path = epw_dir / r.epw_filename
+        if not path.exists():
+            raise AssemblyError(f"missing weather file: {path}")
+        rows[k] = AC.indices_from_epw(parse_epw(path), op)
+        hashes[_rel(path, root)] = sha256_file(path)
+    return pd.DataFrame.from_dict(rows, orient="index")[AC.INDEX_COLUMNS], hashes
 
 
 def _rel(p: Path, root: Path) -> str:
@@ -200,7 +224,7 @@ def load_sources(root: Path = ROOT) -> Sources:
 
     meta_csv = root / "climate" / "climate_metadata.csv"
     registry = load_climate_registry(meta_csv, root / "climate" / "epw_files")
-    hashes = {}
+    indices, hashes = climate_indices(registry, root)
 
     splits = {}
     for name, (sfile, bdir, _) in SPLITS.items():
@@ -246,7 +270,7 @@ def load_sources(root: Path = ROOT) -> Sources:
 
     from runner import campaign_report as CR       # BANDS + documented band exceptions (2T6-D6)
 
-    return Sources(splits=splits, climate=climate_frame(registry), inputs=inputs, bounds=bounds,
+    return Sources(splits=splits, climate=climate_frame(registry, indices), inputs=inputs, bounds=bounds,
                    input_units=units, integer_inputs=ints, accepted=accepted,
                    climate_sha=hashes[_rel(meta_csv, root)],
                    expected_climate_sha=smanifest.get("inputs_sha256", {}).get("climate/climate_metadata.csv"),
@@ -656,12 +680,12 @@ def check_physics(src: Sources, data: dict[str, pd.DataFrame]) -> Check:
     df = data.get("training")
     if df is None or df.empty:
         return Check("T2", "station physics", INFO, "no training data")
-    med = df.groupby("climate_key").agg(cool=(COOL, "median"), cdd10=("cdd10", "first"))
+    med = df.groupby("climate_key").agg(cool=(COOL, "median"), load=(LOAD_INDEX, "first"))
     problems, facts = [], []
-    rho = float(med.cool.rank().corr(med.cdd10.rank())) if len(med) > 2 else float("nan")
-    facts.append(f"Spearman(station median total cooling, cdd10) = {rho:.2f}")
-    if not rho >= CDD_RHO_MIN:
-        problems.append(f"station cooling does not follow cdd10 (rho {rho:.2f} < {CDD_RHO_MIN})")
+    rho = float(med.cool.rank().corr(med.load.rank())) if len(med) > 2 else float("nan")
+    facts.append(f"Spearman(station median total cooling, {LOAD_INDEX}) = {rho:.2f}")
+    if not rho >= LOAD_RHO_MIN:
+        problems.append(f"station cooling does not follow {LOAD_INDEX} (rho {rho:.2f} < {LOAD_RHO_MIN})")
     low = med.cool.idxmin()
     facts.append(f"lowest median cooling {low} ({med.cool.min():.1f}); highest {med.cool.idxmax()} "
                  f"({med.cool.max():.1f}) kWh/m²·yr")
@@ -746,8 +770,8 @@ def roles(inputs: list[str]) -> dict:
 
 
 def station_order(climate: pd.DataFrame) -> list[str]:
-    """Stations hottest first (cdd10 descending) - the order used in every table."""
-    return list(climate.sort_values("cdd10", ascending=False).key)
+    """Stations hottest first (AC-hour degree-hours above 25 °C, descending) - the order of every table."""
+    return list(climate.sort_values(WARMTH_INDEX, ascending=False).key)
 
 
 def manifest_dict(src: Sources, b: Build, outputs: dict[str, dict]) -> dict:
@@ -768,6 +792,10 @@ def manifest_dict(src: Sources, b: Build, outputs: dict[str, dict]) -> dict:
                           "n_designs": int(df.design_id.nunique())} for name, df in b.data.items()},
         "files": outputs,
         "operation_sha256": src.operation_sha,
+        "climate_indices": {"module": "climate/ac_indices.py", "decision": "3T2-D1..D3",
+                            "room_rh": AC.RH_ROOM, "inputs": CLIMATE_INPUTS,
+                            "stations": {r.key: {"role": r.role, **{c: float(getattr(r, c)) for c in CLIMATE_INPUTS}}
+                                         for r in src.climate.itertuples()}},
         "sources_sha256": src.file_hashes,
         "checks": [c.__dict__ for c in b.checks],
         "notes": {
@@ -776,8 +804,10 @@ def manifest_dict(src: Sources, b: Build, outputs: dict[str, dict]) -> dict:
             "holdout": "three batches, scored separately in 3T.7: holdout_id (new designs, training stations), "
                        "holdout_ood (training anchors at the held-out stations), holdout_both (new designs at the "
                        "held-out stations). Select with load_dataset('holdout', batch=...)",
-            "climate_inputs": "12 candidate indices (2T7-D1); 3T.2 selects the final set. hdd18 is 0 except at "
-                              "Nuwara Eliya",
+            "climate_inputs": "4 AC-hour indices (3T2-D3, schema 3) from climate/ac_indices.py: summed over "
+                              "the AC hours of config/operation.yaml (2,586.5 h in 2026) against room air at "
+                              f"the cooling set-point and {AC.RH_ROOM:.0%} RH; recomputed from the EPW files "
+                              "at every assembly",
             "meta": "eebc_zone and ashrae_zone are metadata only, never model inputs",
             "heating": "diagnostic only (2T3-D3): sys_heat_kwh_m2 etc. in dataset_diagnostics.csv",
             "glazing_vt": "not a sampled input; visible transmittance = vt_shgc_ratio x glazing_shgc (capped)",
@@ -793,7 +823,7 @@ def report_md(src: Sources, b: Build) -> str:
          "## Checks", "", "| ID | Check | Status | Detail |", "|---|---|---|---|"]
     L += [f"| {c.id} | {c.name} | {c.status} | {c.detail} |" for c in b.checks]
     order = station_order(src.climate)
-    L += ["", "## Rows per station (stations hottest first, by cdd10)", ""]
+    L += ["", f"## Rows per station (stations hottest first, by {WARMTH_INDEX})", ""]
     frames = []
     for name, df in b.data.items():
         t = df.groupby(["climate_key", "batch", "design_set"]).size().rename("rows").reset_index()
@@ -818,7 +848,7 @@ def report_md(src: Sources, b: Build) -> str:
     r = roles(src.inputs)
     role_of = {**{c: "id" for c in r["id"]}, **{c: "meta (not an input)" for c in r["meta"]},
                **{c: "design input" for c in r["design_inputs"]},
-               **{c: "climate input (candidate)" for c in r["climate_inputs"]},
+               **{c: "climate input" for c in r["climate_inputs"]},
                **{c: f"target ({TARGET_ROLES[c]})" for c in r["targets"]}}
     units = {**src.input_units, **CLIMATE_UNITS, **TARGET_UNITS}
     for i, c in enumerate(r["all"], 1):
@@ -851,7 +881,7 @@ def load_dataset(split: str = "training", out_dir: str | Path = OUT_DIR, verify:
                  batch: str | None = None) -> tuple[pd.DataFrame, dict]:
     """Load dataset_<split>.csv; returns (frame, column roles).
 
-    roles: id, meta, design_inputs (23), climate_inputs (12), inputs (35), targets (9),
+    roles: id, meta, design_inputs (23), climate_inputs (4), inputs (27), targets (9),
     primary_targets (3), secondary_targets (6), group ('design_id'), all.
     batch: for the holdout, one of 'holdout_id', 'holdout_ood', 'holdout_both' (2T7-D2).
     With verify=True the file must match the sha256 and column order in dataset_manifest.json, so a

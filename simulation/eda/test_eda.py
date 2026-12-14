@@ -47,7 +47,7 @@ def _frame(n_per=60, seed=0, batch="main", stations=STATIONS, anchors=10):
             row = {"run_id": f"{batch}_{d}_{s}", "batch": batch, "design_set": "anchor" if d[0] == "A" else "x",
                    "design_id": d, "climate_key": s, **x}
             for j, ci in enumerate(L.CLIMATE_INPUTS):
-                row[ci] = cdd if ci == "cdd10" else cdd / 100 + j
+                row[ci] = cdd if ci == L.WARMTH_INDEX else cdd / 100 + j
             cool = cdd / 50 + 60 * x["glazing_shgc"] * x["wwr_south"] + 20 * x["roof_solar_absorptance"]
             row.update({"cooling_total_kwh_m2": cool, "eui_kwh_m2": cool + 43.5, "peak_cooling_w_m2": cool / 2,
                         "lighting_kwh_m2": 14 - 3 * x["vt_shgc_ratio"] * x["wwr_south"]})
@@ -63,7 +63,7 @@ FAST = dict(L.RF_PARAMS_FAST, n_estimators=20, n_jobs=1)
 
 def check_feature_groups_cover_inputs():
     L.check_groups_cover(INPUTS)
-    assert len(INPUTS) == 35 and len(DESIGN) == 23
+    assert len(INPUTS) == 27 and len(DESIGN) == 23 and len(L.CLIMATE_INPUTS) == 4
     try:
         L.check_groups_cover(INPUTS + ["glazing_vt"])
         raise AssertionError("unknown input accepted")

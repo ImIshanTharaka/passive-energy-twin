@@ -12,6 +12,7 @@ Run:  ./venv/bin/python surrogate/tests/test_cv.py   (or all suites: surrogate/r
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
 
@@ -23,8 +24,9 @@ from sklearn.model_selection import GroupKFold
 
 from eda import eda_lib as L
 from surrogate import cv, metrics as M
-from surrogate.config import (ALL_TARGETS, CONFIG, COOL_STATIONS, EXTRAPOLATION_STATIONS, PRIMARY_TARGETS,
-                              SECONDARY_TARGETS, STATION_GROUPS)
+from surrogate.config import (ALL_TARGETS, CONFIG, CONFIG_PATH, COOL_STATIONS, DATASET_SCHEMA, DATASET_SHA256,
+                              EXTRAPOLATION_STATIONS, PRIMARY_TARGETS, S0_REFERENCE, SECONDARY_TARGETS,
+                              STATION_GROUPS)
 from surrogate.paths import DATASET_DIR
 
 SMALL_RF = dict(n_estimators=30, min_samples_leaf=2, max_features=1 / 3, n_jobs=-1, random_state=0)
@@ -77,10 +79,12 @@ def check_config_matches_eda_lib_and_manifest():
     assert p["seed"] == L.SEED and p["grouped_cv"]["n_folds"] == L.N_FOLDS and p["grouped_cv"]["shuffle"] is True
     assert p["grouped_cv"]["group"] == "design_id" and p["loco"]["group"] == "climate_key"
     assert PRIMARY_TARGETS == list(L.PRIMARY_TARGETS) and SECONDARY_TARGETS == list(L.SECONDARY_TARGETS)
-    assert CONFIG["reference_2t7"]["rf_params"] == L.RF_PARAMS
+    assert S0_REFERENCE["rf_params"] == L.RF_PARAMS == CONFIG["reference_2t7"]["rf_params"]
     manifest = json.loads((DATASET_DIR / "dataset_manifest.json").read_text(encoding="utf-8"))
     for split in ("training", "holdout"):
-        assert manifest["files"][split]["sha256"] == CONFIG["dataset_sha256"][split], split
+        assert manifest["files"][split]["sha256"] == DATASET_SHA256[split], split
+    assert manifest["schema_version"] == DATASET_SCHEMA == 3
+    assert manifest["columns"]["climate_inputs"] == CONFIG["dataset_revision"]["climate_inputs"]
     assert manifest["target_roles"] == {**{t: "primary" for t in PRIMARY_TARGETS},
                                         **{t: "secondary" for t in SECONDARY_TARGETS}}
     assert CONFIG["protocol"]["holdout"]["batches"] == {"holdout_id": 200, "holdout_ood": 300, "holdout_both": 60}
@@ -89,18 +93,32 @@ def check_config_matches_eda_lib_and_manifest():
 
 def check_config_matches_2t7_results():
     eda = json.loads((L.ROOT / "outputs" / "eda" / "eda_metrics.json").read_text(encoding="utf-8"))
-    assert eda["dataset_sha256"]["training"] == CONFIG["dataset_sha256"]["training"]
-    assert eda["rf_params"] == CONFIG["reference_2t7"]["rf_params"] and eda["fast"] is False
+    assert eda["dataset_sha256"]["training"] == DATASET_SHA256["training"]
+    assert eda["rf_params"] == S0_REFERENCE["rf_params"] and eda["fast"] is False
     ref = {r["target"]: r["design_skill"] for r in eda["signal_grouped"]}
-    assert set(ref) == set(ALL_TARGETS) == set(CONFIG["reference_2t7"]["design_skill"])
-    for t, v in CONFIG["reference_2t7"]["design_skill"].items():
+    assert set(ref) == set(ALL_TARGETS) == set(S0_REFERENCE["design_skill"])
+    for t, v in S0_REFERENCE["design_skill"].items():
         assert abs(ref[t] - v) < 5e-7, f"{t}: config {v} vs 2T.7 {ref[t]}"
+
+
+def check_config_append_only():
+    """The 3T.1 part of config.yaml is unchanged (MD5 0300ac9e...); the schema 3 revision block supersedes
+    dataset_sha256 / reference_2t7, which keep their schema 2 values as the record."""
+    text = CONFIG_PATH.read_text(encoding="utf-8")
+    cut = text.index("\n# ── Added 14 Dec 2026: dataset revision")
+    assert hashlib.md5(text[:cut].encode("utf-8")).hexdigest() == "0300ac9eb3afe718cb95100feb2c4485"
+    assert CONFIG["dataset_sha256"]["training"].startswith("806943b1")          # schema 2 record
+    assert CONFIG["reference_2t7"]["design_skill"]["cooling_total_kwh_m2"] == 0.735643
+    rev = CONFIG["dataset_revision"]
+    assert rev["supersedes"] == ["dataset_sha256", "reference_2t7"] and rev["schema"] == 3
+    assert DATASET_SHA256 == rev["dataset_sha256"] and S0_REFERENCE == rev["reference"]
 
 
 def check_gate_thresholds_frozen():
     g, s = CONFIG["gate"], CONFIG["selection"]
     assert list(g) == ["S0", "S1", "S1c", "S2", "S3", "S4", "S5", "S6", "S7", "S8"]
     assert g["S0"]["tolerance"] == 0.002 and CONFIG["reference_2t7"]["tolerance"] == 0.002
+    assert S0_REFERENCE["tolerance"] == 0.002
     assert g["S1"]["design_skill_min"] == 0.90 and "pooled_r2_min" not in g["S1"]          # 3T1-D6
     assert g["S1c"]["within_station_r2_min"] == 0.80 and g["S1c"]["severity"] == "WARN"
     assert g["S2"]["design_skill_min"] == 0.85 and g["S3"]["design_skill_min"] == 0.88
@@ -327,7 +345,7 @@ def check_station_groups_must_match_eebc_zones():
 
 def check_real_training_split_loads_with_guards():
     df, cols = _real()
-    assert df.shape == (4000, 51) and len(cols["inputs"]) == 35 and (df["batch"] == "main").all()
+    assert df.shape == (4000, 43) and len(cols["inputs"]) == 27 and (df["batch"] == "main").all()
     assert sorted(df["climate_key"].unique()) == sorted(s for g in STATION_GROUPS.values() for s in g)
     assert df.groupby("climate_key").size().eq(400).all()
     assert not set(cols["inputs"]) & set(ALL_TARGETS)
@@ -428,7 +446,8 @@ def check_multi_output_passes_training_groups_and_guards():
     raise AssertionError("wrong output shape accepted")
 
 
-ALL_CHECKS = [check_config_matches_eda_lib_and_manifest, check_config_matches_2t7_results, check_gate_thresholds_frozen,
+ALL_CHECKS = [check_config_matches_eda_lib_and_manifest, check_config_matches_2t7_results, check_config_append_only,
+              check_gate_thresholds_frozen,
               check_station_groups_config, check_grouped_folds_isolate_designs,
               check_loco_never_trains_on_held_out_station, check_holdout_rows_rejected_everywhere,
               check_x_must_align_with_df, check_harness_is_model_agnostic, check_loco_bias_and_bias_removed_r2,
