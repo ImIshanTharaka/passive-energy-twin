@@ -112,3 +112,22 @@ dataset_revision:
       zone_cooling_north_kwh_m2: 0.758833
       zone_cooling_west_kwh_m2: 0.742620
     tolerance: 0.002
+
+# ── Added 14 Dec 2026 (3T.2, claude/Phase3T.2_Execution_Plan.md Rev 1.2, decisions 3T2-D1..D8 approved by
+# Ishan 13 Dec 2026), BEFORE any 3T.2 ablation run. Nothing above this line was changed.
+# Climate inputs: the 4 AC-hour indices of dataset schema 3 (3T2-D1..D3, block dataset_revision above);
+# the 3T2-D4 check (4 vs 12 indices) is recorded in claude/Phase2T.7_Revision_Schema3.md §3.
+ablation_3t2:
+  feature_sets: [R, G, S, E, D, F, F-G, F-S, F-E, F-D]      # 3T2-D6: ladder + leave one group out of F
+  models: [rf, lgbm]                                         # 3T2-D8: untuned trees only
+  rf_params: dataset_revision.reference                      # = S0 forest (300 trees, leaf 2, 1/3 features)
+  lgbm_params: {n_estimators: 100, learning_rate: 0.1, num_leaves: 31, max_depth: -1, min_child_samples: 20,
+                subsample: 1.0, colsample_bytree: 1.0, reg_alpha: 0.0, reg_lambda: 0.0,
+                random_state: 42, n_jobs: -1, deterministic: true, force_col_wise: true, verbose: -1}
+  targets: primary                                           # selection on the 3 primary targets
+  protocols: [grouped, loco]                                 # LOCO reported only, never used to choose (3T1-D4)
+  feature_selection:                                         # 3T2-D7
+    score: mean_grouped_design_skill_primary_x_models
+    tie_skill: 0.005
+    tie_break: [cool_within_r2_min_mean, fewest_features]
+  secondary_report: {sets: [R, winner], protocols: [grouped]}   # stage C, reported only

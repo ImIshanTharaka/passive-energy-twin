@@ -1,0 +1,261 @@
+{
+  "step": "3T.2 feature ablation",
+  "official": true,
+  "dev": false,
+  "created_utc": "2026-12-14T14:40:26.405904+00:00",
+  "runtime_s": 632.6,
+  "dataset_schema": 3,
+  "dataset_sha256_training": "b957100c7494fca6d9c2e78a268536b02906732dc3ed7998c2048413ee71c71e",
+  "rows": 4000,
+  "feature_sets": [
+    "R",
+    "G",
+    "S",
+    "E",
+    "D",
+    "F",
+    "F-G",
+    "F-S",
+    "F-E",
+    "F-D"
+  ],
+  "models": [
+    "rf",
+    "lgbm"
+  ],
+  "protocols": [
+    "grouped",
+    "loco"
+  ],
+  "targets": [
+    "cooling_total_kwh_m2",
+    "eui_kwh_m2",
+    "peak_cooling_w_m2"
+  ],
+  "secondary_targets": [
+    "lighting_kwh_m2",
+    "zone_cooling_core_kwh_m2",
+    "zone_cooling_south_kwh_m2",
+    "zone_cooling_east_kwh_m2",
+    "zone_cooling_north_kwh_m2",
+    "zone_cooling_west_kwh_m2"
+  ],
+  "n_fits": 1020,
+  "params": {
+    "rf": {
+      "n_estimators": 300,
+      "min_samples_leaf": 2,
+      "max_features": 0.3333333333333333,
+      "n_jobs": -1,
+      "random_state": 42
+    },
+    "lgbm": {
+      "n_estimators": 100,
+      "learning_rate": 0.1,
+      "num_leaves": 31,
+      "max_depth": -1,
+      "min_child_samples": 20,
+      "subsample": 1.0,
+      "colsample_bytree": 1.0,
+      "reg_alpha": 0.0,
+      "reg_lambda": 0.0,
+      "random_state": 42,
+      "n_jobs": -1,
+      "deterministic": true,
+      "force_col_wise": true,
+      "verbose": -1
+    }
+  },
+  "selection_rule": {
+    "score": "mean_grouped_design_skill_primary_x_models",
+    "tie_skill": 0.005,
+    "tie_break": [
+      "cool_within_r2_min_mean",
+      "fewest_features"
+    ]
+  },
+  "cool_stations": [
+    "diyatalawa",
+    "kandy",
+    "nuwara_eliya",
+    "ratnapura"
+  ],
+  "scores": [
+    {
+      "feature_set": "R",
+      "score": 0.8215851152356198,
+      "cool_score": 0.6987173571356905,
+      "n_features": 27,
+      "n": 6,
+      "tied_with_best": false,
+      "winner": false
+    },
+    {
+      "feature_set": "G",
+      "score": 0.8345698473197714,
+      "cool_score": 0.7017429617659069,
+      "n_features": 36,
+      "n": 6,
+      "tied_with_best": false,
+      "winner": false
+    },
+    {
+      "feature_set": "S",
+      "score": 0.8789560357409342,
+      "cool_score": 0.7781144587897977,
+      "n_features": 60,
+      "n": 6,
+      "tied_with_best": false,
+      "winner": false
+    },
+    {
+      "feature_set": "E",
+      "score": 0.9140945427198189,
+      "cool_score": 0.8218568357923957,
+      "n_features": 68,
+      "n": 6,
+      "tied_with_best": true,
+      "winner": false
+    },
+    {
+      "feature_set": "D",
+      "score": 0.9135308924882531,
+      "cool_score": 0.8165934912994061,
+      "n_features": 70,
+      "n": 6,
+      "tied_with_best": true,
+      "winner": false
+    },
+    {
+      "feature_set": "F",
+      "score": 0.9148916061347823,
+      "cool_score": 0.8221789278626016,
+      "n_features": 75,
+      "n": 6,
+      "tied_with_best": true,
+      "winner": false
+    },
+    {
+      "feature_set": "F-G",
+      "score": 0.9136960034798433,
+      "cool_score": 0.8173129429369994,
+      "n_features": 66,
+      "n": 6,
+      "tied_with_best": true,
+      "winner": false
+    },
+    {
+      "feature_set": "F-S",
+      "score": 0.9060144720799538,
+      "cool_score": 0.8057733573532948,
+      "n_features": 51,
+      "n": 6,
+      "tied_with_best": false,
+      "winner": false
+    },
+    {
+      "feature_set": "F-E",
+      "score": 0.911730374822008,
+      "cool_score": 0.8124569530799497,
+      "n_features": 67,
+      "n": 6,
+      "tied_with_best": true,
+      "winner": false
+    },
+    {
+      "feature_set": "F-D",
+      "score": 0.9156100741182146,
+      "cool_score": 0.8234978389690523,
+      "n_features": 73,
+      "n": 6,
+      "tied_with_best": true,
+      "winner": true
+    }
+  ],
+  "winner": "F-D",
+  "winner_columns": [
+    "floor_area",
+    "aspect_ratio",
+    "n_floors",
+    "floor_height",
+    "wall_u_value",
+    "roof_u_value",
+    "wall_solar_absorptance",
+    "roof_solar_absorptance",
+    "wall_thermal_mass",
+    "infiltration_q75",
+    "wwr_north",
+    "wwr_east",
+    "wwr_south",
+    "wwr_west",
+    "glazing_u",
+    "glazing_shgc",
+    "vt_shgc_ratio",
+    "overhang_depth_n",
+    "overhang_depth_e",
+    "overhang_depth_s",
+    "overhang_depth_w",
+    "sidefin_depth",
+    "orientation",
+    "ac_enth_excess",
+    "ac_cool_dh25",
+    "ac_ghi",
+    "ac_mean_wind",
+    "geo_length",
+    "geo_width",
+    "geo_total_floor_area",
+    "geo_wall_to_floor",
+    "geo_envelope_to_floor",
+    "geo_perimeter_fraction",
+    "geo_inv_floors",
+    "geo_single_storey",
+    "geo_compactness",
+    "sol_glazed_ratio_n",
+    "sol_glazed_ratio_e",
+    "sol_glazed_ratio_s",
+    "sol_glazed_ratio_w",
+    "sol_glazed_ratio",
+    "sol_aperture_n",
+    "sol_aperture_e",
+    "sol_aperture_s",
+    "sol_aperture_w",
+    "sol_aperture",
+    "sol_orient_sin",
+    "sol_orient_cos",
+    "sol_aperture_true_N",
+    "sol_aperture_true_E",
+    "sol_aperture_true_S",
+    "sol_aperture_true_W",
+    "sol_pf_overhang_n",
+    "sol_pf_overhang_e",
+    "sol_pf_overhang_s",
+    "sol_pf_overhang_w",
+    "sol_pf_fin_n",
+    "sol_pf_fin_e",
+    "sol_pf_fin_s",
+    "sol_pf_fin_w",
+    "ua_wall",
+    "ua_roof",
+    "ua_glass",
+    "ua_infiltration",
+    "ua_total",
+    "sol_wall",
+    "roof_exposure",
+    "mass_wall",
+    "cx_aperture_ghi",
+    "cx_ua_dh",
+    "cx_roof_ghi",
+    "cx_wall_ghi",
+    "cx_infil_enth"
+  ],
+  "environment": {
+    "python": "3.13.9",
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "numpy": "2.5.3",
+    "pandas": "3.0.6",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.9.1",
+    "lightgbm": "4.7.0",
+    "matplotlib": "3.11.2"
+  }
+}

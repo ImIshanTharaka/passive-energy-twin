@@ -1,13 +1,13 @@
 """
-test_features.py - checks for surrogate/features.py (Sub-task 3.2 step 3).
+test_features.py - checks for surrogate/features.py (Study 2, 3T.2; plan §3).
 
-The key checks rebuild real designs with the Phase 2 generator's own spec modules
-(geometry, fenestration, constructions) and require every engineered quantity to equal what
-EnergyPlus was actually given: window areas, window sizes, wall/roof/ground areas, exposed slab
-perimeter, F-factor, layer R-values, the ACH50 divisor. Then: set definitions and counts,
-orientation by hand, input handling, no NaN/inf at the design-space corners, and that the
-feature -> raw-input map (used for SHAP in 3.6) is complete and exact.
-Only the training split is read.
+The key checks rebuild real designs with the Study 2 generator's own spec modules (geometry,
+fenestration) and require every engineered quantity to equal what EnergyPlus was actually given:
+wall, roof and window areas, window sizes, shading devices, the VT rule, the leakage flow
+(Flow/ExteriorArea x outdoor-surface area of the zones that have one) and the generator constants.
+Then: set definitions and counts, orientation by hand, input handling, no NaN/inf at the
+design-space corners, the feature -> raw-input map (SHAP in 3T.6) complete and exact, and physics
+directions. Only the training split is read.
 
 Run:  ./venv/bin/python surrogate/tests/test_features.py   (or all suites: surrogate/run_tests.py)
 """
@@ -16,23 +16,23 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import sys
 
 import numpy as np
 import pandas as pd
 import yaml
 
-from idf_generator.construction.constructions import build_constructions, ffactor_for_floor_r
-from idf_generator.fenestration.fenestration import MIN_SHADING_DEPTH, build_fenestration
+from idf_generator.fenestration.fenestration import MIN_SHADING_DEPTH, VT_MAX, build_fenestration
 from idf_generator.geometry.geometry import build_geometry
+from idf_generator.operation.operation import default_operation
 from surrogate import cv
 from surrogate import features as FE
-from surrogate.paths import DATASET_DIR, DESIGN_SPACE
+from surrogate.paths import DATASET_DIR, DESIGN_SPACE, SIM_ROOT
 
 N_DESIGNS = 20
 TOL = 1e-9
 _CACHE: dict = {}
-
 DIR_SFX = {"North": "n", "East": "e", "South": "s", "West": "w"}
 
 
@@ -54,11 +54,10 @@ def _build(row):
                           float(row.floor_height))
     fen = build_fenestration(
         geom, row.wwr_north, row.wwr_east, row.wwr_south, row.wwr_west,
-        row.glazing_u, row.glazing_shgc, row.glazing_shgc,            # VT = SHGC (decision S2)
+        row.glazing_u, row.glazing_shgc, row.vt_shgc_ratio,
         row.overhang_depth_n, row.overhang_depth_e, row.overhang_depth_s, row.overhang_depth_w,
         row.sidefin_depth)
-    cons = build_constructions(row.wall_r_value, row.roof_r_value, row.floor_r_value, row.wall_thermal_mass)
-    return geom, fen, cons
+    return geom, fen
 
 
 def _close(a, b, what, rel=TOL):
@@ -70,10 +69,16 @@ def _bounds():
     return {k: (float(v["min"]), float(v["max"])) for k, v in spec.items()}
 
 
+def _outdoor(geom):
+    """Surfaces with outdoor boundary (exterior walls and roofs) per zone."""
+    return {z.name: [s for s in z.surfaces if s.boundary_condition == "Outdoors"] for z in geom.zones}
+
+
 # ── definitions ─────────────────────────────────────────────────────────────────────────────
 
 def check_raw_inputs_match_manifest():
     man = json.loads((DATASET_DIR / "dataset_manifest.json").read_text(encoding="utf-8"))
+    assert man["schema_version"] == 3
     assert FE.RAW_INPUTS == man["columns"]["inputs"], "RAW_INPUTS order differs from the manifest"
     assert FE.DESIGN_INPUTS == man["columns"]["design_inputs"]
     assert FE.CLIMATE_INPUTS == man["columns"]["climate_inputs"]
@@ -81,31 +86,39 @@ def check_raw_inputs_match_manifest():
 
 
 def check_group_and_set_sizes():
-    assert [len(FE.GROUPS[g]) for g in "GSUC"] == [8, 24, 6, 5]
-    assert len(FE.ENGINEERED) == 43 and len(FE.ALL_FEATURES) == 71
-    assert len(set(FE.ALL_FEATURES)) == 71, "duplicate feature names"
+    assert [len(FE.GROUPS[g]) for g in "GSEDX"] == [9, 24, 8, 2, 5]
+    assert len(FE.ENGINEERED) == 48 and len(FE.ALL_FEATURES) == 75
+    assert len(set(FE.ALL_FEATURES)) == 75, "duplicate feature names"
     sizes = {k: len(v) for k, v in FE.FEATURE_SETS.items()}
-    assert sizes == {"R": 28, "G": 36, "S": 60, "U": 66, "C": 71, "C-G": 63, "C-S": 47, "C-U": 65}, sizes
+    assert sizes == {"R": 27, "G": 36, "S": 60, "E": 68, "D": 70, "F": 75,
+                     "F-G": 66, "F-S": 51, "F-E": 67, "F-D": 73}, sizes
+    for name in ("sol_aperture", "roof_exposure", "ua_infiltration", "geo_envelope_to_floor"):
+        assert name in FE.ENGINEERED, f"{name} (named in the plan) missing"
 
 
 def check_ladder_and_leave_one_out_structure():
     sets = {k: set(v) for k, v in FE.FEATURE_SETS.items()}
     for a, b in zip(FE.LADDER, FE.LADDER[1:]):
         assert sets[a] < sets[b], f"{a} is not a strict subset of {b}"
-    for g in "GSU":
-        assert sets[f"C-{g}"] == sets["C"] - set(FE.GROUPS[g]), f"C-{g} wrong"
-    assert sets["C"] - set(FE.GROUPS["C"]) == sets["U"], "C minus climate group must equal U"
+    for g in "GSED":
+        assert sets[f"F-{g}"] == sets["F"] - set(FE.GROUPS[g]), f"F-{g} wrong"
+    assert sets["F"] - set(FE.GROUPS["X"]) == sets["D"], "F minus climate x building must equal D"
     for k, cols in FE.FEATURE_SETS.items():
         assert cols == [c for c in FE.ALL_FEATURES if c in set(cols)], f"set {k} not in canonical order"
+    assert set(FE.LADDER + FE.LEAVE_ONE_OUT) == set(FE.FEATURE_SETS)
     assert FE.feature_set("S") == FE.FEATURE_SETS["S"]
 
 
 def check_constants_match_generator():
     import inspect
-    from idf_generator.generator.generator import ACH50_TO_NATURAL_DIVISOR      # imports eppy
-    assert FE.ACH50_TO_NATURAL == ACH50_TO_NATURAL_DIVISOR
+    src = (SIM_ROOT / "idf_generator" / "generator" / "generator.py").read_text(encoding="utf-8")
+    num = lambda name: float(re.search(rf"^{name}\s*=\s*([0-9.]+)", src, re.M).group(1))   # noqa: E731
+    assert FE.Q75_TO_DESIGN == num("Q75_TO_DESIGN_FACTOR") == 0.112
+    assert FE.INFIL_WIND_COEFF == num("INFILTRATION_WIND_COEFF") == 0.224
+    assert "Flow/ExteriorArea" in src and "flow_per_ext_area = Q75_TO_DESIGN_FACTOR * infiltration_q75 / 3600.0" in src
+    assert FE.INFIL_AC_ON == default_operation().infiltration_ac_on == 0.25
     assert FE.PERIM_DEPTH == inspect.signature(build_geometry).parameters["perim_depth"].default
-    assert MIN_SHADING_DEPTH == 0.02
+    assert MIN_SHADING_DEPTH == 0.02 and VT_MAX == 0.90
 
 
 # ── against the generator (20 real designs) ─────────────────────────────────────────────────
@@ -114,39 +127,42 @@ def check_geometry_matches_generator():
     S = _sample()
     F = FE.engineer(S)
     for i, row in S.iterrows():
-        geom, _, _ = _build(row)
+        geom, _ = _build(row)
         f = F.loc[i]
+        A = geom.total_floor_area
         _close(f.geo_length, geom.length, "length")
         _close(f.geo_width, geom.width, "width")
-        _close(f.geo_total_floor_area, geom.total_floor_area, "total floor area", rel=1e-9)
+        _close(f.geo_total_floor_area, A, "total floor area")
         walls = [s for z in geom.zones for s in z.exterior_walls]
-        _close(f.geo_wall_to_floor, sum(w.area for w in walls) / geom.total_floor_area, "wall/floor")
+        _close(f.geo_wall_to_floor, sum(w.area for w in walls) / A, "wall/floor")
+        out = [s for v in _outdoor(geom).values() for s in v]
+        _close(f.geo_envelope_to_floor, sum(s.area for s in out) / A, "walls + roof / floor")
         perim_area = sum(z.floor_area for z in geom.zones if z.role != "Core")
-        _close(f.geo_perimeter_fraction, perim_area / geom.total_floor_area, "perimeter fraction")
+        _close(f.geo_perimeter_fraction, perim_area / A, "perimeter fraction")
         roofs = [s for z in geom.zones for s in z.surfaces if s.surface_type == "Roof"]
         grounds = [s for z in geom.zones for s in z.surfaces if s.surface_type == "Floor"
                    and s.boundary_condition == "Ground"]
-        _close(f.geo_inv_floors, sum(r.area for r in roofs) / geom.total_floor_area, "roof/floor")
+        _close(f.geo_inv_floors, sum(r.area for r in roofs) / A, "roof/floor")
         volume = sum(z.volume for z in geom.zones)
         env = sum(w.area for w in walls) + sum(r.area for r in roofs) + sum(g.area for g in grounds)
         _close(f.geo_compactness, env / volume, "compactness")
         _close(f.geo_single_storey, float(geom.n_floors == 1), "single storey")
 
 
-def check_windows_and_shading_match_generator():
+def check_windows_shading_and_vt_match_generator():
     S = _sample()
     F = FE.engineer(S)
-    n_shaded = 0
+    n_shaded = n_capped = 0
     for i, row in S.iterrows():
-        geom, fen, _ = _build(row)
+        geom, fen = _build(row)
         f = F.loc[i]
+        A = geom.total_floor_area
         wall_dir = {s.name: s.direction for z in geom.zones for s in z.exterior_walls}
         wall_len = {s.name: math.dist(s.vertices[1], s.vertices[2]) for z in geom.zones for s in z.exterior_walls}
         area = {k: 0.0 for k in DIR_SFX.values()}
         for win in fen.windows:
             sfx = DIR_SFX[wall_dir[win.parent_wall_name]]
             area[sfx] += win.area
-            # window size -> projection factors
             UL, LL, LR, _ = win.vertices
             h_win, w_win = math.dist(UL, LL), math.dist(LL, LR)
             assert w_win < wall_len[win.parent_wall_name] + 1e-9
@@ -156,68 +172,71 @@ def check_windows_and_shading_match_generator():
             _close(f[f"sol_pf_overhang_{sfx}"], exp_oh, f"overhang PF {sfx}")
             _close(f[f"sol_pf_fin_{sfx}"], exp_fin, f"fin PF {sfx}")
         for sfx, a in area.items():
-            _close(f[f"sol_glazed_ratio_{sfx}"], a / geom.total_floor_area, f"glazed ratio {sfx}")
-            _close(f[f"sol_aperture_{sfx}"], row.glazing_shgc * a / geom.total_floor_area, f"aperture {sfx}")
-        _close(f.sol_glazed_ratio, sum(area.values()) / geom.total_floor_area, "glazed ratio total")
-        # a shading device exists in the IDF exactly when its projection factor is > 0
+            _close(f[f"sol_glazed_ratio_{sfx}"], a / A, f"glazed ratio {sfx}")
+            _close(f[f"sol_aperture_{sfx}"], row.glazing_shgc * a / A, f"aperture {sfx}")
+        win_area = sum(area.values())
+        _close(f.sol_glazed_ratio, win_area / A, "glazed ratio total")
+        _close(f.sol_aperture, row.glazing_shgc * win_area / A, "solar aperture = SHGC x window area / floor area")
         kinds = {(DIR_SFX[wall_dir[s.base_surface_name]], s.kind) for s in fen.shading}
         for sfx in DIR_SFX.values():
             assert ((sfx, "Overhang") in kinds) == (f[f"sol_pf_overhang_{sfx}"] > 0), f"overhang {sfx}"
             assert ((sfx, "SideFinLeft") in kinds) == (f[f"sol_pf_fin_{sfx}"] > 0), f"fin {sfx}"
         n_shaded += len(fen.shading)
+        # daylight: VT as written to EnergyPlus; light per m2 of the dimmed (perimeter) zones
+        _close(f.glz_vt, fen.glazing.visible_transmittance, "VT")
+        n_capped += fen.glazing.vt_capped
+        perim_area = sum(z.floor_area for z in geom.zones if z.role != "Core")
+        _close(f.day_aperture, fen.glazing.visible_transmittance * win_area / perim_area, "day aperture")
     assert n_shaded > 0, "sample contains no shading devices - test is vacuous"
+    # VT cap reached: the rule min(ratio x SHGC, 0.90) on a case that hits it
+    f = FE.engineer(_one(glazing_shgc=0.8, vt_shgc_ratio=2.0)).iloc[0]
+    assert f.glz_vt == 0.90
 
 
-def check_heat_loss_terms_match_generator():
+def check_envelope_terms_match_generator():
     S = _sample()
     F = FE.engineer(S)
     for i, row in S.iterrows():
-        geom, fen, cons = _build(row)
+        geom, fen = _build(row)
         f = F.loc[i]
         A = geom.total_floor_area
-        # layer R written to EnergyPlus equals the sampled R (films are added by features, F1)
-        _close(cons.total_r_value(cons.exterior_wall), row.wall_r_value, "wall layer R", rel=1e-9)
-        _close(cons.total_r_value(cons.roof), row.roof_r_value, "roof layer R", rel=1e-9)
         walls = [s for z in geom.zones for s in z.exterior_walls]
         opaque = sum(w.area for w in walls) - sum(win.area for win in fen.windows)
-        _close(f.ua_wall, opaque / (row.wall_r_value + FE.R_FILMS_WALL) / A, "ua_wall")
+        _close(f.ua_wall, row.wall_u_value * opaque / A, "ua_wall")
         roofs = sum(s.area for z in geom.zones for s in z.surfaces if s.surface_type == "Roof")
-        _close(f.ua_roof, roofs / (row.roof_r_value + FE.R_FILMS_ROOF) / A, "ua_roof")
+        _close(f.ua_roof, row.roof_u_value * roofs / A, "ua_roof")
         _close(f.ua_glass, row.glazing_u * sum(w.area for w in fen.windows) / A, "ua_glass")
-        exposed = sum(z.exposed_perimeter for z in geom.zones if z.floor_index == 0)
-        _close(f.ua_ground, cons.ground_floor_ffactor * exposed / A, "ua_ground")
-        vol = sum(z.volume for z in geom.zones)
-        exp_inf = FE.RHO_CP_AIR * row.infiltration_ach / FE.ACH50_TO_NATURAL * vol / 3600.0 / A
-        _close(f.ua_infiltration, exp_inf, "ua_infiltration")
-        _close(f.ua_total, f.ua_wall + f.ua_roof + f.ua_glass + f.ua_ground + f.ua_infiltration, "ua_total")
-
-
-def check_ffactor_vectorised_equals_generator():
-    r = np.concatenate([np.linspace(0.01, 6.0, 997), [0.5, 0.880560, 1.320840, 1.761120, 2.641680, 3.522240, 5.0]])
-    exp = np.array([ffactor_for_floor_r(x) for x in r])
-    got = FE.ffactor(r)
-    assert np.allclose(got, exp, rtol=1e-12, atol=0), f"max diff {np.max(np.abs(got - exp))}"
+        # leakage exactly as generator._add_internal_loads writes it: Flow/ExteriorArea on every zone
+        # with an outdoor surface (cores below the top floor have none), x 0.25 while the AC runs
+        flow = sum(FE.Q75_TO_DESIGN * row.infiltration_q75 / 3600.0 * sum(s.area for s in srf)
+                   for srf in _outdoor(geom).values() if srf)
+        _close(f.ua_infiltration, FE.RHO_CP_AIR * flow * FE.INFIL_AC_ON / A, "ua_infiltration")
+        _close(f.ua_total, f.ua_wall + f.ua_roof + f.ua_glass + f.ua_infiltration, "ua_total")
+        _close(f.sol_wall, row.wall_u_value * row.wall_solar_absorptance * opaque / A, "sol_wall")
+        _close(f.roof_exposure, row.roof_u_value * row.roof_solar_absorptance * roofs / A,
+               "roof exposure = roof U x absorptance / storeys")
+        _close(f.mass_wall, row.wall_thermal_mass * opaque / A, "mass_wall")
 
 
 def check_climate_cross_terms():
     df, _ = _train()
     F = FE.engineer(df)
-    assert np.allclose(F.cx_ua_hdd, (F.ua_total - F.ua_infiltration) * df.hdd18)
-    assert np.allclose(F.cx_aperture_ghi, F.sol_aperture * df.annual_ghi)
-    assert np.allclose(F.cx_aperture_cdd, F.sol_aperture * df.cdd10)
-    assert np.allclose(F.cx_infil_hdd, F.ua_infiltration * df.hdd18)
-    assert np.allclose(F.cx_infil_rh, F.ua_infiltration * df.mean_rh)
-    # zero-HDD climates (Chennai, Colombo) have zero heating cross-terms
-    hot = df.hdd18.to_numpy() == 0
-    assert hot.any() and np.all(F.cx_ua_hdd.to_numpy()[hot] == 0)
+    assert np.allclose(F.cx_aperture_ghi, F.sol_aperture * df.ac_ghi, rtol=1e-12)
+    assert np.allclose(F.cx_ua_dh, (F.ua_wall + F.ua_roof + F.ua_glass) * df.ac_cool_dh25, rtol=1e-12)
+    assert np.allclose(F.cx_roof_ghi, F.roof_exposure * df.ac_ghi, rtol=1e-12)
+    assert np.allclose(F.cx_wall_ghi, F.sol_wall * df.ac_ghi, rtol=1e-12)
+    assert np.allclose(F.cx_infil_enth, F.ua_infiltration * 0.224 * df.ac_mean_wind * df.ac_enth_excess, rtol=1e-12)
+    # within a station every cross term is the design term times one constant
+    for k, g in df.groupby("climate_key"):
+        r = (F.loc[g.index, "cx_aperture_ghi"] / F.loc[g.index, "sol_aperture"]).to_numpy()
+        assert np.allclose(r, r[0], rtol=1e-12), k
 
 
 # ── orientation by hand ─────────────────────────────────────────────────────────────────────
 
 def _one(**kw):
     base = {c: float(np.mean(b)) for c, b in _bounds().items()}
-    base.update(n_floors=2.0, hdd18=1000.0, cdd10=3000.0, annual_ghi=1700.0, mean_dbt=20.0,
-                mean_rh=65.0, latitude=30.0, mean_wind=3.0)
+    base.update(n_floors=2.0, ac_enth_excess=65000.0, ac_cool_dh25=11000.0, ac_ghi=1350.0, ac_mean_wind=2.0)
     base.update(kw)
     return base
 
@@ -242,7 +261,6 @@ def check_true_direction_aperture_by_hand():
         if exp:
             for k, val in exp.items():
                 assert abs(f[f"sol_aperture_true_{k}"] - val) < 1e-12, f"theta={theta} true_{k}"
-        # each facade contributes cos-weighted to at most two directions; weights sum to cos+sin >= 1
         tot = sum(f[f"sol_aperture_true_{k}"] for k in "NESW")
         assert f.sol_aperture - 1e-12 <= tot <= math.sqrt(2) * f.sol_aperture + 1e-12
     assert abs(FE.engineer({**d, "orientation": 30.0}).iloc[0].sol_orient_sin - 0.5) < 1e-12
@@ -275,23 +293,24 @@ def check_only_raw_inputs_are_read_and_index_kept():
 
 def check_invalid_inputs_raise():
     d = _one(orientation=10.0)
-    cases = [({"n_floors": 2.5}, ValueError), ({"wwr_east": 0.0}, ValueError), ({"floor_area": np.nan}, ValueError),
-             ({"aspect_ratio": 0.8}, ValueError), ({"glazing_shgc": 1.2}, ValueError),
-             ({"floor_area": 200.0, "aspect_ratio": 3.0}, ValueError)]      # W = 8.2 m < 2 x 4.57 m: no core
-    for change, exc in cases:
+    cases = [{"n_floors": 2.5}, {"wwr_east": 0.0}, {"floor_area": np.nan}, {"aspect_ratio": 0.8},
+             {"glazing_shgc": 1.2}, {"roof_solar_absorptance": 1.3}, {"infiltration_q75": -1.0},
+             {"ac_ghi": -5.0}, {"vt_shgc_ratio": 0.0},
+             {"floor_area": 200.0, "aspect_ratio": 3.0}]      # W = 8.2 m < 2 x 4.57 m: no core
+    for change in cases:
         try:
             FE.engineer({**d, **change})
-        except exc:
+        except ValueError:
             continue
         raise AssertionError(f"{change} accepted")
+    for missing in ("ac_mean_wind", "vt_shgc_ratio"):
+        try:
+            FE.engineer({k: v for k, v in d.items() if k != missing})
+        except KeyError:
+            continue
+        raise AssertionError(f"missing {missing} accepted")
     try:
-        FE.engineer({k: v for k, v in d.items() if k != "mean_rh"})
-    except KeyError:
-        pass
-    else:
-        raise AssertionError("missing column accepted")
-    try:
-        FE.feature_set("X")
+        FE.feature_set("C-G")                     # a Study 1 set name
     except KeyError:
         pass
     else:
@@ -310,17 +329,18 @@ def check_finite_on_training_set_and_design_space_corners():
     C[FE.CLIMATE_INPUTS] = clim[rng.integers(0, len(clim), n)]
     F = FE.engineer(C)
     assert np.isfinite(F.to_numpy()).all(), "NaN/inf at a design-space corner"
-    assert (F[FE.HEAT_LOSS].to_numpy() >= 0).all() and (F[["sol_glazed_ratio", "sol_aperture"]].to_numpy() > 0).all()
+    assert (F[FE.ENVELOPE].to_numpy() > 0).all() and (F[["sol_glazed_ratio", "sol_aperture"]].to_numpy() > 0).all()
     assert (F.ua_wall > 0).all(), "glazing exceeded the wall area"
+    assert (F.glz_vt <= VT_MAX).all() and (F.geo_perimeter_fraction <= 1).all()
 
 
 def check_raw_parents_complete_and_exact():
     """Each feature changes when (and only when) one of its listed raw parents changes."""
     assert set(FE.RAW_PARENTS) == set(FE.ALL_FEATURES)
     base = _sample(30, seed=11)
-    # full circle: with the sampled 0-180 deg range some facades can never face some true directions
-    # (e.g. the east facade never faces true north), but the map must hold for any angle.
     base["orientation"] = np.random.default_rng(2).uniform(0, 360, len(base))
+    # keep VT off its cap in the base so the ratio is a live parent of glz_vt
+    base["vt_shgc_ratio"] = np.minimum(base["vt_shgc_ratio"], 0.8 / base["glazing_shgc"])
     F0 = FE.engineer(base)
     b = _bounds()
     rng = np.random.default_rng(5)
@@ -348,23 +368,31 @@ def check_raw_parents_complete_and_exact():
 
 def check_physics_directions():
     d = _one(orientation=20.0)
-    lo, hi = FE.engineer({**d, "glazing_u": 1.0}).iloc[0], FE.engineer({**d, "glazing_u": 5.0}).iloc[0]
+    e = lambda **kw: FE.engineer({**d, **kw}).iloc[0]            # noqa: E731
+    lo, hi = e(glazing_u=1.2), e(glazing_u=5.8)
     assert hi.ua_glass > lo.ua_glass and hi.ua_total > lo.ua_total
-    lo, hi = FE.engineer({**d, "glazing_shgc": 0.2}).iloc[0], FE.engineer({**d, "glazing_shgc": 0.7}).iloc[0]
-    assert hi.sol_aperture > lo.sol_aperture and hi.ua_glass == lo.ua_glass
-    lo, hi = FE.engineer({**d, "wall_r_value": 1.0}).iloc[0], FE.engineer({**d, "wall_r_value": 8.0}).iloc[0]
-    assert hi.ua_wall < lo.ua_wall
-    lo, hi = FE.engineer({**d, "wwr_south": 0.2}).iloc[0], FE.engineer({**d, "wwr_south": 0.7}).iloc[0]
+    lo, hi = e(glazing_shgc=0.2), e(glazing_shgc=0.7)
+    assert hi.sol_aperture > lo.sol_aperture and hi.ua_glass == lo.ua_glass and hi.cx_aperture_ghi > lo.cx_aperture_ghi
+    lo, hi = e(wall_u_value=0.3), e(wall_u_value=3.5)
+    assert hi.ua_wall > lo.ua_wall and hi.sol_wall > lo.sol_wall
+    lo, hi = e(roof_solar_absorptance=0.2), e(roof_solar_absorptance=0.9)
+    assert hi.roof_exposure > lo.roof_exposure and hi.ua_roof == lo.ua_roof
+    lo, hi = e(infiltration_q75=1.8), e(infiltration_q75=33.0)
+    assert hi.ua_infiltration > lo.ua_infiltration and hi.cx_infil_enth > lo.cx_infil_enth
+    lo, hi = e(wwr_south=0.2), e(wwr_south=0.7)
     assert hi.ua_wall < lo.ua_wall and hi.ua_glass > lo.ua_glass and hi.sol_pf_overhang_s < lo.sol_pf_overhang_s
-    one, five = FE.engineer({**d, "n_floors": 1.0}).iloc[0], FE.engineer({**d, "n_floors": 5.0}).iloc[0]
-    assert five.ua_roof == one.ua_roof / 5 and five.ua_ground < one.ua_ground and five.geo_single_storey == 0
+    assert hi.day_aperture > lo.day_aperture
+    one, five = e(n_floors=1.0), e(n_floors=5.0)
+    assert math.isclose(five.ua_roof, one.ua_roof / 5) and five.roof_exposure < one.roof_exposure
+    assert five.geo_envelope_to_floor < one.geo_envelope_to_floor and five.geo_single_storey == 0
+    cool, hot = e(ac_cool_dh25=100.0), e(ac_cool_dh25=13000.0)
+    assert hot.cx_ua_dh > cool.cx_ua_dh and hot.ua_total == cool.ua_total
 
 
 ALL_CHECKS = [check_raw_inputs_match_manifest, check_group_and_set_sizes, check_ladder_and_leave_one_out_structure,
               check_constants_match_generator, check_geometry_matches_generator,
-              check_windows_and_shading_match_generator, check_heat_loss_terms_match_generator,
-              check_ffactor_vectorised_equals_generator, check_climate_cross_terms,
-              check_true_direction_aperture_by_hand, check_dict_list_and_frame_agree,
+              check_windows_shading_and_vt_match_generator, check_envelope_terms_match_generator,
+              check_climate_cross_terms, check_true_direction_aperture_by_hand, check_dict_list_and_frame_agree,
               check_only_raw_inputs_are_read_and_index_kept, check_invalid_inputs_raise,
               check_finite_on_training_set_and_design_space_corners, check_raw_parents_complete_and_exact,
               check_physics_directions]
@@ -373,7 +401,7 @@ ALL_CHECKS = [check_raw_inputs_match_manifest, check_group_and_set_sizes, check_
 def main():
     total = failed = 0
     print("=" * 72)
-    print("SURROGATE FEATURES (3.2) - CHECKS")
+    print("SURROGATE FEATURES (Study 2, 3T.2) - CHECKS")
     print("=" * 72)
     for chk in ALL_CHECKS:
         total += 1
