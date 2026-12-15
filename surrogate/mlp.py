@@ -1,6 +1,6 @@
 """
-mlp.py - multi-output neural network (multilayer perceptron) for the Phase 3 benchmark
-(plan M4/M6, claude/Phase3.3_Execution_Plan.md E6).
+mlp.py - multi-output neural network (multilayer perceptron) for the surrogate benchmark
+(Study 1 plan M4/M6, E6; Study 2 3T.3 decision 3T3-D5: one network for all 9 targets).
 
 One network predicts all targets at once. Scikit-learn-like interface, so it runs through the
 same CV harness as the tree models (cv.cross_val_predict_multi):
@@ -9,7 +9,7 @@ same CV harness as the tree models (cv.cross_val_predict_multi):
     net.fit(X, Y, groups=design_id)      # Y: (n,) or (n, k); groups: design ids of the rows
     Yhat = net.predict(X_new)            # same shape convention as Y
 
-Training (all choices frozen in config.yaml benchmark_3_3 / mlp_fixed):
+Training (all choices frozen in config.yaml benchmark_3t3 / mlp_fixed; Study 1: benchmark_3_3):
   - inputs and each target standardised with the training rows' mean and SD (stored in the model);
   - loss = mean squared error over the standardised targets (every target weighs the same);
   - AdamW optimiser, mini-batches, SiLU activations, optional dropout;
@@ -104,7 +104,7 @@ class MLPRegressor(BaseEstimator, RegressorMixin):
         if self.optimizer != "adamw":
             raise ValueError("only the AdamW optimiser is supported")
         if self.device != "cpu":
-            raise ValueError("device must be 'cpu' (plan E6: reproducibility)")
+            raise ValueError("device must be 'cpu' (reproducibility; Study 1 E6, 3T3-D5)")
         if int(self.n_layers) < 1 or int(self.width) < 1 or int(self.batch_size) < 1:
             raise ValueError("n_layers, width and batch_size must be positive")
         if not 0.0 <= float(self.dropout) < 1.0 or not 0.0 < float(self.val_fraction) < 0.5:

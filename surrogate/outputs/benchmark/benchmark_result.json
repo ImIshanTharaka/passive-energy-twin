@@ -1,0 +1,25 @@
+{
+  "stages": {
+    "probe": {
+      "official": true,
+      "dev": false,
+      "created_utc": "2026-12-15T08:46:37.001364+00:00",
+      "dataset_sha256_training": "b957100c7494fca6d9c2e78a268536b02906732dc3ed7998c2048413ee71c71e",
+      "config_md5": "b2f804053cd53ac08e3f17b60ed7ce76",
+      "environment": {
+        "python": "3.13.9",
+        "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "numpy": "2.5.3",
+        "pandas": "3.0.6",
+        "scipy": "1.18.1",
+        "scikit-learn": "1.9.1",
+        "lightgbm": "4.7.0",
+        "xgboost": "3.4.1",
+        "optuna": "5.0.0",
+        "torch": "2.15.0",
+        "matplotlib": "3.11.2"
+      },
+      "gpr_fallback_needed": true
+    }
+  }
+}

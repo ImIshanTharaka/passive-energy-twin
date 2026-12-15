@@ -131,3 +131,98 @@ ablation_3t2:
     tie_skill: 0.005
     tie_break: [cool_within_r2_min_mean, fewest_features]
   secondary_report: {sets: [R, winner], protocols: [grouped]}   # stage C, reported only
+
+# ── Added 14 Dec 2026 (3T.3, claude/Phase3T.3_Execution_Plan.md Rev 1.1, decisions 3T3-D1..D7 approved by
+# Ishan 14 Dec 2026; D8 withdrawn), BEFORE any 3T.3 run. Nothing above this line was changed.
+# Model benchmark and tuning: 5 families, equal budgets, M10 selection (block `selection` above).
+# Study 1 equivalent: benchmark_3_3 + sensitivity_3_3 (tag study1-final); differences: feature sets per
+# target role (D1), widened ranges where Study 1's optimum sat at an edge (D3), GPR fallback keeps the
+# 4 AC-hour climate indices (D4), 9-output MLP refitted on F for the secondary targets (D5), run E planned (D7).
+benchmark_3t3:
+  feature_sets: {primary: F-D, secondary: F}           # 3T3-D1 (3T.2 winner F-D; daylight group kept for lighting/zones)
+  reference_set: R                                     # untuned reference rows and run E (3T3-D2, D7)
+  models: [rf, xgb, lgbm, gpr, mlp]
+  defaults:                                            # untuned settings; written out, cannot drift
+    rf: dataset_revision.reference                     # = S0 forest (300 trees, leaf 2, 1/3 features)
+    lgbm: ablation_3t2                                 # = ablation_3t2.lgbm_params (3T.2 untuned LightGBM)
+    xgb: {n_estimators: 100, learning_rate: 0.3, max_depth: 6, min_child_weight: 1.0, subsample: 1.0,
+          colsample_bytree: 1.0, reg_lambda: 1.0, reg_alpha: 0.0, tree_method: hist, max_bin: 256,
+          random_state: 42, n_jobs: -1}                # XGBoost 3.4.1 library defaults
+    gpr: {nu: 2.5, length_scale_init: sqrt_d, length_scale_bounds: [0.01, 1000.0], constant_init: 1.0,
+          constant_bounds: [0.001, 1000.0], noise_init: 0.01, noise_bounds: [1.0e-6, 10.0],
+          normalize_y: true, n_restarts_optimizer: 0, random_state: 42, top_k: null}
+          # length_scale_init sqrt_d = sqrt(number of GP inputs) on standardised inputs (Study 1: 1.0). Set
+          # 15 Dec 2026 in the cloud dev check, before any official run: with 73 inputs a start at 1.0 leaves
+          # the likelihood flat in the length scales and the optimiser stays at the start (GPR predicts ~ the
+          # mean); sqrt(d) puts the typical design distance near one length scale. Identical results with
+          # the <= 19-input fallback (EUI, peak: same RMSE and likelihood on 1,000 rows).
+    mlp: {n_layers: 3, width: 128, dropout: 0.0, lr: 1.0e-3, weight_decay: 1.0e-4, batch_size: 128}
+  mlp_fixed: {activation: silu, optimizer: adamw, max_epochs: 1000, patience: 50, val_fraction: 0.10,
+              device: cpu, seed: 42}                   # torch threads = 1 (mlp.TORCH_THREADS, macOS rule)
+  mlp_outputs: all                                     # 3T3-D5: one net, all 9 targets
+  mlp_secondary_refit: {feature_set: F, retune: false} # 3T3-D5: tuned settings refitted once on F
+  fixed:                                               # always set, tuned or not
+    rf: {n_jobs: -1, random_state: 42}
+    lgbm: {random_state: 42, n_jobs: -1, deterministic: true, force_col_wise: true, verbose: -1, subsample_freq: 1}
+    xgb: {tree_method: hist, random_state: 42, n_jobs: -1}
+  tuning:                                              # 3T3-D2 (M5)
+    sampler: tpe
+    seed: 42
+    n_startup_trials: 10
+    pruning: false                                     # every trial is a full 5-fold CV (equal budgets)
+    trials: {rf: 60, xgb: 60, lgbm: 60, mlp: 30, gpr: 0}   # gpr: maximum likelihood instead (3T3-D4)
+    objective: grouped_cv_rmse_all_stations            # every target scored on every station (3T1-D2)
+    mlp_objective: mean_primary_rmse_over_sd           # mean of RMSE / SD(y) over the 3 primary targets
+  search_spaces:                                       # Study 1 benchmark_3_3; 3T3-D3 widened: lgbm/xgb n_estimators
+    rf:                                                #   high 2000 -> 3000, lgbm num_leaves low 8 -> 4, xgb max_depth low 3 -> 2
+      n_estimators: {type: fixed, value: 500}
+      max_features: {type: float, low: 0.1, high: 1.0}
+      min_samples_leaf: {type: int, low: 1, high: 10}
+      max_depth: {type: categorical, choices: [null, 10, 15, 20, 30, 40]}
+      max_samples: {type: float, low: 0.5, high: 1.0}
+    lgbm:
+      n_estimators: {type: int, low: 100, high: 3000, log: true}
+      learning_rate: {type: float, low: 0.01, high: 0.2, log: true}
+      num_leaves: {type: int, low: 4, high: 128, log: true}
+      min_child_samples: {type: int, low: 5, high: 60}
+      subsample: {type: float, low: 0.5, high: 1.0}
+      colsample_bytree: {type: float, low: 0.3, high: 1.0}
+      reg_alpha: {type: float, low: 1.0e-8, high: 10.0, log: true}
+      reg_lambda: {type: float, low: 1.0e-8, high: 10.0, log: true}
+    xgb:
+      n_estimators: {type: int, low: 100, high: 3000, log: true}
+      learning_rate: {type: float, low: 0.01, high: 0.2, log: true}
+      max_depth: {type: int, low: 2, high: 10}
+      min_child_weight: {type: float, low: 1.0, high: 20.0, log: true}
+      subsample: {type: float, low: 0.5, high: 1.0}
+      colsample_bytree: {type: float, low: 0.3, high: 1.0}
+      reg_alpha: {type: float, low: 1.0e-8, high: 10.0, log: true}
+      reg_lambda: {type: float, low: 1.0e-8, high: 10.0, log: true}
+    mlp:
+      n_layers: {type: int, low: 2, high: 4}
+      width: {type: categorical, choices: [64, 128, 256, 512]}
+      dropout: {type: float, low: 0.0, high: 0.3}
+      lr: {type: float, low: 1.0e-4, high: 3.0e-3, log: true}
+      weight_decay: {type: float, low: 1.0e-6, high: 1.0e-2, log: true}
+      batch_size: {type: categorical, choices: [64, 128, 256]}
+  fresh_fold_seed: 7                                   # tuned settings re-scored once on GroupKFold(5, seed 7)
+  gpr_fallback:                                        # 3T3-D4, decided once by the timing probe
+    max_fit_minutes: 10                                # one full GPR fit (fold 0) above this -> fallback for ALL GPR fits
+    top_k: 15                                          # LightGBM gain ranking inside each training fold
+    ranker: lgbm_gain_in_training_fold
+    always_include: [ac_enth_excess, ac_cool_dh25, ac_ghi, ac_mean_wind]   # union with the top 15 (<= 19 inputs)
+  transfer_check:                                      # Study 1 E3/D5, applied after run A, before tuning
+    models: [xgb, gpr, mlp]
+    score: mean_untuned_grouped_design_skill_over_primary_targets
+    rule: primary_feature_set_must_score_higher_than_reference_set
+  secondary:                                           # 3T3-D6 (run D)
+    models: [lgbm, best_other]
+    best_other_rule: highest_mean_tuned_primary_design_skill_excluding_lgbm
+  factorial:                                           # 3T3-D7 (run E): completes {R, F-D} x {untuned, tuned}
+    feature_set: R
+    models: [rf, xgb, lgbm, mlp]                       # GPR has no Optuna tuning: its R cell = untuned
+    budgets: tuning.trials
+    relative_measure: share_of_remaining_error_removed
+    selection_effect: none
+  selection_status: {primary: provisional_until_3T.4, secondary: final}   # rule = block `selection` (M10)
+  m7_preview: {targets: [cooling_total_kwh_m2, eui_kwh_m2], decided_in: "3T.4"}

@@ -1,0 +1,92 @@
+{
+  "fold": "grouped fold 0",
+  "target": "eui_kwh_m2",
+  "feature_set": "F-D",
+  "n_inputs": 73,
+  "train_rows": 3173,
+  "times": {
+    "rf_default": {
+      "fit_s": 0.89,
+      "predict_s": 0.026
+    },
+    "xgb_default": {
+      "fit_s": 0.25,
+      "predict_s": 0.002
+    },
+    "lgbm_default": {
+      "fit_s": 0.35,
+      "predict_s": 0.002
+    },
+    "mlp_default": {
+      "fit_s": 4.01,
+      "predict_s": 0.001
+    },
+    "rf_mid": {
+      "fit_s": 1.54,
+      "predict_s": 0.026
+    },
+    "lgbm_mid": {
+      "fit_s": 3.09,
+      "predict_s": 0.015
+    },
+    "xgb_mid": {
+      "fit_s": 1.74,
+      "predict_s": 0.003
+    },
+    "mlp_mid": {
+      "fit_s": 6.13,
+      "predict_s": 0.001
+    },
+    "gpr_fallback": {
+      "fit_s": 110.09,
+      "predict_s": 0.023,
+      "n_inputs": 17,
+      "inputs": [
+        "wall_solar_absorptance",
+        "roof_solar_absorptance",
+        "glazing_shgc",
+        "ac_enth_excess",
+        "ac_cool_dh25",
+        "ac_ghi",
+        "ac_mean_wind",
+        "geo_envelope_to_floor",
+        "sol_aperture",
+        "sol_aperture_true_E",
+        "sol_aperture_true_W",
+        "ua_total",
+        "roof_exposure",
+        "cx_aperture_ghi",
+        "cx_ua_dh",
+        "cx_roof_ghi",
+        "cx_infil_enth"
+      ]
+    },
+    "gpr_default": {
+      "fit_s": 601.1,
+      "finished": false,
+      "n_inputs": 73
+    }
+  },
+  "gpr_fallback_rule_s": 600,
+  "gpr_probe_limit_s": 600,
+  "gpr_full_fit_finished": false,
+  "gpr_fallback_needed": true,
+  "gpr_fallback": {
+    "top_k": 15,
+    "always_include": [
+      "ac_enth_excess",
+      "ac_cool_dh25",
+      "ac_ghi",
+      "ac_mean_wind"
+    ]
+  },
+  "estimate_hours": {
+    "A_untuned": 0.94,
+    "B_tuning": 1.85,
+    "C_tuned": 1.98,
+    "D_secondary": 1.58,
+    "E_factorial": 1.21,
+    "total": 7.55
+  },
+  "note": "rough: mid-range settings stand for an average tuning trial; real trials vary 0.2x-3x"
+}

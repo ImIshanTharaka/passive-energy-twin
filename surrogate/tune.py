@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
 """
-tune.py - Sub-task 3.3 run B: Optuna tuning under equal budgets (plan M5, claude/Phase3.3_Execution_Plan.md).
+tune.py - 3T.3 runs B, D and E: Optuna tuning under equal budgets (claude/Phase3T.3_Execution_Plan.md).
 
 One study per (model, target) for RF, XGBoost and LightGBM (60 trials each); one study for the
-multi-output MLP (30 trials, objective = mean RMSE/SD over the 3 primary targets, E6). GPR is not
-tuned (E5). Every trial is a full 5-fold grouped CV on the 2.8 folds; objective = RMSE on the rows
-the target is scored on (heating climates for heating targets). TPE sampler, seed 42, 10 random
-start-up trials, no pruning, no time limit. All settings come from config.yaml `benchmark_3_3`.
+9-output MLP (30 trials, objective = mean RMSE/SD over the 3 primary targets, 3T3-D5). The GPR is
+not tuned (3T3-D4). Every trial is a full 5-fold grouped CV on the 2T.7 folds; objective = RMSE
+over all rows (every target is scored on every station). TPE sampler, seed 42, 10 random start-up
+trials, no pruning, no time limit. All settings come from config.yaml `benchmark_3t3`.
 
-    ./venv/bin/python surrogate/tune.py --model lgbm                      # 3 primary targets, 60 trials each
-    ./venv/bin/python surrogate/tune.py --model lgbm --targets secondary  # run D (7 secondary targets)
-    ./venv/bin/python surrogate/tune.py --model mlp                       # one 30-trial study
-    ./venv/bin/python surrogate/tune.py --model xgb --feature-set R       # sensitivity_3_3: tune on raw inputs
+Inputs per study (3T3-D1): primary targets and the MLP on F-D (or the model's own set if the
+transfer check of run A gave it one); secondary targets on F; run E (`--feature-set R`) on R.
+
+    ./venv/bin/python surrogate/tune.py --model lgbm                      # run B: 3 primary targets, 60 trials each
+    ./venv/bin/python surrogate/tune.py --model mlp                       # run B: one 30-trial study
+    ./venv/bin/python surrogate/tune.py --model lgbm --targets secondary  # run D: 6 secondary targets (on F)
+    ./venv/bin/python surrogate/tune.py --model xgb --feature-set R       # run E: tune on the raw inputs
     ./venv/bin/python surrogate/tune.py --report                          # rebuild report + figures only
     ./venv/bin/python surrogate/tune.py --model rf --dev                  # 3 small trials, tuning_dev/
 
@@ -41,31 +44,34 @@ import numpy as np
 import pandas as pd
 
 from surrogate import cv, features as FE, metrics as M, models
-from surrogate.config import CONFIG, PRIMARY_TARGETS, SECONDARY_TARGETS, ALL_TARGETS
+from surrogate.config import CONFIG, DATASET_SHA256, PRIMARY_TARGETS, SECONDARY_TARGETS, ALL_TARGETS
 from surrogate.paths import OUT
 
-CFG = CONFIG["benchmark_3_3"]
+CFG = CONFIG["benchmark_3t3"]
 TUNE = CFG["tuning"]
+FAC = CFG["factorial"]
 DEV_TRIALS = 3
-SHORT = {"heating_demand_kwh_m2": "Heating", "cooling_demand_kwh_m2": "Cooling", "eui_kwh_m2": "EUI",
-         "peak_heating_w_m2": "Peak heating", "peak_cooling_w_m2": "Peak cooling",
-         "zone_cooling_core_kwh_m2": "Zone core", "zone_cooling_south_kwh_m2": "Zone south",
-         "zone_cooling_east_kwh_m2": "Zone east", "zone_cooling_north_kwh_m2": "Zone north",
-         "zone_cooling_west_kwh_m2": "Zone west"}
-MULTI_STUDY = "all"                                       # MLP study name suffix (one net, all targets)
+SHORT = {"cooling_total_kwh_m2": "Cooling", "eui_kwh_m2": "EUI", "peak_cooling_w_m2": "Peak cooling",
+         "lighting_kwh_m2": "Lighting", "zone_cooling_core_kwh_m2": "Zone core",
+         "zone_cooling_south_kwh_m2": "Zone south", "zone_cooling_east_kwh_m2": "Zone east",
+         "zone_cooling_north_kwh_m2": "Zone north", "zone_cooling_west_kwh_m2": "Zone west"}
+MULTI_STUDY = "all"                                       # MLP study name suffix (one net, all 9 targets)
 
 
 def out_dir(dev: bool) -> Path:
     return OUT / ("tuning_dev" if dev else "tuning")
 
 
-SENS = CONFIG.get("sensitivity_3_3", {})
+def default_set(target: str) -> str:
+    """Config feature set of a study's target role (3T3-D1); the MLP study counts as primary."""
+    return CFG["feature_sets"]["primary"] if target == MULTI_STUDY else models.feature_set_for_target(target)
 
 
 def study_name(model: str, target: str, feature_set: str | None = None) -> str:
-    """'<model>__<target>'; studies on another feature set (sensitivity_3_3, raw inputs R) get '__<set>'."""
+    """'<model>__<target>'; a study on another set than its role's config set (run E on R, or a
+    transfer-check set) gets '__<set>'."""
     base = f"{model}__{target}"
-    return base if feature_set in (None, CFG["feature_set"]) else f"{base}__{feature_set}"
+    return base if feature_set in (None, default_set(target)) else f"{base}__{feature_set}"
 
 
 def budget(model: str, dev: bool) -> int:
@@ -75,28 +81,33 @@ def budget(model: str, dev: bool) -> int:
     return DEV_TRIALS if dev else n
 
 
-# ── feature set per model (3.2 D5 / plan E3) ────────────────────────────────────────────────
+# ── feature set per study (3T3-D1, transfer check) ──────────────────────────────────────────
 
-def feature_set_for(model: str) -> str:
-    """C-G unless benchmark.py's D5 check gave this model its own set (outputs/benchmark/feature_sets.json)."""
-    path = OUT / "benchmark" / "feature_sets.json"
+def feature_set_for(model: str, target: str, dev: bool = False) -> str:
+    """Secondary targets: F. Primary targets and the MLP study: F-D, unless run A's transfer check
+    gave this model its own set (outputs/benchmark/feature_sets.json)."""
+    if target != MULTI_STUDY and target in SECONDARY_TARGETS:
+        return CFG["feature_sets"]["secondary"]
+    path = OUT / ("benchmark_dev" if dev else "benchmark") / "feature_sets.json"
     if path.exists():
         sets = json.loads(path.read_text(encoding="utf-8")).get("feature_sets", {})
         if model in sets:
             return sets[model]
-    return CFG["feature_set"]
+    return CFG["feature_sets"]["primary"]
 
 
 # ── objective ───────────────────────────────────────────────────────────────────────────────
 
-def scored_rmse(oof: pd.DataFrame, target: str, heat: list[str]) -> float:
-    g = M.scored_rows(oof[oof["target"] == target], target, heat)
+def scored_rmse(oof: pd.DataFrame, target: str) -> float:
+    """Grouped-CV RMSE over all rows of one target (every target is scored on every station, 3T1-D2)."""
+    g = oof[oof["target"] == target]
+    if g.empty:
+        raise ValueError(f"no predictions for {target}")
     return float(np.sqrt(np.mean((g["yhat"].to_numpy() - g["y"].to_numpy()) ** 2)))
 
 
-def scored_sd(df: pd.DataFrame, target: str, heat: list[str]) -> float:
-    g = df[df["climate_key"].isin(heat)] if target in M.HEATING_TARGETS else df
-    return float(g[target].std(ddof=0))
+def target_sd(df: pd.DataFrame, target: str) -> float:
+    return float(df[target].std(ddof=0))
 
 
 def dev_shrink(model: str, params: dict) -> dict:
@@ -109,31 +120,31 @@ def dev_shrink(model: str, params: dict) -> dict:
     return p
 
 
-def evaluate(model: str, params: dict, df, X, targets: list[str], heat, folds, scheme="grouped") -> pd.DataFrame:
+def evaluate(model: str, params: dict, df, X, targets: list[str], folds, scheme="grouped") -> pd.DataFrame:
     """Out-of-fold predictions for one setting (single-output per target, or one multi-output net)."""
     if model in models.MULTI_OUTPUT:
         return cv.cross_val_predict_multi(df, X, ALL_TARGETS, models.make_multi(model, params), folds, scheme)
     return cv.cross_val_predict(df, X, targets, models.make(model, params), folds, scheme)
 
 
-def make_objective(model, target, df, X, heat, folds, dev, sds):
+def make_objective(model, target, df, X, folds, dev, sds):
     """target = a target name, or MULTI_STUDY for the MLP."""
     def objective(trial):
         params = models.suggest(trial, model)
         if dev:
             params = dev_shrink(model, params)
         t0 = time.perf_counter()
-        oof = evaluate(model, params, df, X, [target] if target != MULTI_STUDY else ALL_TARGETS, heat, folds)
-        trial.set_user_attr("cv_seconds", round(time.perf_counter() - t0, 2))
         scored = [target] if target != MULTI_STUDY else ALL_TARGETS
-        summ, _ = M.summarise(oof, heat)
+        oof = evaluate(model, params, df, X, scored, folds)
+        trial.set_user_attr("cv_seconds", round(time.perf_counter() - t0, 2))
+        summ, _ = M.summarise(oof)
         summ = summ.set_index("target")
         for t in scored:
-            trial.set_user_attr(f"rmse__{t}", scored_rmse(oof, t, heat))
+            trial.set_user_attr(f"rmse__{t}", scored_rmse(oof, t))
             trial.set_user_attr(f"skill__{t}", float(summ.loc[t, "design_skill"]))
-        if target == MULTI_STUDY:                     # E6: mean RMSE / SD over the primary targets
-            return float(np.mean([scored_rmse(oof, t, heat) / sds[t] for t in PRIMARY_TARGETS]))
-        return scored_rmse(oof, target, heat)
+        if target == MULTI_STUDY:                     # 3T3-D5: mean RMSE / SD over the primary targets
+            return float(np.mean([scored_rmse(oof, t) / sds[t] for t in PRIMARY_TARGETS]))
+        return scored_rmse(oof, target)
     return objective
 
 
@@ -145,12 +156,12 @@ def _storage(dev: bool) -> str:
     return f"sqlite:///{(d / 'optuna.db').as_posix()}"
 
 
-def run_study(model: str, target: str, df, X, heat, dev: bool, log=print, feature_set: str | None = None):
+def run_study(model: str, target: str, df, X, dev: bool, log=print, feature_set: str | None = None):
     import optuna
     optuna.logging.set_verbosity(optuna.logging.WARNING)
     n_total = budget(model, dev)
     sampler = optuna.samplers.TPESampler(seed=int(TUNE["seed"]), n_startup_trials=int(TUNE["n_startup_trials"]))
-    fs = feature_set or (feature_set_for(model) if not dev else CFG["feature_set"])
+    fs = feature_set or feature_set_for(model, target, dev)
     study = optuna.create_study(study_name=study_name(model, target, fs), storage=_storage(dev), direction="minimize",
                                 sampler=sampler, load_if_exists=True)
     study.set_user_attr("model", model)
@@ -162,8 +173,8 @@ def run_study(model: str, target: str, df, X, heat, dev: bool, log=print, featur
         log(f"  {study.study_name}: complete ({len(done)}/{n_total} trials), best {study.best_value:.4f}")
         return study
     folds = cv.grouped_folds(df)
-    sds = {t: scored_sd(df, t, heat) for t in PRIMARY_TARGETS}
-    obj = make_objective(model, target, df, X, heat, folds, dev, sds)
+    sds = {t: target_sd(df, t) for t in PRIMARY_TARGETS}
+    obj = make_objective(model, target, df, X, folds, dev, sds)
     t_study = time.time()
 
     def cb(st, tr):
@@ -194,7 +205,7 @@ def best_record(study, dev: bool) -> dict:
     if dev:
         params = dev_shrink(model, params)
     n = len(trials_frame(study))
-    return {"model": model, "target": target, "feature_set": study.user_attrs.get("feature_set", CFG["feature_set"]),
+    return {"model": model, "target": target, "feature_set": study.user_attrs.get("feature_set", default_set(target)),
             "objective": TUNE["mlp_objective"] if model == "mlp" else TUNE["objective"],
             "best_value": float(bt.value), "best_trial": bt.number, "n_trials": n,
             "params": params, "searched": dict(bt.params),
@@ -210,7 +221,7 @@ def save_study(study, dev: bool):
     data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"studies": {}}
     data["studies"][study.study_name] = best_record(study, dev)
     data["updated_utc"] = datetime.now(timezone.utc).isoformat()
-    data["dataset_sha256_training"] = CONFIG["dataset_sha256"]["training"]
+    data["dataset_sha256_training"] = DATASET_SHA256["training"]
     path.write_text(json.dumps(data, indent=2, default=float), encoding="utf-8")
 
 
@@ -264,11 +275,11 @@ def report(dev: bool, log=print):
     studies = [s for s in studies if len(trials_frame(s))]
     for s in studies:
         save_study(s, dev)
-    L = [f"# Hyper-parameter tuning (Sub-task 3.3, run B){' — DEV RUN, not official' if dev else ''}", "",
+    L = [f"# Hyper-parameter tuning (3T.3, runs B, D, E){' — DEV RUN, not official' if dev else ''}", "",
          f"Updated {datetime.now(timezone.utc).isoformat()[:19]} UTC. Optuna TPE (seed {TUNE['seed']}, "
          f"{TUNE['n_startup_trials']} random start-up trials), no pruning, budgets {TUNE['trials']}. "
-         "Objective: grouped-CV RMSE on scored rows (MLP: mean RMSE/SD over the 3 primary targets). "
-         "Search spaces: config.yaml `benchmark_3_3.search_spaces`.", "",
+         "Objective: grouped-CV RMSE over all rows (MLP: mean RMSE/SD over the 3 primary targets). "
+         "Search spaces: config.yaml `benchmark_3t3.search_spaces`.", "",
          "| study | trials | best objective | best trial | design skill at best | trials to reach best + 1 % | parameters at a range edge |",
          "|---|---|---|---|---|---|---|"]
     imp_all = {}
@@ -316,9 +327,8 @@ def figures(d: Path, studies, imp_all):
         ax.plot(tf["trial"] + 1, tf["value"], "o", ms=3, color="#b5b4ad", label="trial")
         ax.plot(tf["trial"] + 1, tf["value"].cummin(), "-", lw=2, color=COLORS[model], label="best so far")
         tgt = by[name].user_attrs["target"]
-        fs_tag = by[name].user_attrs.get("feature_set", CFG["feature_set"])
-        ax.set_title(f"{models.LABEL[model]} · {SHORT.get(tgt, 'all targets')}"
-                     + (f" · {fs_tag} inputs" if fs_tag != CFG["feature_set"] else ""),
+        fs_tag = by[name].user_attrs.get("feature_set", default_set(tgt))
+        ax.set_title(f"{models.LABEL[model]} · {SHORT.get(tgt, 'all targets')} · {fs_tag}",
                      fontsize=8.5, loc="left", color="#22221f")
         ax.xaxis.get_major_locator().set_params(integer=True)
         ax.set_xlabel("trial", fontsize=8, color="#3a3a36")
@@ -371,32 +381,36 @@ def resolve_targets(model: str, arg: list[str]) -> list[str]:
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="Sub-task 3.3 Optuna tuning (equal budgets)")
+    ap = argparse.ArgumentParser(description="3T.3 Optuna tuning (equal budgets)")
     ap.add_argument("--model", choices=list(models.TUNABLE))
     ap.add_argument("--targets", nargs="+", default=["primary"], help="primary | secondary | target names")
     ap.add_argument("--dev", action="store_true", help=f"{DEV_TRIALS} small trials per study, writes outputs/tuning_dev")
     ap.add_argument("--report", action="store_true", help="only rebuild report, best_params.json and figures")
-    ap.add_argument("--feature-set", choices=[SENS.get("feature_set", "R")], default=None,
-                    help="sensitivity_3_3 only: tune on the raw inputs (studies named <model>__<target>__R)")
+    ap.add_argument("--feature-set", choices=[FAC["feature_set"]], default=None,
+                    help="run E only (3T3-D7): tune the primary targets on the raw inputs (studies <model>__<target>__R)")
     a = ap.parse_args(argv)
     if a.report:
         report(a.dev)
         return 0
     if not a.model:
         ap.error("--model is required (or --report)")
-    df, _ = cv.load_training()
-    heat = M.heating_climates(df)
-    if a.feature_set and a.model not in SENS.get("models", []):
-        ap.error(f"--feature-set {a.feature_set} is only for {SENS.get('models')} (config sensitivity_3_3)")
-    fs = a.feature_set or (CFG["feature_set"] if a.dev else feature_set_for(a.model))
-    X = FE.engineer(df)[FE.feature_set(fs)]
     targets = resolve_targets(a.model, a.targets)
+    if a.feature_set:
+        if a.model not in FAC["models"]:
+            ap.error(f"--feature-set {a.feature_set} is only for {FAC['models']} (config benchmark_3t3.factorial)")
+        if any(t in SECONDARY_TARGETS for t in targets):
+            ap.error("--feature-set R is for the primary targets only (run E)")
+    df, _ = cv.load_training()
+    F = FE.engineer(df)
     n = budget(a.model, a.dev)
-    print(f"Tuning {models.LABEL[a.model]} on {fs} ({X.shape[1]} features): {len(targets)} "
-          f"stud{'y' if len(targets) == 1 else 'ies'} x {n} trials x 5 folds{'  [DEV]' if a.dev else ''}", flush=True)
+    print(f"Tuning {models.LABEL[a.model]}: {len(targets)} stud{'y' if len(targets) == 1 else 'ies'} x {n} trials "
+          f"x 5 folds{'  [DEV]' if a.dev else ''}", flush=True)
     t0 = time.time()
     for t in targets:
-        st = run_study(a.model, t, df, X, heat, a.dev, log=lambda s: print(s, flush=True), feature_set=fs)
+        fs = a.feature_set or feature_set_for(a.model, t, a.dev)
+        X = F[FE.feature_set(fs)]
+        print(f"  {study_name(a.model, t, fs)}: inputs {fs} ({X.shape[1]} columns)", flush=True)
+        st = run_study(a.model, t, df, X, a.dev, log=lambda s: print(s, flush=True), feature_set=fs)
         save_study(st, a.dev)
     print(f"done in {time.time() - t0:.0f} s", flush=True)
     report(a.dev, log=lambda s: print(s, flush=True))

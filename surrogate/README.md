@@ -18,11 +18,21 @@ five zone-group cooling secondary; heating is a diagnostic, not a target). Plans
 - `config.yaml` is the **Study 2** protocol and gate G-E (decisions 3T1-D1…D6), append-only. The Study 1
   file is in git at tag `study1-final` (local copy `_archive/config_study1.yaml`, git-ignored).
 - Working for Study 2: `config.py`, `cv.py`, `metrics.py` (station groups: "cool" = EEBC zones mixed +
-  upland; Nuwara Eliya leave-one-out fold reported as extrapolation), `s0_check.py`, `tests/test_cv.py`.
+  upland; Nuwara Eliya leave-one-out fold reported as extrapolation), `s0_check.py` (3T.1);
+  `climate_indices.py`, `features.py`, `ablation.py` (3T.2: 4 AC-hour climate indices, physics features,
+  winner F-D); `models.py`, `mlp.py`, `tune.py`, `benchmark.py` (3T.3: 5 model families, equal tuning
+  budgets, M10 selection; primary targets on F-D, lighting and zones on F). Their suites: `test_cv`,
+  `test_climate_indices`, `test_features`, `test_ablation`, `test_models`, `test_mlp`, `test_tune`,
+  `test_benchmark`.
+- 3T.3 run order (plan `claude/Phase3T.3_Execution_Plan.md` §5): `benchmark.py --stage probe` →
+  `--stage untuned` → `tune.py --model rf|xgb|lgbm|mlp` → `benchmark.py --stage tuned` →
+  `tune.py --model lgbm --targets secondary` (+ the best other family if it is RF or XGBoost) →
+  `benchmark.py --stage secondary` → `tune.py --model rf|xgb|lgbm|mlp --feature-set R` →
+  `benchmark.py --stage factorial` → `benchmark.py --stage select`.
 - Every other module and test suite below is still **Study 1** and is rebuilt in its own 3T step
-  (features/ablation/climate indices 3T.2, models/tune/benchmark 3T.3, climate_gen 3T.4, uncertainty
-  3T.5, explain 3T.6, final_test/timing 3T.7, registry 3T.8). Their suites fail until then; the usage
-  text below describes the Study 1 API and is kept as the contract for 3T.8.
+  (climate_gen 3T.4, uncertainty 3T.5, explain 3T.6, final_test/timing 3T.7, registry 3T.8). Their
+  suites fail until then; the usage text below describes the Study 1 API and is kept as the contract
+  for 3T.8.
 
 ## How to use the surrogate
 
