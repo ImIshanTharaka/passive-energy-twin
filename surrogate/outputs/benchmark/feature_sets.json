@@ -1,0 +1,27 @@
+{
+  "feature_sets": {
+    "rf": "F-D",
+    "xgb": "F-D",
+    "lgbm": "F-D",
+    "gpr": "F-D",
+    "mlp": "F-D"
+  },
+  "transfer_check": {
+    "xgb": {
+      "F-D": 0.9268576463803863,
+      "R": 0.8625471741253724,
+      "triggered": false
+    },
+    "gpr": {
+      "F-D": 0.9613253238844038,
+      "R": 0.9463354836518155,
+      "triggered": false
+    },
+    "mlp": {
+      "F-D": 0.9895721993551875,
+      "R": 0.9843889283502861,
+      "triggered": false
+    }
+  },
+  "note": "primary-target sets; a triggered model gets its own set from --stage transfer. Secondary targets: F"
+}

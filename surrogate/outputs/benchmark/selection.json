@@ -1,0 +1,297 @@
+{
+  "official": true,
+  "created_utc": "2026-12-16T10:21:04.911522+00:00",
+  "dataset_sha256_training": "b957100c7494fca6d9c2e78a268536b02906732dc3ed7998c2048413ee71c71e",
+  "config_md5": "b2f804053cd53ac08e3f17b60ed7ce76",
+  "rule": {
+    "selection": {
+      "primary_skill_min": 0.9,
+      "secondary_skill_min": 0.85,
+      "primary_rule": "lowest_loco_mape",
+      "secondary_rule": "highest_grouped_skill",
+      "tie_mape_points": 0.5,
+      "tie_skill": 0.005,
+      "tie_break": "lightgbm"
+    },
+    "status": {
+      "primary": "provisional_until_3T.4",
+      "secondary": "final"
+    }
+  },
+  "selection": {
+    "cooling_total_kwh_m2": {
+      "target": "cooling_total_kwh_m2",
+      "kind": "primary",
+      "skill_bar": 0.9,
+      "n_candidates": 5,
+      "n_passing": 4,
+      "status": "provisional_until_3T.4",
+      "model": "mlp",
+      "feature_set": "F-D",
+      "rule": "lowest LOCO MAPE, 9 interpolation stations (ties within 0.5 points -> LightGBM)",
+      "gate_fail": false,
+      "value": 2.991299224226134,
+      "best_model_by_value": "mlp",
+      "best_value": 2.991299224226134,
+      "tied_models": [
+        "gpr",
+        "mlp"
+      ]
+    },
+    "eui_kwh_m2": {
+      "target": "eui_kwh_m2",
+      "kind": "primary",
+      "skill_bar": 0.9,
+      "n_candidates": 5,
+      "n_passing": 4,
+      "status": "provisional_until_3T.4",
+      "model": "mlp",
+      "feature_set": "F-D",
+      "rule": "lowest LOCO MAPE, 9 interpolation stations (ties within 0.5 points -> LightGBM)",
+      "gate_fail": false,
+      "value": 2.0695337196009795,
+      "best_model_by_value": "mlp",
+      "best_value": 2.0695337196009795,
+      "tied_models": [
+        "gpr",
+        "mlp"
+      ]
+    },
+    "peak_cooling_w_m2": {
+      "target": "peak_cooling_w_m2",
+      "kind": "primary",
+      "skill_bar": 0.9,
+      "n_candidates": 5,
+      "n_passing": 5,
+      "status": "provisional_until_3T.4",
+      "model": "xgb",
+      "feature_set": "F-D",
+      "rule": "lowest LOCO MAPE, 9 interpolation stations (ties within 0.5 points -> LightGBM)",
+      "gate_fail": false,
+      "value": 4.7892890012022455,
+      "best_model_by_value": "xgb",
+      "best_value": 4.7892890012022455,
+      "tied_models": [
+        "xgb"
+      ]
+    },
+    "lighting_kwh_m2": {
+      "target": "lighting_kwh_m2",
+      "kind": "secondary",
+      "skill_bar": 0.85,
+      "n_candidates": 2,
+      "n_passing": 2,
+      "status": "final",
+      "model": "lgbm",
+      "feature_set": "F",
+      "rule": "highest grouped skill (ties within 0.005 -> LightGBM)",
+      "gate_fail": false,
+      "value": 0.9872343562517958,
+      "best_model_by_value": "lgbm",
+      "best_value": 0.9872343562517958,
+      "tied_models": [
+        "lgbm",
+        "mlp"
+      ]
+    },
+    "zone_cooling_core_kwh_m2": {
+      "target": "zone_cooling_core_kwh_m2",
+      "kind": "secondary",
+      "skill_bar": 0.85,
+      "n_candidates": 2,
+      "n_passing": 2,
+      "status": "final",
+      "model": "mlp",
+      "feature_set": "F",
+      "rule": "highest grouped skill (ties within 0.005 -> LightGBM)",
+      "gate_fail": false,
+      "value": 0.992325211744379,
+      "best_model_by_value": "mlp",
+      "best_value": 0.992325211744379,
+      "tied_models": [
+        "mlp"
+      ]
+    },
+    "zone_cooling_south_kwh_m2": {
+      "target": "zone_cooling_south_kwh_m2",
+      "kind": "secondary",
+      "skill_bar": 0.85,
+      "n_candidates": 2,
+      "n_passing": 2,
+      "status": "final",
+      "model": "mlp",
+      "feature_set": "F",
+      "rule": "highest grouped skill (ties within 0.005 -> LightGBM)",
+      "gate_fail": false,
+      "value": 0.9912048197756352,
+      "best_model_by_value": "mlp",
+      "best_value": 0.9912048197756352,
+      "tied_models": [
+        "mlp"
+      ]
+    },
+    "zone_cooling_east_kwh_m2": {
+      "target": "zone_cooling_east_kwh_m2",
+      "kind": "secondary",
+      "skill_bar": 0.85,
+      "n_candidates": 2,
+      "n_passing": 2,
+      "status": "final",
+      "model": "mlp",
+      "feature_set": "F",
+      "rule": "highest grouped skill (ties within 0.005 -> LightGBM)",
+      "gate_fail": false,
+      "value": 0.9915478229862416,
+      "best_model_by_value": "mlp",
+      "best_value": 0.9915478229862416,
+      "tied_models": [
+        "mlp"
+      ]
+    },
+    "zone_cooling_north_kwh_m2": {
+      "target": "zone_cooling_north_kwh_m2",
+      "kind": "secondary",
+      "skill_bar": 0.85,
+      "n_candidates": 2,
+      "n_passing": 2,
+      "status": "final",
+      "model": "mlp",
+      "feature_set": "F",
+      "rule": "highest grouped skill (ties within 0.005 -> LightGBM)",
+      "gate_fail": false,
+      "value": 0.9919656096752753,
+      "best_model_by_value": "mlp",
+      "best_value": 0.9919656096752753,
+      "tied_models": [
+        "mlp"
+      ]
+    },
+    "zone_cooling_west_kwh_m2": {
+      "target": "zone_cooling_west_kwh_m2",
+      "kind": "secondary",
+      "skill_bar": 0.85,
+      "n_candidates": 2,
+      "n_passing": 2,
+      "status": "final",
+      "model": "mlp",
+      "feature_set": "F",
+      "rule": "highest grouped skill (ties within 0.005 -> LightGBM)",
+      "gate_fail": false,
+      "value": 0.9900012554418804,
+      "best_model_by_value": "mlp",
+      "best_value": 0.9900012554418804,
+      "tied_models": [
+        "mlp"
+      ]
+    }
+  },
+  "gate_cv_stage": {
+    "cooling_total_kwh_m2": {
+      "S1": {
+        "design_skill": 0.993797312558284,
+        "pooled_r2": 0.998257949724282,
+        "result": "PASS"
+      },
+      "S1c": {
+        "within_r2_min": 0.9747384269408892,
+        "worst_station": "nuwara_eliya",
+        "result": "PASS"
+      }
+    },
+    "eui_kwh_m2": {
+      "S1": {
+        "design_skill": 0.9933984843293772,
+        "pooled_r2": 0.9982031393377476,
+        "result": "PASS"
+      },
+      "S1c": {
+        "within_r2_min": 0.9735582604135692,
+        "worst_station": "nuwara_eliya",
+        "result": "PASS"
+      }
+    },
+    "peak_cooling_w_m2": {
+      "S1": {
+        "design_skill": 0.9718009263853854,
+        "pooled_r2": 0.9842127321287938,
+        "result": "PASS"
+      },
+      "S1c": {
+        "within_r2_min": 0.9418579505079708,
+        "worst_station": "nuwara_eliya",
+        "result": "PASS"
+      }
+    },
+    "lighting_kwh_m2": {
+      "S2": {
+        "design_skill": 0.9872343562517958,
+        "result": "PASS"
+      }
+    },
+    "zone_cooling_core_kwh_m2": {
+      "S2": {
+        "design_skill": 0.992325211744379,
+        "result": "PASS"
+      }
+    },
+    "zone_cooling_south_kwh_m2": {
+      "S2": {
+        "design_skill": 0.9912048197756352,
+        "result": "PASS"
+      }
+    },
+    "zone_cooling_east_kwh_m2": {
+      "S2": {
+        "design_skill": 0.9915478229862416,
+        "result": "PASS"
+      }
+    },
+    "zone_cooling_north_kwh_m2": {
+      "S2": {
+        "design_skill": 0.9919656096752753,
+        "result": "PASS"
+      }
+    },
+    "zone_cooling_west_kwh_m2": {
+      "S2": {
+        "design_skill": 0.9900012554418804,
+        "result": "PASS"
+      }
+    }
+  },
+  "m7_preview": {
+    "values": {
+      "cooling_total_kwh_m2": 1.4858523396485868,
+      "eui_kwh_m2": 1.1692346416578934
+    },
+    "limit_pct": 10.0,
+    "would_trigger": false,
+    "decided_in": "3T.4"
+  },
+  "transfer_check": {
+    "xgb": {
+      "F-D": 0.9268576463803863,
+      "R": 0.8625471741253724,
+      "triggered": false
+    },
+    "gpr": {
+      "F-D": 0.9613253238844038,
+      "R": 0.9463354836518155,
+      "triggered": false
+    },
+    "mlp": {
+      "F-D": 0.9895721993551875,
+      "R": 0.9843889283502861,
+      "triggered": false
+    }
+  },
+  "feature_sets_primary": {
+    "rf": "F-D",
+    "xgb": "F-D",
+    "lgbm": "F-D",
+    "gpr": "F-D",
+    "mlp": "F-D"
+  },
+  "feature_set_secondary": "F",
+  "best_other_family": "mlp"
+}

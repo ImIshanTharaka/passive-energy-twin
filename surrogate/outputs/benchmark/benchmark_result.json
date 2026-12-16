@@ -20,6 +20,686 @@
         "matplotlib": "3.11.2"
       },
       "gpr_fallback_needed": true
+    },
+    "untuned": {
+      "official": true,
+      "dev": false,
+      "created_utc": "2026-12-15T10:43:11.255334+00:00",
+      "dataset_sha256_training": "b957100c7494fca6d9c2e78a268536b02906732dc3ed7998c2048413ee71c71e",
+      "config_md5": "b2f804053cd53ac08e3f17b60ed7ce76",
+      "environment": {
+        "python": "3.13.9",
+        "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "numpy": "2.5.3",
+        "pandas": "3.0.6",
+        "scipy": "1.18.1",
+        "scikit-learn": "1.9.1",
+        "lightgbm": "4.7.0",
+        "xgboost": "3.4.1",
+        "optuna": "5.0.0",
+        "torch": "2.15.0",
+        "matplotlib": "3.11.2"
+      },
+      "transfer_check": {
+        "xgb": {
+          "F-D": 0.9268576463803863,
+          "R": 0.8625471741253724,
+          "triggered": false
+        },
+        "gpr": {
+          "F-D": 0.9613253238844038,
+          "R": 0.9463354836518155,
+          "triggered": false
+        },
+        "mlp": {
+          "F-D": 0.9895721993551875,
+          "R": 0.9843889283502861,
+          "triggered": false
+        }
+      },
+      "gpr_top_k": 15,
+      "params": {
+        "rf": {
+          "n_estimators": 300,
+          "min_samples_leaf": 2,
+          "max_features": 0.3333333333333333,
+          "n_jobs": -1,
+          "random_state": 42
+        },
+        "xgb": {
+          "n_estimators": 100,
+          "learning_rate": 0.3,
+          "max_depth": 6,
+          "min_child_weight": 1.0,
+          "subsample": 1.0,
+          "colsample_bytree": 1.0,
+          "reg_lambda": 1.0,
+          "reg_alpha": 0.0,
+          "tree_method": "hist",
+          "max_bin": 256,
+          "random_state": 42,
+          "n_jobs": -1
+        },
+        "lgbm": {
+          "n_estimators": 100,
+          "learning_rate": 0.1,
+          "num_leaves": 31,
+          "max_depth": -1,
+          "min_child_samples": 20,
+          "subsample": 1.0,
+          "colsample_bytree": 1.0,
+          "reg_alpha": 0.0,
+          "reg_lambda": 0.0,
+          "random_state": 42,
+          "n_jobs": -1,
+          "deterministic": true,
+          "force_col_wise": true,
+          "verbose": -1
+        },
+        "gpr": {
+          "nu": 2.5,
+          "length_scale_init": "sqrt_d",
+          "length_scale_bounds": [
+            0.01,
+            1000.0
+          ],
+          "constant_init": 1.0,
+          "constant_bounds": [
+            0.001,
+            1000.0
+          ],
+          "noise_init": 0.01,
+          "noise_bounds": [
+            1e-06,
+            10.0
+          ],
+          "normalize_y": true,
+          "n_restarts_optimizer": 0,
+          "random_state": 42,
+          "top_k": 15,
+          "always_include": [
+            "ac_enth_excess",
+            "ac_cool_dh25",
+            "ac_ghi",
+            "ac_mean_wind"
+          ]
+        },
+        "mlp": {
+          "n_layers": 3,
+          "width": 128,
+          "dropout": 0.0,
+          "lr": 0.001,
+          "weight_decay": 0.0001,
+          "batch_size": 128
+        }
+      }
+    },
+    "tuned": {
+      "official": true,
+      "dev": false,
+      "created_utc": "2026-12-15T18:45:07.714813+00:00",
+      "dataset_sha256_training": "b957100c7494fca6d9c2e78a268536b02906732dc3ed7998c2048413ee71c71e",
+      "config_md5": "b2f804053cd53ac08e3f17b60ed7ce76",
+      "environment": {
+        "python": "3.13.9",
+        "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "numpy": "2.5.3",
+        "pandas": "3.0.6",
+        "scipy": "1.18.1",
+        "scikit-learn": "1.9.1",
+        "lightgbm": "4.7.0",
+        "xgboost": "3.4.1",
+        "optuna": "5.0.0",
+        "torch": "2.15.0",
+        "matplotlib": "3.11.2"
+      },
+      "gpr_top_k": 15,
+      "feature_sets": {
+        "rf": "F-D",
+        "xgb": "F-D",
+        "lgbm": "F-D",
+        "gpr": "F-D",
+        "mlp": "F-D"
+      },
+      "params": {
+        "rf": {
+          "cooling_total_kwh_m2": {
+            "n_estimators": 500,
+            "max_features": 0.7083241026477796,
+            "min_samples_leaf": 1,
+            "max_depth": 20,
+            "max_samples": 0.984376738296785,
+            "n_jobs": -1,
+            "random_state": 42
+          },
+          "eui_kwh_m2": {
+            "n_estimators": 500,
+            "max_features": 0.6117513328408941,
+            "min_samples_leaf": 1,
+            "max_depth": 15,
+            "max_samples": 0.9831932150348176,
+            "n_jobs": -1,
+            "random_state": 42
+          },
+          "peak_cooling_w_m2": {
+            "n_estimators": 500,
+            "max_features": 0.597052081445862,
+            "min_samples_leaf": 1,
+            "max_depth": 40,
+            "max_samples": 0.9912369217766528,
+            "n_jobs": -1,
+            "random_state": 42
+          }
+        },
+        "xgb": {
+          "cooling_total_kwh_m2": {
+            "n_estimators": 2878,
+            "learning_rate": 0.13574332846255663,
+            "max_depth": 2,
+            "min_child_weight": 3.402813313771836,
+            "subsample": 0.8003426950065556,
+            "colsample_bytree": 0.31885517071110975,
+            "reg_alpha": 0.05801404118314069,
+            "reg_lambda": 1.4084708473302943e-06,
+            "tree_method": "hist",
+            "random_state": 42,
+            "n_jobs": -1
+          },
+          "eui_kwh_m2": {
+            "n_estimators": 2922,
+            "learning_rate": 0.06288095964595887,
+            "max_depth": 3,
+            "min_child_weight": 3.0479617572217945,
+            "subsample": 0.8009113807908119,
+            "colsample_bytree": 0.3396496446308769,
+            "reg_alpha": 1.889787441910886e-08,
+            "reg_lambda": 0.2663596675489154,
+            "tree_method": "hist",
+            "random_state": 42,
+            "n_jobs": -1
+          },
+          "peak_cooling_w_m2": {
+            "n_estimators": 2872,
+            "learning_rate": 0.03315733094102867,
+            "max_depth": 4,
+            "min_child_weight": 10.582791465146775,
+            "subsample": 0.6991099602461645,
+            "colsample_bytree": 0.44471781412437283,
+            "reg_alpha": 3.1483504714174407e-08,
+            "reg_lambda": 5.6041385396027836e-05,
+            "tree_method": "hist",
+            "random_state": 42,
+            "n_jobs": -1
+          }
+        },
+        "lgbm": {
+          "cooling_total_kwh_m2": {
+            "n_estimators": 2753,
+            "learning_rate": 0.061194242597524845,
+            "num_leaves": 6,
+            "min_child_samples": 19,
+            "subsample": 0.7575073714578237,
+            "colsample_bytree": 0.4258398591257147,
+            "reg_alpha": 4.011623990058507,
+            "reg_lambda": 0.0024752872934988087,
+            "random_state": 42,
+            "n_jobs": -1,
+            "deterministic": true,
+            "force_col_wise": true,
+            "verbose": -1,
+            "subsample_freq": 1
+          },
+          "eui_kwh_m2": {
+            "n_estimators": 2821,
+            "learning_rate": 0.018853650853366075,
+            "num_leaves": 11,
+            "min_child_samples": 14,
+            "subsample": 0.7068159565742642,
+            "colsample_bytree": 0.4184405682326552,
+            "reg_alpha": 4.557115638874971e-06,
+            "reg_lambda": 1.4983039553173915e-06,
+            "random_state": 42,
+            "n_jobs": -1,
+            "deterministic": true,
+            "force_col_wise": true,
+            "verbose": -1,
+            "subsample_freq": 1
+          },
+          "peak_cooling_w_m2": {
+            "n_estimators": 2625,
+            "learning_rate": 0.04582239944698231,
+            "num_leaves": 6,
+            "min_child_samples": 10,
+            "subsample": 0.5473229547579628,
+            "colsample_bytree": 0.4124702941628666,
+            "reg_alpha": 3.263802381499296,
+            "reg_lambda": 2.0957629791685693e-07,
+            "random_state": 42,
+            "n_jobs": -1,
+            "deterministic": true,
+            "force_col_wise": true,
+            "verbose": -1,
+            "subsample_freq": 1
+          }
+        },
+        "gpr": {
+          "cooling_total_kwh_m2": {
+            "nu": 2.5,
+            "length_scale_init": "sqrt_d",
+            "length_scale_bounds": [
+              0.01,
+              1000.0
+            ],
+            "constant_init": 1.0,
+            "constant_bounds": [
+              0.001,
+              1000.0
+            ],
+            "noise_init": 0.01,
+            "noise_bounds": [
+              1e-06,
+              10.0
+            ],
+            "normalize_y": true,
+            "n_restarts_optimizer": 0,
+            "random_state": 42,
+            "top_k": 15,
+            "always_include": [
+              "ac_enth_excess",
+              "ac_cool_dh25",
+              "ac_ghi",
+              "ac_mean_wind"
+            ]
+          },
+          "eui_kwh_m2": {
+            "nu": 2.5,
+            "length_scale_init": "sqrt_d",
+            "length_scale_bounds": [
+              0.01,
+              1000.0
+            ],
+            "constant_init": 1.0,
+            "constant_bounds": [
+              0.001,
+              1000.0
+            ],
+            "noise_init": 0.01,
+            "noise_bounds": [
+              1e-06,
+              10.0
+            ],
+            "normalize_y": true,
+            "n_restarts_optimizer": 0,
+            "random_state": 42,
+            "top_k": 15,
+            "always_include": [
+              "ac_enth_excess",
+              "ac_cool_dh25",
+              "ac_ghi",
+              "ac_mean_wind"
+            ]
+          },
+          "peak_cooling_w_m2": {
+            "nu": 2.5,
+            "length_scale_init": "sqrt_d",
+            "length_scale_bounds": [
+              0.01,
+              1000.0
+            ],
+            "constant_init": 1.0,
+            "constant_bounds": [
+              0.001,
+              1000.0
+            ],
+            "noise_init": 0.01,
+            "noise_bounds": [
+              1e-06,
+              10.0
+            ],
+            "normalize_y": true,
+            "n_restarts_optimizer": 0,
+            "random_state": 42,
+            "top_k": 15,
+            "always_include": [
+              "ac_enth_excess",
+              "ac_cool_dh25",
+              "ac_ghi",
+              "ac_mean_wind"
+            ]
+          }
+        },
+        "mlp": {
+          "None": {
+            "n_layers": 2,
+            "width": 512,
+            "dropout": 0.01625309698713524,
+            "lr": 0.00010833627657140526,
+            "weight_decay": 1.0247269510070245e-05,
+            "batch_size": 64
+          }
+        }
+      }
+    },
+    "secondary": {
+      "official": true,
+      "dev": false,
+      "created_utc": "2026-12-16T05:35:18.640149+00:00",
+      "dataset_sha256_training": "b957100c7494fca6d9c2e78a268536b02906732dc3ed7998c2048413ee71c71e",
+      "config_md5": "b2f804053cd53ac08e3f17b60ed7ce76",
+      "environment": {
+        "python": "3.13.9",
+        "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "numpy": "2.5.3",
+        "pandas": "3.0.6",
+        "scipy": "1.18.1",
+        "scikit-learn": "1.9.1",
+        "lightgbm": "4.7.0",
+        "xgboost": "3.4.1",
+        "optuna": "5.0.0",
+        "torch": "2.15.0",
+        "matplotlib": "3.11.2"
+      },
+      "models": [
+        "lgbm",
+        "mlp"
+      ],
+      "best_other": "mlp",
+      "gpr_top_k": 15,
+      "feature_set": "F",
+      "params": {
+        "lgbm": {
+          "lighting_kwh_m2": {
+            "n_estimators": 629,
+            "learning_rate": 0.10333772818817838,
+            "num_leaves": 7,
+            "min_child_samples": 19,
+            "subsample": 0.8053279638100685,
+            "colsample_bytree": 0.6713981410458159,
+            "reg_alpha": 0.12292247228443894,
+            "reg_lambda": 1.3733721978705188e-07,
+            "random_state": 42,
+            "n_jobs": -1,
+            "deterministic": true,
+            "force_col_wise": true,
+            "verbose": -1,
+            "subsample_freq": 1
+          },
+          "zone_cooling_core_kwh_m2": {
+            "n_estimators": 2701,
+            "learning_rate": 0.042593800976993994,
+            "num_leaves": 8,
+            "min_child_samples": 8,
+            "subsample": 0.6836117662455585,
+            "colsample_bytree": 0.45947909333078746,
+            "reg_alpha": 0.0031891176350647564,
+            "reg_lambda": 8.39861647441883e-05,
+            "random_state": 42,
+            "n_jobs": -1,
+            "deterministic": true,
+            "force_col_wise": true,
+            "verbose": -1,
+            "subsample_freq": 1
+          },
+          "zone_cooling_south_kwh_m2": {
+            "n_estimators": 2781,
+            "learning_rate": 0.04569685634909779,
+            "num_leaves": 8,
+            "min_child_samples": 43,
+            "subsample": 0.6436214690936926,
+            "colsample_bytree": 0.8794827405908926,
+            "reg_alpha": 0.0518170890442447,
+            "reg_lambda": 2.1707381622151825e-07,
+            "random_state": 42,
+            "n_jobs": -1,
+            "deterministic": true,
+            "force_col_wise": true,
+            "verbose": -1,
+            "subsample_freq": 1
+          },
+          "zone_cooling_east_kwh_m2": {
+            "n_estimators": 2400,
+            "learning_rate": 0.05326514281626692,
+            "num_leaves": 7,
+            "min_child_samples": 38,
+            "subsample": 0.5923037633363766,
+            "colsample_bytree": 0.7487180087635207,
+            "reg_alpha": 0.37279380568054343,
+            "reg_lambda": 0.18549150593908223,
+            "random_state": 42,
+            "n_jobs": -1,
+            "deterministic": true,
+            "force_col_wise": true,
+            "verbose": -1,
+            "subsample_freq": 1
+          },
+          "zone_cooling_north_kwh_m2": {
+            "n_estimators": 2768,
+            "learning_rate": 0.03547626652501551,
+            "num_leaves": 8,
+            "min_child_samples": 31,
+            "subsample": 0.5995960005865766,
+            "colsample_bytree": 0.601792709600987,
+            "reg_alpha": 1.4103103247541626,
+            "reg_lambda": 8.328450054539594e-05,
+            "random_state": 42,
+            "n_jobs": -1,
+            "deterministic": true,
+            "force_col_wise": true,
+            "verbose": -1,
+            "subsample_freq": 1
+          },
+          "zone_cooling_west_kwh_m2": {
+            "n_estimators": 2867,
+            "learning_rate": 0.04783713307969473,
+            "num_leaves": 7,
+            "min_child_samples": 41,
+            "subsample": 0.7968952131011855,
+            "colsample_bytree": 0.5733744778450305,
+            "reg_alpha": 0.6685336941958874,
+            "reg_lambda": 2.851897527499901,
+            "random_state": 42,
+            "n_jobs": -1,
+            "deterministic": true,
+            "force_col_wise": true,
+            "verbose": -1,
+            "subsample_freq": 1
+          }
+        },
+        "mlp": {
+          "None": {
+            "n_layers": 2,
+            "width": 512,
+            "dropout": 0.01625309698713524,
+            "lr": 0.00010833627657140526,
+            "weight_decay": 1.0247269510070245e-05,
+            "batch_size": 64
+          }
+        }
+      }
+    },
+    "factorial": {
+      "official": true,
+      "dev": false,
+      "created_utc": "2026-12-16T07:56:45.524704+00:00",
+      "dataset_sha256_training": "b957100c7494fca6d9c2e78a268536b02906732dc3ed7998c2048413ee71c71e",
+      "config_md5": "b2f804053cd53ac08e3f17b60ed7ce76",
+      "environment": {
+        "python": "3.13.9",
+        "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "numpy": "2.5.3",
+        "pandas": "3.0.6",
+        "scipy": "1.18.1",
+        "scikit-learn": "1.9.1",
+        "lightgbm": "4.7.0",
+        "xgboost": "3.4.1",
+        "optuna": "5.0.0",
+        "torch": "2.15.0",
+        "matplotlib": "3.11.2"
+      },
+      "selection_effect": "none",
+      "params": {
+        "rf": {
+          "cooling_total_kwh_m2": {
+            "n_estimators": 500,
+            "max_features": 0.725506725850878,
+            "min_samples_leaf": 2,
+            "max_depth": 30,
+            "max_samples": 0.980400614245127,
+            "n_jobs": -1,
+            "random_state": 42
+          },
+          "eui_kwh_m2": {
+            "n_estimators": 500,
+            "max_features": 0.753117206926731,
+            "min_samples_leaf": 1,
+            "max_depth": null,
+            "max_samples": 0.9704018260862455,
+            "n_jobs": -1,
+            "random_state": 42
+          },
+          "peak_cooling_w_m2": {
+            "n_estimators": 500,
+            "max_features": 0.8543577050433722,
+            "min_samples_leaf": 1,
+            "max_depth": 30,
+            "max_samples": 0.9717506599019026,
+            "n_jobs": -1,
+            "random_state": 42
+          }
+        },
+        "xgb": {
+          "cooling_total_kwh_m2": {
+            "n_estimators": 2560,
+            "learning_rate": 0.07066938070313918,
+            "max_depth": 3,
+            "min_child_weight": 12.885269213444653,
+            "subsample": 0.7638361814749922,
+            "colsample_bytree": 0.8286397925091835,
+            "reg_alpha": 2.2932404360740038e-07,
+            "reg_lambda": 3.688243668700826e-08,
+            "tree_method": "hist",
+            "random_state": 42,
+            "n_jobs": -1
+          },
+          "eui_kwh_m2": {
+            "n_estimators": 2502,
+            "learning_rate": 0.04515644041110306,
+            "max_depth": 4,
+            "min_child_weight": 7.984228814556451,
+            "subsample": 0.7280675727533457,
+            "colsample_bytree": 0.6349708433070638,
+            "reg_alpha": 7.83099639449997e-05,
+            "reg_lambda": 3.4630079925550554e-08,
+            "tree_method": "hist",
+            "random_state": 42,
+            "n_jobs": -1
+          },
+          "peak_cooling_w_m2": {
+            "n_estimators": 2787,
+            "learning_rate": 0.021636074488666633,
+            "max_depth": 5,
+            "min_child_weight": 12.45920582236222,
+            "subsample": 0.5039499038527759,
+            "colsample_bytree": 0.8220485015684703,
+            "reg_alpha": 3.55831268971925,
+            "reg_lambda": 0.10411005887429338,
+            "tree_method": "hist",
+            "random_state": 42,
+            "n_jobs": -1
+          }
+        },
+        "lgbm": {
+          "cooling_total_kwh_m2": {
+            "n_estimators": 2300,
+            "learning_rate": 0.05390101363160827,
+            "num_leaves": 8,
+            "min_child_samples": 41,
+            "subsample": 0.6913473560445533,
+            "colsample_bytree": 0.7654698474288242,
+            "reg_alpha": 1.1166174080298465e-05,
+            "reg_lambda": 2.8119859009595862e-08,
+            "random_state": 42,
+            "n_jobs": -1,
+            "deterministic": true,
+            "force_col_wise": true,
+            "verbose": -1,
+            "subsample_freq": 1
+          },
+          "eui_kwh_m2": {
+            "n_estimators": 1732,
+            "learning_rate": 0.07772647964890823,
+            "num_leaves": 7,
+            "min_child_samples": 48,
+            "subsample": 0.889718206721394,
+            "colsample_bytree": 0.887896947492632,
+            "reg_alpha": 2.6711933773438323e-07,
+            "reg_lambda": 1.4711311984614505e-07,
+            "random_state": 42,
+            "n_jobs": -1,
+            "deterministic": true,
+            "force_col_wise": true,
+            "verbose": -1,
+            "subsample_freq": 1
+          },
+          "peak_cooling_w_m2": {
+            "n_estimators": 1410,
+            "learning_rate": 0.03484534776397284,
+            "num_leaves": 70,
+            "min_child_samples": 57,
+            "subsample": 0.7205824849406692,
+            "colsample_bytree": 0.8088441772137586,
+            "reg_alpha": 1.194745132101031e-05,
+            "reg_lambda": 0.00041824400837092083,
+            "random_state": 42,
+            "n_jobs": -1,
+            "deterministic": true,
+            "force_col_wise": true,
+            "verbose": -1,
+            "subsample_freq": 1
+          }
+        },
+        "mlp": {
+          "None": {
+            "n_layers": 2,
+            "width": 64,
+            "dropout": 0.005495443680048815,
+            "lr": 0.00048762346828443365,
+            "weight_decay": 5.4450403579863005e-05,
+            "batch_size": 64
+          }
+        }
+      }
+    },
+    "select": {
+      "official": true,
+      "dev": false,
+      "created_utc": "2026-12-16T10:21:06.469669+00:00",
+      "dataset_sha256_training": "b957100c7494fca6d9c2e78a268536b02906732dc3ed7998c2048413ee71c71e",
+      "config_md5": "b2f804053cd53ac08e3f17b60ed7ce76",
+      "environment": {
+        "python": "3.13.9",
+        "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "numpy": "2.5.3",
+        "pandas": "3.0.6",
+        "scipy": "1.18.1",
+        "scikit-learn": "1.9.1",
+        "lightgbm": "4.7.0",
+        "xgboost": "3.4.1",
+        "optuna": "5.0.0",
+        "torch": "2.15.0",
+        "matplotlib": "3.11.2"
+      },
+      "selection": {
+        "cooling_total_kwh_m2": "mlp",
+        "eui_kwh_m2": "mlp",
+        "peak_cooling_w_m2": "xgb",
+        "lighting_kwh_m2": "lgbm",
+        "zone_cooling_core_kwh_m2": "mlp",
+        "zone_cooling_south_kwh_m2": "mlp",
+        "zone_cooling_east_kwh_m2": "mlp",
+        "zone_cooling_north_kwh_m2": "mlp",
+        "zone_cooling_west_kwh_m2": "mlp"
+      }
     }
   }
 }

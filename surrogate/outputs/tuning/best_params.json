@@ -1,0 +1,974 @@
+{
+  "studies": {
+    "lgbm__cooling_total_kwh_m2": {
+      "model": "lgbm",
+      "target": "cooling_total_kwh_m2",
+      "feature_set": "F-D",
+      "objective": "grouped_cv_rmse_all_stations",
+      "best_value": 3.7338159312368986,
+      "best_trial": 44,
+      "n_trials": 60,
+      "params": {
+        "n_estimators": 2753,
+        "learning_rate": 0.061194242597524845,
+        "num_leaves": 6,
+        "min_child_samples": 19,
+        "subsample": 0.7575073714578237,
+        "colsample_bytree": 0.4258398591257147,
+        "reg_alpha": 4.011623990058507,
+        "reg_lambda": 0.0024752872934988087,
+        "random_state": 42,
+        "n_jobs": -1,
+        "deterministic": true,
+        "force_col_wise": true,
+        "verbose": -1,
+        "subsample_freq": 1
+      },
+      "searched": {
+        "n_estimators": 2753,
+        "learning_rate": 0.061194242597524845,
+        "num_leaves": 6,
+        "min_child_samples": 19,
+        "subsample": 0.7575073714578237,
+        "colsample_bytree": 0.4258398591257147,
+        "reg_alpha": 4.011623990058507,
+        "reg_lambda": 0.0024752872934988087
+      },
+      "scores": {
+        "rmse__cooling_total_kwh_m2": 3.7338159312368986,
+        "skill__cooling_total_kwh_m2": 0.9726464147263745
+      },
+      "dev": false
+    },
+    "lgbm__eui_kwh_m2": {
+      "model": "lgbm",
+      "target": "eui_kwh_m2",
+      "feature_set": "F-D",
+      "objective": "grouped_cv_rmse_all_stations",
+      "best_value": 3.7543411680992245,
+      "best_trial": 53,
+      "n_trials": 60,
+      "params": {
+        "n_estimators": 2821,
+        "learning_rate": 0.018853650853366075,
+        "num_leaves": 11,
+        "min_child_samples": 14,
+        "subsample": 0.7068159565742642,
+        "colsample_bytree": 0.4184405682326552,
+        "reg_alpha": 4.557115638874971e-06,
+        "reg_lambda": 1.4983039553173915e-06,
+        "random_state": 42,
+        "n_jobs": -1,
+        "deterministic": true,
+        "force_col_wise": true,
+        "verbose": -1,
+        "subsample_freq": 1
+      },
+      "searched": {
+        "n_estimators": 2821,
+        "learning_rate": 0.018853650853366075,
+        "num_leaves": 11,
+        "min_child_samples": 14,
+        "subsample": 0.7068159565742642,
+        "colsample_bytree": 0.4184405682326552,
+        "reg_alpha": 4.557115638874971e-06,
+        "reg_lambda": 1.4983039553173915e-06
+      },
+      "scores": {
+        "rmse__eui_kwh_m2": 3.7543411680992245,
+        "skill__eui_kwh_m2": 0.9710747924881413
+      },
+      "dev": false
+    },
+    "lgbm__peak_cooling_w_m2": {
+      "model": "lgbm",
+      "target": "peak_cooling_w_m2",
+      "feature_set": "F-D",
+      "objective": "grouped_cv_rmse_all_stations",
+      "best_value": 2.6489831049896493,
+      "best_trial": 48,
+      "n_trials": 60,
+      "params": {
+        "n_estimators": 2625,
+        "learning_rate": 0.04582239944698231,
+        "num_leaves": 6,
+        "min_child_samples": 10,
+        "subsample": 0.5473229547579628,
+        "colsample_bytree": 0.4124702941628666,
+        "reg_alpha": 3.263802381499296,
+        "reg_lambda": 2.0957629791685693e-07,
+        "random_state": 42,
+        "n_jobs": -1,
+        "deterministic": true,
+        "force_col_wise": true,
+        "verbose": -1,
+        "subsample_freq": 1
+      },
+      "searched": {
+        "n_estimators": 2625,
+        "learning_rate": 0.04582239944698231,
+        "num_leaves": 6,
+        "min_child_samples": 10,
+        "subsample": 0.5473229547579628,
+        "colsample_bytree": 0.4124702941628666,
+        "reg_alpha": 3.263802381499296,
+        "reg_lambda": 2.0957629791685693e-07
+      },
+      "scores": {
+        "rmse__peak_cooling_w_m2": 2.6489831049896493,
+        "skill__peak_cooling_w_m2": 0.9728816669327331
+      },
+      "dev": false
+    },
+    "xgb__cooling_total_kwh_m2": {
+      "model": "xgb",
+      "target": "cooling_total_kwh_m2",
+      "feature_set": "F-D",
+      "objective": "grouped_cv_rmse_all_stations",
+      "best_value": 3.693546992163194,
+      "best_trial": 52,
+      "n_trials": 60,
+      "params": {
+        "n_estimators": 2878,
+        "learning_rate": 0.13574332846255663,
+        "max_depth": 2,
+        "min_child_weight": 3.402813313771836,
+        "subsample": 0.8003426950065556,
+        "colsample_bytree": 0.31885517071110975,
+        "reg_alpha": 0.05801404118314069,
+        "reg_lambda": 1.4084708473302943e-06,
+        "tree_method": "hist",
+        "random_state": 42,
+        "n_jobs": -1
+      },
+      "searched": {
+        "n_estimators": 2878,
+        "learning_rate": 0.13574332846255663,
+        "max_depth": 2,
+        "min_child_weight": 3.402813313771836,
+        "subsample": 0.8003426950065556,
+        "colsample_bytree": 0.31885517071110975,
+        "reg_alpha": 0.05801404118314069,
+        "reg_lambda": 1.4084708473302943e-06
+      },
+      "scores": {
+        "rmse__cooling_total_kwh_m2": 3.693546992163194,
+        "skill__cooling_total_kwh_m2": 0.9732332460432989
+      },
+      "dev": false
+    },
+    "xgb__eui_kwh_m2": {
+      "model": "xgb",
+      "target": "eui_kwh_m2",
+      "feature_set": "F-D",
+      "objective": "grouped_cv_rmse_all_stations",
+      "best_value": 3.766567487347329,
+      "best_trial": 57,
+      "n_trials": 60,
+      "params": {
+        "n_estimators": 2922,
+        "learning_rate": 0.06288095964595887,
+        "max_depth": 3,
+        "min_child_weight": 3.0479617572217945,
+        "subsample": 0.8009113807908119,
+        "colsample_bytree": 0.3396496446308769,
+        "reg_alpha": 1.889787441910886e-08,
+        "reg_lambda": 0.2663596675489154,
+        "tree_method": "hist",
+        "random_state": 42,
+        "n_jobs": -1
+      },
+      "searched": {
+        "n_estimators": 2922,
+        "learning_rate": 0.06288095964595887,
+        "max_depth": 3,
+        "min_child_weight": 3.0479617572217945,
+        "subsample": 0.8009113807908119,
+        "colsample_bytree": 0.3396496446308769,
+        "reg_alpha": 1.889787441910886e-08,
+        "reg_lambda": 0.2663596675489154
+      },
+      "scores": {
+        "rmse__eui_kwh_m2": 3.766567487347329,
+        "skill__eui_kwh_m2": 0.9708860911162303
+      },
+      "dev": false
+    },
+    "xgb__peak_cooling_w_m2": {
+      "model": "xgb",
+      "target": "peak_cooling_w_m2",
+      "feature_set": "F-D",
+      "objective": "grouped_cv_rmse_all_stations",
+      "best_value": 2.701252077050817,
+      "best_trial": 51,
+      "n_trials": 60,
+      "params": {
+        "n_estimators": 2872,
+        "learning_rate": 0.03315733094102867,
+        "max_depth": 4,
+        "min_child_weight": 10.582791465146775,
+        "subsample": 0.6991099602461645,
+        "colsample_bytree": 0.44471781412437283,
+        "reg_alpha": 3.1483504714174407e-08,
+        "reg_lambda": 5.6041385396027836e-05,
+        "tree_method": "hist",
+        "random_state": 42,
+        "n_jobs": -1
+      },
+      "searched": {
+        "n_estimators": 2872,
+        "learning_rate": 0.03315733094102867,
+        "max_depth": 4,
+        "min_child_weight": 10.582791465146775,
+        "subsample": 0.6991099602461645,
+        "colsample_bytree": 0.44471781412437283,
+        "reg_alpha": 3.1483504714174407e-08,
+        "reg_lambda": 5.6041385396027836e-05
+      },
+      "scores": {
+        "rmse__peak_cooling_w_m2": 2.701252077050817,
+        "skill__peak_cooling_w_m2": 0.9718009263853854
+      },
+      "dev": false
+    },
+    "rf__cooling_total_kwh_m2": {
+      "model": "rf",
+      "target": "cooling_total_kwh_m2",
+      "feature_set": "F-D",
+      "objective": "grouped_cv_rmse_all_stations",
+      "best_value": 7.713124352668807,
+      "best_trial": 55,
+      "n_trials": 60,
+      "params": {
+        "n_estimators": 500,
+        "max_features": 0.7083241026477796,
+        "min_samples_leaf": 1,
+        "max_depth": 20,
+        "max_samples": 0.984376738296785,
+        "n_jobs": -1,
+        "random_state": 42
+      },
+      "searched": {
+        "max_features": 0.7083241026477796,
+        "min_samples_leaf": 1,
+        "max_depth": 20,
+        "max_samples": 0.984376738296785
+      },
+      "scores": {
+        "rmse__cooling_total_kwh_m2": 7.713124352668807,
+        "skill__cooling_total_kwh_m2": 0.8832735935153786
+      },
+      "dev": false
+    },
+    "rf__eui_kwh_m2": {
+      "model": "rf",
+      "target": "eui_kwh_m2",
+      "feature_set": "F-D",
+      "objective": "grouped_cv_rmse_all_stations",
+      "best_value": 7.678798816171914,
+      "best_trial": 30,
+      "n_trials": 60,
+      "params": {
+        "n_estimators": 500,
+        "max_features": 0.6117513328408941,
+        "min_samples_leaf": 1,
+        "max_depth": 15,
+        "max_samples": 0.9831932150348176,
+        "n_jobs": -1,
+        "random_state": 42
+      },
+      "searched": {
+        "max_features": 0.6117513328408941,
+        "min_samples_leaf": 1,
+        "max_depth": 15,
+        "max_samples": 0.9831932150348176
+      },
+      "scores": {
+        "rmse__eui_kwh_m2": 7.678798816171914,
+        "skill__eui_kwh_m2": 0.8789971525159913
+      },
+      "dev": false
+    },
+    "rf__peak_cooling_w_m2": {
+      "model": "rf",
+      "target": "peak_cooling_w_m2",
+      "feature_set": "F-D",
+      "objective": "grouped_cv_rmse_all_stations",
+      "best_value": 4.845367238954346,
+      "best_trial": 42,
+      "n_trials": 60,
+      "params": {
+        "n_estimators": 500,
+        "max_features": 0.597052081445862,
+        "min_samples_leaf": 1,
+        "max_depth": 40,
+        "max_samples": 0.9912369217766528,
+        "n_jobs": -1,
+        "random_state": 42
+      },
+      "searched": {
+        "max_features": 0.597052081445862,
+        "min_samples_leaf": 1,
+        "max_depth": 40,
+        "max_samples": 0.9912369217766528
+      },
+      "scores": {
+        "rmse__peak_cooling_w_m2": 4.845367238954346,
+        "skill__peak_cooling_w_m2": 0.9092685167225928
+      },
+      "dev": false
+    },
+    "mlp__all": {
+      "model": "mlp",
+      "target": "all",
+      "feature_set": "F-D",
+      "objective": "mean_primary_rmse_over_sd",
+      "best_value": 0.057194923819364564,
+      "best_trial": 20,
+      "n_trials": 30,
+      "params": {
+        "n_layers": 2,
+        "width": 512,
+        "dropout": 0.01625309698713524,
+        "lr": 0.00010833627657140526,
+        "weight_decay": 1.0247269510070245e-05,
+        "batch_size": 64
+      },
+      "searched": {
+        "n_layers": 2,
+        "width": 512,
+        "dropout": 0.01625309698713524,
+        "lr": 0.00010833627657140526,
+        "weight_decay": 1.0247269510070245e-05,
+        "batch_size": 64
+      },
+      "scores": {
+        "rmse__cooling_total_kwh_m2": 1.7780162425928374,
+        "rmse__eui_kwh_m2": 1.7935658379672115,
+        "rmse__lighting_kwh_m2": 0.15754964897313042,
+        "rmse__peak_cooling_w_m2": 1.8802201189836494,
+        "rmse__zone_cooling_core_kwh_m2": 1.6321166558271574,
+        "rmse__zone_cooling_east_kwh_m2": 4.235288344991186,
+        "rmse__zone_cooling_north_kwh_m2": 3.9937050690471203,
+        "rmse__zone_cooling_south_kwh_m2": 3.516868742613715,
+        "rmse__zone_cooling_west_kwh_m2": 4.343903294415159,
+        "skill__cooling_total_kwh_m2": 0.9937973125582839,
+        "skill__eui_kwh_m2": 0.9933984843293773,
+        "skill__lighting_kwh_m2": 0.9831727635375619,
+        "skill__peak_cooling_w_m2": 0.9863377570309838,
+        "skill__zone_cooling_core_kwh_m2": 0.9922002441441409,
+        "skill__zone_cooling_east_kwh_m2": 0.9915452020189551,
+        "skill__zone_cooling_north_kwh_m2": 0.9917010572573018,
+        "skill__zone_cooling_south_kwh_m2": 0.9915017616636286,
+        "skill__zone_cooling_west_kwh_m2": 0.9898858882379197
+      },
+      "dev": false
+    },
+    "lgbm__lighting_kwh_m2": {
+      "model": "lgbm",
+      "target": "lighting_kwh_m2",
+      "feature_set": "F",
+      "objective": "grouped_cv_rmse_all_stations",
+      "best_value": 0.13722473515263486,
+      "best_trial": 58,
+      "n_trials": 60,
+      "params": {
+        "n_estimators": 629,
+        "learning_rate": 0.10333772818817838,
+        "num_leaves": 7,
+        "min_child_samples": 19,
+        "subsample": 0.8053279638100685,
+        "colsample_bytree": 0.6713981410458159,
+        "reg_alpha": 0.12292247228443894,
+        "reg_lambda": 1.3733721978705188e-07,
+        "random_state": 42,
+        "n_jobs": -1,
+        "deterministic": true,
+        "force_col_wise": true,
+        "verbose": -1,
+        "subsample_freq": 1
+      },
+      "searched": {
+        "n_estimators": 629,
+        "learning_rate": 0.10333772818817838,
+        "num_leaves": 7,
+        "min_child_samples": 19,
+        "subsample": 0.8053279638100685,
+        "colsample_bytree": 0.6713981410458159,
+        "reg_alpha": 0.12292247228443894,
+        "reg_lambda": 1.3733721978705188e-07
+      },
+      "scores": {
+        "rmse__lighting_kwh_m2": 0.13722473515263486,
+        "skill__lighting_kwh_m2": 0.9872343562517958
+      },
+      "dev": false
+    },
+    "lgbm__zone_cooling_core_kwh_m2": {
+      "model": "lgbm",
+      "target": "zone_cooling_core_kwh_m2",
+      "feature_set": "F",
+      "objective": "grouped_cv_rmse_all_stations",
+      "best_value": 2.0937488121272905,
+      "best_trial": 57,
+      "n_trials": 60,
+      "params": {
+        "n_estimators": 2701,
+        "learning_rate": 0.042593800976993994,
+        "num_leaves": 8,
+        "min_child_samples": 8,
+        "subsample": 0.6836117662455585,
+        "colsample_bytree": 0.45947909333078746,
+        "reg_alpha": 0.0031891176350647564,
+        "reg_lambda": 8.39861647441883e-05,
+        "random_state": 42,
+        "n_jobs": -1,
+        "deterministic": true,
+        "force_col_wise": true,
+        "verbose": -1,
+        "subsample_freq": 1
+      },
+      "searched": {
+        "n_estimators": 2701,
+        "learning_rate": 0.042593800976993994,
+        "num_leaves": 8,
+        "min_child_samples": 8,
+        "subsample": 0.6836117662455585,
+        "colsample_bytree": 0.45947909333078746,
+        "reg_alpha": 0.0031891176350647564,
+        "reg_lambda": 8.39861647441883e-05
+      },
+      "scores": {
+        "rmse__zone_cooling_core_kwh_m2": 2.0937488121272905,
+        "skill__zone_cooling_core_kwh_m2": 0.9871640572564185
+      },
+      "dev": false
+    },
+    "lgbm__zone_cooling_south_kwh_m2": {
+      "model": "lgbm",
+      "target": "zone_cooling_south_kwh_m2",
+      "feature_set": "F",
+      "objective": "grouped_cv_rmse_all_stations",
+      "best_value": 6.787943009281428,
+      "best_trial": 45,
+      "n_trials": 60,
+      "params": {
+        "n_estimators": 2781,
+        "learning_rate": 0.04569685634909779,
+        "num_leaves": 8,
+        "min_child_samples": 43,
+        "subsample": 0.6436214690936926,
+        "colsample_bytree": 0.8794827405908926,
+        "reg_alpha": 0.0518170890442447,
+        "reg_lambda": 2.1707381622151825e-07,
+        "random_state": 42,
+        "n_jobs": -1,
+        "deterministic": true,
+        "force_col_wise": true,
+        "verbose": -1,
+        "subsample_freq": 1
+      },
+      "searched": {
+        "n_estimators": 2781,
+        "learning_rate": 0.04569685634909779,
+        "num_leaves": 8,
+        "min_child_samples": 43,
+        "subsample": 0.6436214690936926,
+        "colsample_bytree": 0.8794827405908926,
+        "reg_alpha": 0.0518170890442447,
+        "reg_lambda": 2.1707381622151825e-07
+      },
+      "scores": {
+        "rmse__zone_cooling_south_kwh_m2": 6.787943009281428,
+        "skill__zone_cooling_south_kwh_m2": 0.9683413084121087
+      },
+      "dev": false
+    },
+    "lgbm__zone_cooling_east_kwh_m2": {
+      "model": "lgbm",
+      "target": "zone_cooling_east_kwh_m2",
+      "feature_set": "F",
+      "objective": "grouped_cv_rmse_all_stations",
+      "best_value": 8.34579549426105,
+      "best_trial": 54,
+      "n_trials": 60,
+      "params": {
+        "n_estimators": 2400,
+        "learning_rate": 0.05326514281626692,
+        "num_leaves": 7,
+        "min_child_samples": 38,
+        "subsample": 0.5923037633363766,
+        "colsample_bytree": 0.7487180087635207,
+        "reg_alpha": 0.37279380568054343,
+        "reg_lambda": 0.18549150593908223,
+        "random_state": 42,
+        "n_jobs": -1,
+        "deterministic": true,
+        "force_col_wise": true,
+        "verbose": -1,
+        "subsample_freq": 1
+      },
+      "searched": {
+        "n_estimators": 2400,
+        "learning_rate": 0.05326514281626692,
+        "num_leaves": 7,
+        "min_child_samples": 38,
+        "subsample": 0.5923037633363766,
+        "colsample_bytree": 0.7487180087635207,
+        "reg_alpha": 0.37279380568054343,
+        "reg_lambda": 0.18549150593908223
+      },
+      "scores": {
+        "rmse__zone_cooling_east_kwh_m2": 8.34579549426105,
+        "skill__zone_cooling_east_kwh_m2": 0.9671698591579789
+      },
+      "dev": false
+    },
+    "lgbm__zone_cooling_north_kwh_m2": {
+      "model": "lgbm",
+      "target": "zone_cooling_north_kwh_m2",
+      "feature_set": "F",
+      "objective": "grouped_cv_rmse_all_stations",
+      "best_value": 7.972283020825245,
+      "best_trial": 56,
+      "n_trials": 60,
+      "params": {
+        "n_estimators": 2768,
+        "learning_rate": 0.03547626652501551,
+        "num_leaves": 8,
+        "min_child_samples": 31,
+        "subsample": 0.5995960005865766,
+        "colsample_bytree": 0.601792709600987,
+        "reg_alpha": 1.4103103247541626,
+        "reg_lambda": 8.328450054539594e-05,
+        "random_state": 42,
+        "n_jobs": -1,
+        "deterministic": true,
+        "force_col_wise": true,
+        "verbose": -1,
+        "subsample_freq": 1
+      },
+      "searched": {
+        "n_estimators": 2768,
+        "learning_rate": 0.03547626652501551,
+        "num_leaves": 8,
+        "min_child_samples": 31,
+        "subsample": 0.5995960005865766,
+        "colsample_bytree": 0.601792709600987,
+        "reg_alpha": 1.4103103247541626,
+        "reg_lambda": 8.328450054539594e-05
+      },
+      "scores": {
+        "rmse__zone_cooling_north_kwh_m2": 7.972283020825245,
+        "skill__zone_cooling_north_kwh_m2": 0.9669298469209183
+      },
+      "dev": false
+    },
+    "lgbm__zone_cooling_west_kwh_m2": {
+      "model": "lgbm",
+      "target": "zone_cooling_west_kwh_m2",
+      "feature_set": "F",
+      "objective": "grouped_cv_rmse_all_stations",
+      "best_value": 8.194843118509823,
+      "best_trial": 59,
+      "n_trials": 60,
+      "params": {
+        "n_estimators": 2867,
+        "learning_rate": 0.04783713307969473,
+        "num_leaves": 7,
+        "min_child_samples": 41,
+        "subsample": 0.7968952131011855,
+        "colsample_bytree": 0.5733744778450305,
+        "reg_alpha": 0.6685336941958874,
+        "reg_lambda": 2.851897527499901,
+        "random_state": 42,
+        "n_jobs": -1,
+        "deterministic": true,
+        "force_col_wise": true,
+        "verbose": -1,
+        "subsample_freq": 1
+      },
+      "searched": {
+        "n_estimators": 2867,
+        "learning_rate": 0.04783713307969473,
+        "num_leaves": 7,
+        "min_child_samples": 41,
+        "subsample": 0.7968952131011855,
+        "colsample_bytree": 0.5733744778450305,
+        "reg_alpha": 0.6685336941958874,
+        "reg_lambda": 2.851897527499901
+      },
+      "scores": {
+        "rmse__zone_cooling_west_kwh_m2": 8.194843118509823,
+        "skill__zone_cooling_west_kwh_m2": 0.9640044561548415
+      },
+      "dev": false
+    },
+    "lgbm__cooling_total_kwh_m2__R": {
+      "model": "lgbm",
+      "target": "cooling_total_kwh_m2",
+      "feature_set": "R",
+      "objective": "grouped_cv_rmse_all_stations",
+      "best_value": 5.009792546265097,
+      "best_trial": 47,
+      "n_trials": 60,
+      "params": {
+        "n_estimators": 2300,
+        "learning_rate": 0.05390101363160827,
+        "num_leaves": 8,
+        "min_child_samples": 41,
+        "subsample": 0.6913473560445533,
+        "colsample_bytree": 0.7654698474288242,
+        "reg_alpha": 1.1166174080298465e-05,
+        "reg_lambda": 2.8119859009595862e-08,
+        "random_state": 42,
+        "n_jobs": -1,
+        "deterministic": true,
+        "force_col_wise": true,
+        "verbose": -1,
+        "subsample_freq": 1
+      },
+      "searched": {
+        "n_estimators": 2300,
+        "learning_rate": 0.05390101363160827,
+        "num_leaves": 8,
+        "min_child_samples": 41,
+        "subsample": 0.6913473560445533,
+        "colsample_bytree": 0.7654698474288242,
+        "reg_alpha": 1.1166174080298465e-05,
+        "reg_lambda": 2.8119859009595862e-08
+      },
+      "scores": {
+        "rmse__cooling_total_kwh_m2": 5.009792546265097,
+        "skill__cooling_total_kwh_m2": 0.9507566110367084
+      },
+      "dev": false
+    },
+    "lgbm__eui_kwh_m2__R": {
+      "model": "lgbm",
+      "target": "eui_kwh_m2",
+      "feature_set": "R",
+      "objective": "grouped_cv_rmse_all_stations",
+      "best_value": 5.148868801038077,
+      "best_trial": 51,
+      "n_trials": 60,
+      "params": {
+        "n_estimators": 1732,
+        "learning_rate": 0.07772647964890823,
+        "num_leaves": 7,
+        "min_child_samples": 48,
+        "subsample": 0.889718206721394,
+        "colsample_bytree": 0.887896947492632,
+        "reg_alpha": 2.6711933773438323e-07,
+        "reg_lambda": 1.4711311984614505e-07,
+        "random_state": 42,
+        "n_jobs": -1,
+        "deterministic": true,
+        "force_col_wise": true,
+        "verbose": -1,
+        "subsample_freq": 1
+      },
+      "searched": {
+        "n_estimators": 1732,
+        "learning_rate": 0.07772647964890823,
+        "num_leaves": 7,
+        "min_child_samples": 48,
+        "subsample": 0.889718206721394,
+        "colsample_bytree": 0.887896947492632,
+        "reg_alpha": 2.6711933773438323e-07,
+        "reg_lambda": 1.4711311984614505e-07
+      },
+      "scores": {
+        "rmse__eui_kwh_m2": 5.148868801038077,
+        "skill__eui_kwh_m2": 0.9455957705974621
+      },
+      "dev": false
+    },
+    "lgbm__peak_cooling_w_m2__R": {
+      "model": "lgbm",
+      "target": "peak_cooling_w_m2",
+      "feature_set": "R",
+      "objective": "grouped_cv_rmse_all_stations",
+      "best_value": 4.1624850233106745,
+      "best_trial": 54,
+      "n_trials": 60,
+      "params": {
+        "n_estimators": 1410,
+        "learning_rate": 0.03484534776397284,
+        "num_leaves": 70,
+        "min_child_samples": 57,
+        "subsample": 0.7205824849406692,
+        "colsample_bytree": 0.8088441772137586,
+        "reg_alpha": 1.194745132101031e-05,
+        "reg_lambda": 0.00041824400837092083,
+        "random_state": 42,
+        "n_jobs": -1,
+        "deterministic": true,
+        "force_col_wise": true,
+        "verbose": -1,
+        "subsample_freq": 1
+      },
+      "searched": {
+        "n_estimators": 1410,
+        "learning_rate": 0.03484534776397284,
+        "num_leaves": 70,
+        "min_child_samples": 57,
+        "subsample": 0.7205824849406692,
+        "colsample_bytree": 0.8088441772137586,
+        "reg_alpha": 1.194745132101031e-05,
+        "reg_lambda": 0.00041824400837092083
+      },
+      "scores": {
+        "rmse__peak_cooling_w_m2": 4.1624850233106745,
+        "skill__peak_cooling_w_m2": 0.9330408423682783
+      },
+      "dev": false
+    },
+    "xgb__cooling_total_kwh_m2__R": {
+      "model": "xgb",
+      "target": "cooling_total_kwh_m2",
+      "feature_set": "R",
+      "objective": "grouped_cv_rmse_all_stations",
+      "best_value": 5.8022514368786595,
+      "best_trial": 53,
+      "n_trials": 60,
+      "params": {
+        "n_estimators": 2560,
+        "learning_rate": 0.07066938070313918,
+        "max_depth": 3,
+        "min_child_weight": 12.885269213444653,
+        "subsample": 0.7638361814749922,
+        "colsample_bytree": 0.8286397925091835,
+        "reg_alpha": 2.2932404360740038e-07,
+        "reg_lambda": 3.688243668700826e-08,
+        "tree_method": "hist",
+        "random_state": 42,
+        "n_jobs": -1
+      },
+      "searched": {
+        "n_estimators": 2560,
+        "learning_rate": 0.07066938070313918,
+        "max_depth": 3,
+        "min_child_weight": 12.885269213444653,
+        "subsample": 0.7638361814749922,
+        "colsample_bytree": 0.8286397925091835,
+        "reg_alpha": 2.2932404360740038e-07,
+        "reg_lambda": 3.688243668700826e-08
+      },
+      "scores": {
+        "rmse__cooling_total_kwh_m2": 5.8022514368786595,
+        "skill__cooling_total_kwh_m2": 0.9339456324459624
+      },
+      "dev": false
+    },
+    "xgb__eui_kwh_m2__R": {
+      "model": "xgb",
+      "target": "eui_kwh_m2",
+      "feature_set": "R",
+      "objective": "grouped_cv_rmse_all_stations",
+      "best_value": 5.923794968998194,
+      "best_trial": 45,
+      "n_trials": 60,
+      "params": {
+        "n_estimators": 2502,
+        "learning_rate": 0.04515644041110306,
+        "max_depth": 4,
+        "min_child_weight": 7.984228814556451,
+        "subsample": 0.7280675727533457,
+        "colsample_bytree": 0.6349708433070638,
+        "reg_alpha": 7.83099639449997e-05,
+        "reg_lambda": 3.4630079925550554e-08,
+        "tree_method": "hist",
+        "random_state": 42,
+        "n_jobs": -1
+      },
+      "searched": {
+        "n_estimators": 2502,
+        "learning_rate": 0.04515644041110306,
+        "max_depth": 4,
+        "min_child_weight": 7.984228814556451,
+        "subsample": 0.7280675727533457,
+        "colsample_bytree": 0.6349708433070638,
+        "reg_alpha": 7.83099639449997e-05,
+        "reg_lambda": 3.4630079925550554e-08
+      },
+      "scores": {
+        "rmse__eui_kwh_m2": 5.923794968998194,
+        "skill__eui_kwh_m2": 0.927987307526555
+      },
+      "dev": false
+    },
+    "xgb__peak_cooling_w_m2__R": {
+      "model": "xgb",
+      "target": "peak_cooling_w_m2",
+      "feature_set": "R",
+      "objective": "grouped_cv_rmse_all_stations",
+      "best_value": 3.7213302544272806,
+      "best_trial": 50,
+      "n_trials": 60,
+      "params": {
+        "n_estimators": 2787,
+        "learning_rate": 0.021636074488666633,
+        "max_depth": 5,
+        "min_child_weight": 12.45920582236222,
+        "subsample": 0.5039499038527759,
+        "colsample_bytree": 0.8220485015684703,
+        "reg_alpha": 3.55831268971925,
+        "reg_lambda": 0.10411005887429338,
+        "tree_method": "hist",
+        "random_state": 42,
+        "n_jobs": -1
+      },
+      "searched": {
+        "n_estimators": 2787,
+        "learning_rate": 0.021636074488666633,
+        "max_depth": 5,
+        "min_child_weight": 12.45920582236222,
+        "subsample": 0.5039499038527759,
+        "colsample_bytree": 0.8220485015684703,
+        "reg_alpha": 3.55831268971925,
+        "reg_lambda": 0.10411005887429338
+      },
+      "scores": {
+        "rmse__peak_cooling_w_m2": 3.7213302544272806,
+        "skill__peak_cooling_w_m2": 0.9464818563199294
+      },
+      "dev": false
+    },
+    "rf__cooling_total_kwh_m2__R": {
+      "model": "rf",
+      "target": "cooling_total_kwh_m2",
+      "feature_set": "R",
+      "objective": "grouped_cv_rmse_all_stations",
+      "best_value": 10.736607011187397,
+      "best_trial": 22,
+      "n_trials": 60,
+      "params": {
+        "n_estimators": 500,
+        "max_features": 0.725506725850878,
+        "min_samples_leaf": 2,
+        "max_depth": 30,
+        "max_samples": 0.980400614245127,
+        "n_jobs": -1,
+        "random_state": 42
+      },
+      "searched": {
+        "max_features": 0.725506725850878,
+        "min_samples_leaf": 2,
+        "max_depth": 30,
+        "max_samples": 0.980400614245127
+      },
+      "scores": {
+        "rmse__cooling_total_kwh_m2": 10.736607011187397,
+        "skill__cooling_total_kwh_m2": 0.7738260601534901
+      },
+      "dev": false
+    },
+    "rf__eui_kwh_m2__R": {
+      "model": "rf",
+      "target": "eui_kwh_m2",
+      "feature_set": "R",
+      "objective": "grouped_cv_rmse_all_stations",
+      "best_value": 10.522192742511539,
+      "best_trial": 32,
+      "n_trials": 60,
+      "params": {
+        "n_estimators": 500,
+        "max_features": 0.753117206926731,
+        "min_samples_leaf": 1,
+        "max_depth": null,
+        "max_samples": 0.9704018260862455,
+        "n_jobs": -1,
+        "random_state": 42
+      },
+      "searched": {
+        "max_features": 0.753117206926731,
+        "min_samples_leaf": 1,
+        "max_depth": null,
+        "max_samples": 0.9704018260862455
+      },
+      "scores": {
+        "rmse__eui_kwh_m2": 10.522192742511539,
+        "skill__eui_kwh_m2": 0.7727930993285426
+      },
+      "dev": false
+    },
+    "rf__peak_cooling_w_m2__R": {
+      "model": "rf",
+      "target": "peak_cooling_w_m2",
+      "feature_set": "R",
+      "objective": "grouped_cv_rmse_all_stations",
+      "best_value": 7.120413728035973,
+      "best_trial": 25,
+      "n_trials": 60,
+      "params": {
+        "n_estimators": 500,
+        "max_features": 0.8543577050433722,
+        "min_samples_leaf": 1,
+        "max_depth": 30,
+        "max_samples": 0.9717506599019026,
+        "n_jobs": -1,
+        "random_state": 42
+      },
+      "searched": {
+        "max_features": 0.8543577050433722,
+        "min_samples_leaf": 1,
+        "max_depth": 30,
+        "max_samples": 0.9717506599019026
+      },
+      "scores": {
+        "rmse__peak_cooling_w_m2": 7.120413728035973,
+        "skill__peak_cooling_w_m2": 0.8040636239487567
+      },
+      "dev": false
+    },
+    "mlp__all__R": {
+      "model": "mlp",
+      "target": "all",
+      "feature_set": "R",
+      "objective": "mean_primary_rmse_over_sd",
+      "best_value": 0.06815643607755623,
+      "best_trial": 18,
+      "n_trials": 30,
+      "params": {
+        "n_layers": 2,
+        "width": 64,
+        "dropout": 0.005495443680048815,
+        "lr": 0.00048762346828443365,
+        "weight_decay": 5.4450403579863005e-05,
+        "batch_size": 64
+      },
+      "searched": {
+        "n_layers": 2,
+        "width": 64,
+        "dropout": 0.005495443680048815,
+        "lr": 0.00048762346828443365,
+        "weight_decay": 5.4450403579863005e-05,
+        "batch_size": 64
+      },
+      "scores": {
+        "rmse__cooling_total_kwh_m2": 2.281458424683364,
+        "rmse__eui_kwh_m2": 2.296483615388296,
+        "rmse__lighting_kwh_m2": 0.16009894550891224,
+        "rmse__peak_cooling_w_m2": 2.077588656978437,
+        "rmse__zone_cooling_core_kwh_m2": 1.973882968119377,
+        "rmse__zone_cooling_east_kwh_m2": 4.99403531517285,
+        "rmse__zone_cooling_north_kwh_m2": 4.2532804218035976,
+        "rmse__zone_cooling_south_kwh_m2": 4.054407069109806,
+        "rmse__zone_cooling_west_kwh_m2": 4.66509004064363,
+        "skill__cooling_total_kwh_m2": 0.9897874647831834,
+        "skill__eui_kwh_m2": 0.9891772976535075,
+        "skill__lighting_kwh_m2": 0.9826237978355112,
+        "skill__peak_cooling_w_m2": 0.9833189361530551,
+        "skill__zone_cooling_core_kwh_m2": 0.988591687352297,
+        "skill__zone_cooling_east_kwh_m2": 0.9882445167489873,
+        "skill__zone_cooling_north_kwh_m2": 0.9905872001699142,
+        "skill__zone_cooling_south_kwh_m2": 0.9887053887327328,
+        "skill__zone_cooling_west_kwh_m2": 0.9883349256097137
+      },
+      "dev": false
+    }
+  },
+  "updated_utc": "2026-12-16T07:54:36.532193+00:00",
+  "dataset_sha256_training": "b957100c7494fca6d9c2e78a268536b02906732dc3ed7998c2048413ee71c71e"
+}
