@@ -1,12 +1,14 @@
 """
-test_uncertainty.py - checks for surrogate/uncertainty.py (Sub-task 3.5 step 1).
+test_uncertainty.py - checks for surrogate/uncertainty.py (3T.5; Study 1 version at tag study1-final).
 
-Key checks: the finite-sample conformal quantile; ~90 % coverage on synthetic data for plain and
-normalised conformal, and that normalised intervals adapt to difficulty where plain ones do not;
-cross-fitting and the nested evaluation never score a row with a calibration that saw it; lower-bound
-clipping and the GPR mappings; the G2 / G5 selection rules; the design-space check against
-design_space.yaml and the training data; climate distances identical to climate_gen; D_max; levels;
-the London guard; persistence round trip.
+Key checks: the finite-sample conformal quantile; ~90 % coverage on exchangeable synthetic data for both
+forms; the relative form's scaling and its yhat > 0 guard; clipping at 0; the nested evaluation never
+calibrates a group on itself; the pre-registered form rule (3T5-D3) incl. ties; persistence round trips and
+the deployed-range helper with mixed range types; the design bounds against design_space.yaml and the
+training data; the three climate levels (training stations incl. Nuwara Eliya, held-out stations, new sites
+colder than Diyatalawa) and the climate box; the R1 reproduction check; a small network fit is
+deterministic; the deployed-model config and the saved 3T.3 predictions it reads. Training split only
+(the held-out stations' 4 climate inputs are the only holdout columns read).
 
 Run:  ./venv/bin/python surrogate/tests/test_uncertainty.py   (or all suites: surrogate/run_tests.py)
 """
@@ -18,36 +20,39 @@ import sys
 import numpy as np
 import pandas as pd
 
-from surrogate import climate_indices as CI
-from surrogate import features as FE
+from surrogate import cv, features as FE, models
 from surrogate import uncertainty as U
+from surrogate.config import CONFIG, EXTRAPOLATION_STATIONS
+from surrogate.paths import OUT
 
 _CACHE: dict = {}
 
 
-def _checker() -> U.DomainChecker:
+def _df() -> pd.DataFrame:
+    if "df" not in _CACHE:
+        _CACHE["df"], _ = cv.load_training()
+    return _CACHE["df"]
+
+
+def _dom() -> U.DomainChecker:
     if "dom" not in _CACHE:
-        _CACHE["dom"] = U.DomainChecker.from_training()
+        _CACHE["dom"] = U.DomainChecker.from_frame(_df())
     return _CACHE["dom"]
 
 
-def _synthetic(n, rng, n_groups=200):
-    """y = f(x) + noise with SD 0.05 + x1 (heteroscedastic); yhat = f(x) (an unbiased model)."""
-    X = pd.DataFrame({"x1": rng.uniform(0, 1, n), "x2": rng.uniform(0, 1, n)})
-    f = 3 * X["x2"].to_numpy() + 1
-    y = f + rng.normal(0, 0.05 + X["x1"].to_numpy(), n)
-    return X, f, y, rng.integers(0, n_groups, n).astype(str)
+def _design(n=1) -> pd.DataFrame:
+    return pd.DataFrame([_df()[FE.DESIGN_INPUTS].iloc[0]] * n).reset_index(drop=True)
 
 
-# ----------------------------------------------------------------------------
+# ── ranges ──────────────────────────────────────────────────────────────────────────────────
 
 def check_quantile_index():
-    s = np.arange(1, 20, dtype=float)                    # n = 19 -> k = ceil(20 * 0.9) = 18
+    s = np.arange(1, 20, dtype=float)                       # n = 19 -> k = ceil(20 * 0.9) = 18
     assert U.conformal_quantile(s, 0.9) == 18.0
-    assert U.conformal_quantile(np.arange(1, 10.0), 0.9) == 9.0      # n = 9 -> k = 9 = n
-    assert U.conformal_quantile(np.arange(1, 9.0), 0.9) == float("inf")   # n = 8 -> k = 9 > n
-    assert U.conformal_quantile(s[::-1], 0.5) == 10.0    # order of input irrelevant
-    for bad in ([], [1.0, np.nan]):
+    assert U.conformal_quantile(np.arange(1, 10.0), 0.9) == 9.0          # n = 9 -> k = 9 = n
+    assert U.conformal_quantile(np.arange(1, 9.0), 0.9) == float("inf")  # n = 8 -> k = 9 > n
+    assert U.conformal_quantile(s[::-1], 0.5) == 10.0       # input order irrelevant
+    for bad in ([], [1.0, np.nan], [1.0, np.inf]):
         try:
             U.conformal_quantile(bad, 0.9)
         except ValueError:
@@ -56,295 +61,251 @@ def check_quantile_index():
             raise AssertionError(f"accepted {bad}")
 
 
-def check_plain_coverage_exchangeable():
-    """Split conformal: mean coverage >= 0.90 and close to it (n = 99 -> exact 0.90)."""
+def check_coverage_exchangeable_both_forms():
+    """Split conformal with n = 99: P(cover) = 0.90 exactly for exchangeable scores (both forms)."""
     rng = np.random.default_rng(0)
-    covs = []
-    for _ in range(400):
-        r_cal = rng.standard_t(4, 99)
-        r_new = rng.standard_t(4, 200)
-        conf = U.Conformal(scale="none", lower=None).fit(None, np.zeros(99), r_cal)
-        lo, hi = conf.interval(None, np.zeros(200))
-        covs.append(np.mean((r_new >= lo) & (r_new <= hi)))
-    m = float(np.mean(covs))
-    assert 0.89 <= m <= 0.915, m
+    trials, n = 4000, 99
+    for form in ("absolute", "relative"):
+        yhat = rng.uniform(50, 150, (trials, n + 1))
+        noise = rng.normal(0, 1, (trials, n + 1)) * (5.0 if form == "absolute" else 0.05 * yhat)
+        y = yhat + noise
+        hits = 0
+        for i in range(trials):
+            m = U.Conformal(form).fit(y[i, :n], yhat[i, :n])
+            lo, hi = m.interval(yhat[i, n:])
+            hits += int(lo[0] <= y[i, n] <= hi[0])
+        cov = hits / trials
+        assert 0.885 <= cov <= 0.915, (form, cov)
 
 
-def check_normalised_coverage_adapts():
-    rng = np.random.default_rng(1)
-    Xc, fc, yc, gc = _synthetic(3000, rng)
-    Xt, ft, yt, _ = _synthetic(6000, rng)
-    norm = U.Conformal(scale="lgbm", lower=None).fit(Xc, fc, yc, groups=gc)
-    plain = U.Conformal(scale="none", lower=None).fit(Xc, fc, yc)
-    hard = Xt["x1"].to_numpy() > 0.5
-    res = {}
-    for name, c in (("norm", norm), ("plain", plain)):
-        lo, hi = c.interval(Xt, ft)
-        inside = (yt >= lo) & (yt <= hi)
-        res[name] = (inside.mean(), inside[~hard].mean(), inside[hard].mean(), float(np.mean(hi - lo)))
-    n_all, n_easy, n_hard, n_w = res["norm"]
-    p_all, p_easy, p_hard, p_w = res["plain"]
-    assert 0.88 <= n_all <= 0.92 and 0.88 <= p_all <= 0.92, (res)
-    assert 0.85 <= n_easy <= 0.95 and 0.85 <= n_hard <= 0.95, res          # adapts
-    assert p_easy > 0.95 and p_hard < 0.85, res                             # plain does not
-    assert n_w < p_w, res                                                    # and is narrower
-
-
-def check_inner_splits_partition():
-    many = np.repeat([f"d{i}" for i in range(50)], 4)
-    few = np.repeat([f"c{i}" for i in range(9)], 30)
-    for g, n_splits in ((many, U.INNER_SPLITS), (few, 9)):
-        sp = U.inner_splits(g)
-        assert len(sp) == n_splits
-        scored = np.concatenate([te for _, te in sp])
-        assert len(scored) == len(g) and len(np.unique(scored)) == len(g)   # each row scored once
-        for tr, te in sp:
-            assert not set(g[tr]) & set(g[te])
+def check_relative_form_scales_and_guards():
+    m = U.Conformal("relative").fit([110.0, 90.0, 105.0, 95.0, 100.0] * 20, [100.0] * 100)
+    lo, hi = m.interval([100.0, 200.0])
+    assert np.isclose(hi[1] - lo[1], 2 * (hi[0] - lo[0])), "relative width must scale with the prediction"
+    a = U.Conformal("absolute").fit([110.0, 90.0] * 50, [100.0] * 100)
+    lo, hi = a.interval([100.0, 200.0])
+    assert np.isclose(hi[1] - lo[1], hi[0] - lo[0]), "absolute width must be constant"
     try:
-        U.inner_splits(np.array(["a"] * 5))
+        U.Conformal("relative").fit([1.0, 2.0], [1.0, 0.0])
     except ValueError:
         pass
     else:
-        raise AssertionError("one group accepted")
-
-
-def _oof_frames(rng):
-    """Small OOF frames shaped like the saved files: 60 designs x 4 climates; grouped folds by design."""
-    designs = [f"A{i:03d}" for i in range(60)]
-    climates = ["atlanta", "chicago", "denver", "miami"]
-    fold_of = {d: str(i % 5) for i, d in enumerate(designs)}
-    rows = [{"run_id": f"main_{d}_{c}", "design_id": d, "climate_key": c} for d in designs for c in climates]
-    base = pd.DataFrame(rows)
-    X = pd.DataFrame({"x1": rng.uniform(0, 1, len(base)), "x2": rng.uniform(0, 1, len(base))},
-                     index=base["run_id"])
-    y = 2 + X["x2"].to_numpy() + rng.normal(0, 0.1 + X["x1"].to_numpy())
-    g = base.assign(fold=base["design_id"].map(fold_of), y=y, yhat=2 + X["x2"].to_numpy())
-    loco = base.assign(fold=base["climate_key"], y=y,
-                       yhat=2 + X["x2"].to_numpy() + base["climate_key"].map(
-                           {"atlanta": 0.3, "chicago": -0.2, "denver": 0.1, "miami": -0.4}).to_numpy())
-    return g, loco, X
-
-
-def check_nested_never_calibrates_on_scored_rows():
-    rng = np.random.default_rng(2)
-    g, loco, X = _oof_frames(rng)
-    small = dict(U.SCALE_PARAMS, n_estimators=20, min_child_samples=5)
-    old = U.SCALE_PARAMS.copy()
-    U.SCALE_PARAMS.update(small)
+        raise AssertionError("relative form accepted yhat <= 0")
     try:
-        cases = (("standard grouped", g, g, "fold", "design_id"),
-                 ("new-site LOCO", loco, loco, "climate_key", "climate_key"),
-                 ("standard in LOCO", g, loco, "climate_key", "design_id"))
-        for name, cal, test, outer, inner in cases:
-            for scale in ("lgbm", "none"):
-                iv = U.nested_intervals(cal, test, X, outer=outer, inner_group=inner, scale=scale)
-                assert len(iv) == len(test) and set(iv["run_id"]) == set(test["run_id"]), name
-                for v, part in iv.groupby(outer if outer in iv else "fold"):
-                    expected = int((cal[outer].astype(str) != str(v)).sum())
-                    assert (part["n_cal"] == expected).all(), (name, v)
-                    if outer == "fold":   # grouped: calibration designs disjoint from the scored designs
-                        cal_designs = set(cal.loc[cal["fold"] != v, "design_id"])
-                        assert not cal_designs & set(part["design_id"]), name
-                assert (iv["lo_90"] <= iv["hi_90"]).all() and (iv["lo_90"] >= 0).all()
-                assert (iv["hi_95"] - iv["lo_95"] >= iv["hi_90"] - iv["lo_90"] - 1e-12).all()
-        # a deliberate leak (a scored row also in the calibration under another outer value) is refused
-        leak = pd.concat([g, g.iloc[[0]].assign(fold="9")], ignore_index=True)
-        try:
-            U.nested_intervals(leak.drop_duplicates("run_id", keep="last"), g, X, outer="fold",
-                               inner_group="design_id", scale="none")
-        except AssertionError:
-            pass
-        else:
-            raise AssertionError("leaking calibration row accepted")
-    finally:
-        U.SCALE_PARAMS.clear()
-        U.SCALE_PARAMS.update(old)
+        U.Conformal("other")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("accepted an unknown form")
 
 
-def check_clipping_and_gpr_mappings():
-    conf = U.Conformal(scale="none").fit(None, np.zeros(19), np.arange(1, 20.0))
-    lo, hi = conf.interval(None, np.array([0.5, 30.0]))
-    assert lo[0] == 0.0 and lo[1] == 30.0 - 18.0 and hi[0] == 18.5          # clipped at 0
-    mu, sd = np.array([np.log1p(10.0), np.log1p(0.2)]), np.array([0.1, 0.5])
-    lo, hi = U.gpr_native_interval(mu, sd, 0.90)
-    z = 1.6448536269514722
-    assert np.allclose(hi, np.expm1(mu + z * sd)) and np.allclose(lo, np.maximum(np.expm1(mu - z * sd), 0))
-    h = 1e-6                                                                # delta method = derivative
-    num = (np.expm1(mu + h) - np.expm1(mu - h)) / (2 * h) * sd
-    assert np.allclose(U.gpr_sigma_original(mu, sd), num, rtol=1e-6)
-    given = U.Conformal(scale="given").fit(None, np.zeros(19), np.arange(1, 20.0), sigma=np.full(19, 2.0))
-    assert given.quantile() == 9.0
-    lo, hi = given.interval(None, np.array([20.0]), sigma=np.array([1.0]))
-    assert lo[0] == 11.0 and hi[0] == 29.0
-    for bad in (np.zeros(19), np.full(18, 1.0)):
-        try:
-            U.Conformal(scale="given").fit(None, np.zeros(19), np.ones(19), sigma=bad)
-        except ValueError:
-            pass
-        else:
-            raise AssertionError("bad sigma accepted")
+def check_lower_end_clipped_at_zero():
+    m = U.Conformal("absolute").fit([0.0, 20.0] * 50, [10.0] * 100)      # q = 10
+    lo, hi = m.interval([3.0, 50.0])
+    assert lo[0] == 0.0 and hi[0] == 13.0 and lo[1] == 40.0, (lo, hi)
 
 
-def _pc(covs):
-    return pd.DataFrame({"climate_key": [f"c{i}" for i in range(len(covs))], "coverage_90": covs})
+def check_nested_never_calibrates_on_itself():
+    """Group 'b' has huge errors: its own range must not see them, and each group's q equals the quantile
+    of the OTHER groups' scores computed independently."""
+    rng = np.random.default_rng(1)
+    rows = []
+    for g, sd in (("a", 1.0), ("b", 50.0), ("c", 2.0), ("d", 1.5)):
+        yhat = rng.uniform(50, 100, 200)
+        rows.append(pd.DataFrame({"climate_key": g, "fold": g, "yhat": yhat, "y": yhat + rng.normal(0, sd, 200)}))
+    f = pd.concat(rows, ignore_index=True)
+    for form in U.FORMS:
+        iv = U.nested_intervals(f, "climate_key", form)
+        for g in "abcd":
+            other = f[f.climate_key != g]
+            q = U.conformal_quantile(U.error_scores(other.y, other.yhat, form))
+            sub = iv[iv.climate_key == g]
+            assert np.allclose(sub["q"], q) and (sub["calib_excluded"] == g).all() and (sub["calib_n"] == 600).all()
+        assert iv.loc[iv.climate_key == "b", "covered"].mean() < 0.5, "b's errors leaked into its own range"
+    t = U.transfer_intervals(f[f.climate_key != "d"], f[f.climate_key == "d"], "climate_key", "absolute")
+    assert (t["calib_n"] == 600).all()
 
 
-def check_selection_rules():
-    assert U.choose_scale(_pc([0.9, 0.9, 0.8]), _pc([0.9, 0.8, 0.8])) == "lgbm"     # 1 vs 2 outside
-    assert U.choose_scale(_pc([0.9, 0.9, 0.9]), _pc([0.9, 0.9, 0.9])) == "lgbm"     # tie -> normalised
-    assert U.choose_scale(_pc([0.8, 0.97, 0.9]), _pc([0.9, 0.9, 0.84])) == "none"   # 2 vs 1
-    conf = pd.DataFrame({"mean_width_90": [10.0]})
-    assert U.choose_heating(conf, pd.DataFrame({"mean_width_90": [8.9]}), _pc([0.9] * 7)) == "given"
-    assert U.choose_heating(conf, pd.DataFrame({"mean_width_90": [9.1]}), _pc([0.9] * 7)) == "conformal"
-    assert U.choose_heating(conf, pd.DataFrame({"mean_width_90": [5.0]}), _pc([0.9] * 6 + [0.84])) == "conformal"
+def check_form_rule():
+    def s(n_out, w):
+        return {"n_stations_outside_band": n_out, "median_width": w}
+    assert U.choose_form({"absolute": s(2, 5.0), "relative": s(1, 9.0)})[0] == "relative"
+    assert U.choose_form({"absolute": s(1, 9.0), "relative": s(2, 5.0)})[0] == "absolute"
+    f, why = U.choose_form({"absolute": s(1, 6.0), "relative": s(1, 5.0)})
+    assert f == "relative" and "width" in why
+    f, why = U.choose_form({"absolute": s(1, 5.0), "relative": s(1, 5.0)})
+    assert f == "absolute" and "tie" in why
+    try:
+        U.choose_form({"absolute": s(1, 5.0)})
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("accepted a missing form")
 
 
-def check_design_bounds_and_training_rows():
+def check_coverage_band_flags():
+    iv = pd.DataFrame({"climate_key": ["x"] * 10 + ["y"] * 10 + ["z"] * 10,
+                       "covered": [True] * 9 + [False] + [True] * 10 + [True] * 8 + [False] * 2,
+                       "width": 1.0, "rel_width_pct": 1.0, "y": 10.0, "yhat": 10.0})
+    ps = U.coverage_by_station(iv).set_index("climate_key")
+    assert not ps.at["x", "outside_band"] and ps.at["y", "outside_band"] and ps.at["z", "outside_band"]
+    assert U.overall(iv, ps.reset_index())["n_stations_outside_band"] == 2
+
+
+def check_persistence_and_deployed_ranges():
+    a = U.Conformal("absolute").fit([1.0, 3.0] * 50, [2.0] * 100)
+    r = U.Conformal("relative").fit([90.0, 110.0] * 50, [100.0] * 100)
+    assert U.Conformal.from_dict(a.to_dict()) == a and U.Conformal.from_dict(r.to_dict()) == r
+    R = U.DeployedRanges({"eui_kwh_m2": {"standard": a, "new_site": r}})
+    preds = pd.DataFrame({"eui_kwh_m2": [100.0, 100.0]}, index=[7, 8])
+    out = R.ranges(preds, pd.Series(["standard", "new_site"]))
+    assert list(out.index) == [7, 8]
+    assert np.allclose(out["eui_kwh_m2_lo"], [99.0, 90.0]) and np.allclose(out["eui_kwh_m2_hi"], [101.0, 110.0])
+    assert np.allclose(R.ranges(preds, "standard")["eui_kwh_m2_width"], 2.0)
+    try:
+        R.ranges(preds, "training")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("accepted an unknown range type")
+
+
+# ── applicability check ─────────────────────────────────────────────────────────────────────
+
+def check_design_bounds_and_training_designs():
     b = U.design_bounds()
-    assert list(b.index) == FE.DESIGN_INPUTS and len(b) == 21
-    assert b.loc["floor_area", "min"] == 1500 and b.loc["floor_area", "max"] == 10000
-    assert b.loc["n_floors", "integer"] and b.loc["wwr_north", "tol"] == 0.00005
-    dom = _checker()
-    lo = pd.DataFrame([b["min"].to_dict()])
-    hi = pd.DataFrame([b["max"].to_dict()])
-    assert (dom.design_violations(pd.concat([lo, hi], ignore_index=True)) == "").all()   # corners pass
-    for c in ("floor_area", "glazing_shgc", "orientation"):
-        step = 2 * b.loc[c, "tol"]
-        for D in (lo.assign(**{c: b.loc[c, "min"] - step}), hi.assign(**{c: b.loc[c, "max"] + step})):
-            assert dom.design_violations(D).iloc[0] == c, c
-    assert dom.design_violations(lo.assign(n_floors=2.5)).iloc[0] == "n_floors"
-    two = dom.design_violations(lo.assign(wwr_east=0.9, sidefin_depth=-0.1)).iloc[0]
-    assert two == "wwr_east,sidefin_depth", two
+    assert list(b.index) == FE.DESIGN_INPUTS and len(b) == 23
+    assert b.at["n_floors", "integer"] and b.at["n_floors", "min"] == 1 and b.at["n_floors", "max"] == 5
+    assert b.at["roof_u_value", "max"] == 4.15 and b.at["aspect_ratio", "max"] == 4.0
+    assert (_dom().design_violations(_df()[FE.DESIGN_INPUTS]) == "").all(), "a training design is outside"
+    D = _design(4)
+    D.loc[0, "floor_area"] = 499.0
+    D.loc[1, "n_floors"] = 2.5
+    D.loc[2, "wwr_west"] = np.nan
+    v = _dom().design_violations(D)
+    assert v[0] == "floor_area" and v[1] == "n_floors" and v[2] == "wwr_west" and v[3] == "", list(v)
+    D.loc[3, "floor_area"] = 5000.04                         # inside half the last decimal (0.05)
+    assert _dom().design_violations(D)[3] == ""
     try:
-        dom.require_in_domain(lo.assign(wwr_east=0.9))
+        _dom().require_in_domain(D)
     except U.DomainError:
         pass
     else:
-        raise AssertionError("out-of-domain design accepted by strict mode")
-    from surrogate import cv
-    df, _ = cv.load_training()
-    assert (dom.design_violations(df) == "").all()        # every training design is inside
-    dom.require_in_domain(df)
+        raise AssertionError("strict mode accepted designs outside the space")
 
 
-def check_climate_distances_levels_and_guard():
-    from surrogate import climate_gen as CG
-    dom = _checker()
-    mine, ref = dom.training_distances(), CG.climate_distances()
-    assert list(mine.index) == list(ref.index)
-    assert np.allclose(mine["distance_to_nearest"], ref["distance_to_nearest"], rtol=0, atol=1e-12)
-    assert (mine["nearest_climate"] == ref["nearest_climate"]).all()
-    assert abs(dom.d_max - 3.56) < 0.005 and mine["distance_to_nearest"].idxmax() == "phoenix", dom.d_max
-    from surrogate import cv
-    df, _ = cv.load_training()
-    flags = dom.check(df.iloc[::50], climate=CI.add_indices(df.iloc[::50])[U.CLIMATE_COLUMNS])
-    assert (flags["climate_level"] == "training").all() and flags["design_in_domain"].all()
-    assert (flags["nearest_climate"] == df.iloc[::50]["climate_key"].to_numpy()).all()
-    mid = (dom.climates.loc["chicago"] + dom.climates.loc["minneapolis"]) / 2   # between two neighbours
-    design = df.iloc[[0]][FE.DESIGN_INPUTS]
-    f = dom.check(design, climate=mid).iloc[0]
-    assert f["climate_level"] == "new" and 0 < f["climate_distance"] <= dom.d_max, f
-    far = mid.copy()
-    far["latitude"] = 80.0                                                        # beyond the training range
-    f = dom.check(design, climate=far).iloc[0]
-    assert f["climate_level"] == "extrapolation" and f["climate_out_of_range"] == "latitude", f
-    hot = mid.copy()
-    hot["occ_cool_dh"] = dom.climates["occ_cool_dh"].max() * 1.5                  # index out of range only
-    f = dom.check(design, climate=hot).iloc[0]
-    assert f["climate_level"] == "extrapolation" and f["climate_out_of_range"] == "occ_cool_dh", f
-    london = dom.holdout_keys[0]
-    try:
-        dom.check(design, climate=mid, climate_key=london)
-    except CI.HoldoutClimateError:
-        pass
-    else:
-        raise AssertionError("holdout climate accepted")
-    dom.check(design, climate=mid, climate_key=london, allow_holdout=True)
+def check_climate_box_is_the_9_interpolation_stations():
+    dom = _dom()
+    assert set(dom.box_stations) == set(dom.stations.index) - set(EXTRAPOLATION_STATIONS)
+    assert len(dom.box_stations) == 9 and "nuwara_eliya" not in dom.box_stations
+    box = dom.box
+    assert box.at["ac_enth_excess", "min_station"] == "diyatalawa"
+    assert box.at["ac_cool_dh25", "min_station"] == "diyatalawa"
+    ne = dom.stations.loc["nuwara_eliya"]
+    assert ne["ac_enth_excess"] < box.at["ac_enth_excess", "min"] and ne["ac_cool_dh25"] < box.at["ac_cool_dh25", "min"]
+
+
+def check_climate_levels():
+    dom = _dom()
+    st = dom.stations
+    # every training station (Nuwara Eliya included) -> training, standard range
+    chk = dom.check(_design(len(st)), st.reset_index(drop=True))
+    assert (chk["climate_level"] == "training").all() and (chk["range_type"] == "standard").all()
+    assert list(chk["training_station"]) == list(st.index) and not chk["warning"].any()
+    # held-out stations -> new_site (their 4 climate inputs only)
+    h = U.heldout_station_climates()
+    assert sorted(h.index) == ["badulla", "kurunegala", "mannar"], list(h.index)
+    chk = dom.check(_design(len(h)), h.reset_index(drop=True))
+    assert (chk["climate_level"] == "new_site").all() and (chk["range_type"] == "new_site").all()
+    # new sites colder than Diyatalawa -> outside (between Diyatalawa and Nuwara Eliya, and colder than it)
+    dy, ne = st.loc["diyatalawa"], st.loc["nuwara_eliya"]
+    between = (dy + ne) / 2
+    colder = ne * 0.98
+    slightly_off_ne = ne * (1 + 1e-4)
+    C = pd.DataFrame([between, colder, slightly_off_ne]).reset_index(drop=True)
+    chk = dom.check(_design(3), C)
+    assert (chk["climate_level"] == "outside").all() and chk["warning"].all() and (chk["range_type"] == "new_site").all()
+    assert "ac_enth_excess" in chk["climate_outside"][0] and "ac_cool_dh25" in chk["climate_outside"][0]
+    # a single site given as a dict applies to every row
+    chk = dom.check(_design(2), dict(st.loc["colombo"]))
+    assert (chk["training_station"] == "colombo").all()
+
+
+def check_domain_round_trip():
+    dom = _dom()
     back = U.DomainChecker.from_dict(dom.to_dict())
-    assert back.bounds.equals(dom.bounds) and np.allclose(back.climates, dom.climates)
-    assert abs(back.d_max - dom.d_max) < 1e-12 and back.holdout_keys == dom.holdout_keys
+    C = pd.concat([dom.stations, U.heldout_station_climates()]).reset_index(drop=True)
+    a, b = dom.check(_design(len(C)), C), back.check(_design(len(C)), C)
+    pd.testing.assert_frame_equal(a, b)
 
 
-def check_config_block_equals_code_and_selection():
-    """uncertainty_3_5 appended after the frozen 3.4 file (byte-identical prefix); code reads it; the
-    picks equal the official 3.4 selection (primary + peak heating) and 3.3 selection (other secondary)."""
-    import hashlib
-    import json
-    from surrogate.config import ALL_TARGETS, CONFIG, CONFIG_PATH
-    from surrogate.paths import OUT
-    text = CONFIG_PATH.read_text(encoding="utf-8")
-    marker = "\n# ── Added 10 Nov 2026 (Sub-task 3.5"
-    assert text.count(marker) == 1
-    assert hashlib.md5(text[: text.index(marker)].encode("utf-8")).hexdigest() == "006848e0fc19c23d0281b904db8fabe5"
-    c = CONFIG["uncertainty_3_5"]
-    assert U.ALPHA == 0.10 and U.LEVELS == (0.5, 0.8, 0.9, 0.95) and U.LOWER_BOUND == 0.0
-    assert U.SCALE_PARAMS == {"n_estimators": 300, "num_leaves": 15, "learning_rate": 0.05, "min_child_samples": 40,
-                              "random_state": 42, "n_jobs": 1, "deterministic": True, "force_col_wise": True,
-                              "verbose": -1}
-    assert U.EPS_FRACTION == 0.01 and U.INNER_SPLITS == 5 and U.LOGO_MAX_GROUPS == 12 and U.INNER_SEED == 42
-    assert U.COVERAGE_BAND == (0.85, 0.95) and U.HYBRID_MIN_WIDTH_GAIN == 0.10 and U.TRAINING_DISTANCE_TOL == 1e-6
-    assert c["method"]["primary"] == "normalised" and c["domain"]["design"]["api_default"] == "strict"
-    assert list(U.PICKS) == ALL_TARGETS
-    s33 = json.loads((OUT / "benchmark" / "selection.json").read_text())["selection"]
-    s34 = json.loads((OUT / "climate_gen" / "selection.json").read_text())
-    assert s34["status"] == "final"
-    for t in ALL_TARGETS:
-        p = U.PICKS[t]
-        ref = s34["selection"].get(t) or {**s33[t], "form": "direct"}
-        assert (p["model"], p["feature_set"], p["form"]) == (ref["model"], ref["feature_set"], ref["form"]), t
-        assert p["source"] == ("climate_gen_grid" if t in s34["selection"] and p["feature_set"] == "C-G+I"
-                               else "benchmark_tuned" if t in s34["selection"] else "benchmark_secondary"), t
+# ── R1 and the deployed configuration ───────────────────────────────────────────────────────
+
+def check_reproduction_check():
+    new = pd.DataFrame({"run_id": [1, 2, 1, 2], "target": ["a", "a", "b", "b"], "yhat": [1.0, 2.0, 3.0, 4.0]})
+    assert all(v["ok"] for v in U.reproduction_check(new, new.copy(), ["a", "b"], 1e-6).values())
+    bad = new.copy()
+    bad.loc[0, "yhat"] = 1.001
+    r = U.reproduction_check(new, bad, ["a", "b"], 1e-6)
+    assert not r["a"]["ok"] and r["b"]["ok"]
+    r = U.reproduction_check(new, new.iloc[1:], ["a"], 1e-6)
+    assert not r["a"]["ok"] and "differ" in r["a"]["reason"]
 
 
-def check_gpr_sd_wrapper_changes_nothing():
-    """R2 wrapper: same predictions as the plain TargetForm(GPR, log1p); records mu/SD in log space."""
-    from surrogate import cv, models
-    df, _ = cv.load_training()
-    X = CI.feature_matrix(df)
-    rows = np.arange(0, 3000, 12)                         # 250 rows, 3 features: fast
-    sub, Xs = df.iloc[rows].reset_index(drop=True), X.iloc[rows].reset_index(drop=True)
-    params = dict(models.default_params("gpr"), top_k=3)
-    fac = models.make_form("gpr", params, "log1p")
-    folds = cv.grouped_folds(sub)[:2]
-    ref = cv.cross_val_predict(sub, Xs, [U.HEAT_T], fac, folds, "grouped")
-    store: list = []
-    got = cv.cross_val_predict(sub, Xs, [U.HEAT_T], lambda t: U._GPRWithSD(fac(t), store), folds, "grouped")
-    assert np.array_equal(ref["yhat"].to_numpy(), got["yhat"].to_numpy())
-    mu = np.concatenate([m for m, _ in store])
-    sd = np.concatenate([s for _, s in store])
-    assert len(mu) == len(got) and np.allclose(np.expm1(mu), got["yhat"], rtol=1e-12, atol=1e-12)
-    assert (sd > 0).all()
+def check_network_fit_is_deterministic():
+    """Same data, settings and seed -> identical predictions (the basis of the R1 reproduction check)."""
+    df = _df()
+    rows = df.groupby("climate_key").head(30).reset_index(drop=True)
+    X = FE.engineer(rows)[FE.feature_set("F-D")]
+    Y = rows[["cooling_total_kwh_m2", "eui_kwh_m2"]].to_numpy(float)
+    p = {"n_layers": 2, "width": 32, "max_epochs": 5, "patience": 3}
+    preds = []
+    for _ in range(2):
+        net = models.make_multi("mlp", p)()
+        net.fit(X, Y, groups=rows["design_id"].astype(str).to_numpy())
+        preds.append(net.predict(X))
+    assert np.array_equal(preds[0], preds[1]), "network fit is not deterministic"
 
 
-def check_pick_oof_frames():
-    """The saved out-of-fold rows of every final pick (grouped): one row per training run, grouped
-    folds 0-4 exactly as cv.grouped_folds, y equal to the dataset (LOCO MLP C-G comes from R1)."""
-    from surrogate import cv
-    from surrogate.config import ALL_TARGETS
-    df, _ = cv.load_training()
-    folds = {r: f.name for f in cv.grouped_folds(df) for r in df["run_id"].to_numpy()[f.test]}
-    y = df.set_index("run_id")
-    for t in ALL_TARGETS:
-        f = U.pick_oof(t, "grouped", dev=False)
-        assert len(f) == len(df) and set(f["run_id"]) == set(df["run_id"]), t
-        assert (f["fold"].to_numpy() == f["run_id"].map(folds).to_numpy()).all(), t
-        assert np.allclose(f["y"].to_numpy(), y.loc[f["run_id"], t].to_numpy(), rtol=0, atol=1e-6), t
-        if U.PICKS[t]["source"] == "climate_gen_grid":
-            g = U.pick_oof(t, "loco", dev=False)
-            assert len(g) == len(df) and (g["fold"] == g["climate_key"]).all(), t
+def check_deployed_config():
+    dep = CONFIG["uncertainty_3t5"]["deployed"]
+    assert list(dep) == ["cooling_total_kwh_m2", "eui_kwh_m2", "peak_cooling_w_m2", "lighting_kwh_m2"]
+    assert {v["model"] for v in dep.values()} == {"mlp", "xgb"}, "the tool uses exactly 2 model types"
+    assert dep["peak_cooling_w_m2"]["model"] == "xgb" and dep["lighting_kwh_m2"]["oof"] == "r1"
+    assert all(v["feature_set"] == "F-D" for v in dep.values())
+    assert not set(dep) & set(CONFIG["uncertainty_3t5"]["not_deployed"])
+    assert U.LEVEL == 0.90 and U.BAND == (0.85, 0.95) and U.FORMS == ("absolute", "relative")
 
 
-ALL_CHECKS = [check_config_block_equals_code_and_selection, check_gpr_sd_wrapper_changes_nothing,
-              check_pick_oof_frames, check_quantile_index, check_plain_coverage_exchangeable, check_normalised_coverage_adapts,
-              check_inner_splits_partition, check_nested_never_calibrates_on_scored_rows,
-              check_clipping_and_gpr_mappings, check_selection_rules, check_design_bounds_and_training_rows,
-              check_climate_distances_levels_and_guard]
+def check_saved_3t3_predictions_of_the_deployed_models():
+    """The official 3T.3 out-of-fold files hold every training row once for each benchmark-sourced target."""
+    if not (OUT / "benchmark" / "oof_selected_grouped.csv.gz").exists():
+        print("        (skipped: 3T.3 outputs not present)")
+        return
+    runs = set(_df()["run_id"])
+    for t, spec in U.DEPLOYED.items():
+        if spec["oof"] != "benchmark":
+            continue
+        for scheme in ("grouped", "loco"):
+            f = U.errors_frame(t, scheme, dev=False, runs=runs)
+            assert len(f) == len(runs) and f["run_id"].is_unique, (t, scheme, len(f))
+            if scheme == "loco":
+                assert (f["fold"] == f["climate_key"]).all(), "LOCO fold name must be the left-out station"
+
+
+ALL_CHECKS = [check_quantile_index, check_coverage_exchangeable_both_forms, check_relative_form_scales_and_guards,
+              check_lower_end_clipped_at_zero, check_nested_never_calibrates_on_itself, check_form_rule,
+              check_coverage_band_flags, check_persistence_and_deployed_ranges,
+              check_design_bounds_and_training_designs, check_climate_box_is_the_9_interpolation_stations,
+              check_climate_levels, check_domain_round_trip, check_reproduction_check,
+              check_network_fit_is_deterministic, check_deployed_config,
+              check_saved_3t3_predictions_of_the_deployed_models]
 
 
 def main():
     total = failed = 0
     print("=" * 72)
-    print("SURROGATE UNCERTAINTY AND APPLICABILITY DOMAIN (3.5) - CHECKS")
+    print("PREDICTION RANGES AND APPLICABILITY CHECK (3T.5) - CHECKS")
     print("=" * 72)
     for chk in ALL_CHECKS:
         total += 1

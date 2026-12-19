@@ -1,0 +1,97 @@
+{
+  "level": 0.9,
+  "lower_bound": 0.0,
+  "deployed": {
+    "cooling_total_kwh_m2": {
+      "model": "mlp",
+      "feature_set": "F-D",
+      "oof": "benchmark"
+    },
+    "eui_kwh_m2": {
+      "model": "mlp",
+      "feature_set": "F-D",
+      "oof": "benchmark"
+    },
+    "peak_cooling_w_m2": {
+      "model": "xgb",
+      "feature_set": "F-D",
+      "oof": "benchmark"
+    },
+    "lighting_kwh_m2": {
+      "model": "mlp",
+      "feature_set": "F-D",
+      "oof": "r1"
+    }
+  },
+  "targets": {
+    "cooling_total_kwh_m2": {
+      "standard": {
+        "form": "absolute",
+        "level": 0.9,
+        "q": 2.7436101258432544,
+        "n": 4000
+      },
+      "new_site": {
+        "form": "absolute",
+        "level": 0.9,
+        "q": 7.76380730282753,
+        "n": 3600
+      }
+    },
+    "eui_kwh_m2": {
+      "standard": {
+        "form": "absolute",
+        "level": 0.9,
+        "q": 2.797424985271533,
+        "n": 4000
+      },
+      "new_site": {
+        "form": "absolute",
+        "level": 0.9,
+        "q": 7.598799167069473,
+        "n": 3600
+      }
+    },
+    "peak_cooling_w_m2": {
+      "standard": {
+        "form": "absolute",
+        "level": 0.9,
+        "q": 3.921657543945315,
+        "n": 4000
+      },
+      "new_site": {
+        "form": "absolute",
+        "level": 0.9,
+        "q": 6.9769221923828155,
+        "n": 3600
+      }
+    },
+    "lighting_kwh_m2": {
+      "standard": {
+        "form": "absolute",
+        "level": 0.9,
+        "q": 0.2358058790439692,
+        "n": 4000
+      },
+      "new_site": {
+        "form": "absolute",
+        "level": 0.9,
+        "q": 0.2084024713149244,
+        "n": 3600
+      }
+    }
+  },
+  "interpolation_stations": [
+    "batticaloa",
+    "colombo",
+    "diyatalawa",
+    "galle",
+    "hambantota",
+    "jaffna",
+    "kandy",
+    "ratnapura",
+    "trincomalee"
+  ],
+  "created_utc": "2026-12-19T10:51:36.985873+00:00",
+  "dev": false
+}

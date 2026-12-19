@@ -1,0 +1,536 @@
+{
+  "stages": {
+    "r1": {
+      "official": true,
+      "dev": false,
+      "created_utc": "2026-12-19T10:51:36.279936+00:00",
+      "dataset_sha256_training": "b957100c7494fca6d9c2e78a268536b02906732dc3ed7998c2048413ee71c71e",
+      "config_md5": "95098891fab154f9e30c1bb00c1c5b59",
+      "environment": {
+        "python": "3.13.9",
+        "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "numpy": "2.5.3",
+        "pandas": "3.0.6",
+        "scipy": "1.18.1",
+        "scikit-learn": "1.9.1",
+        "lightgbm": "4.7.0",
+        "xgboost": "3.4.1",
+        "optuna": "5.0.0",
+        "torch": "2.15.0",
+        "matplotlib": "3.11.2"
+      },
+      "params": {
+        "n_layers": 2,
+        "width": 512,
+        "dropout": 0.01625309698713524,
+        "lr": 0.00010833627657140526,
+        "weight_decay": 1.0247269510070245e-05,
+        "batch_size": 64
+      },
+      "feature_set": "F-D",
+      "n_inputs": 73,
+      "schemes": {
+        "grouped": {
+          "seconds": 99.1,
+          "rows": 36000,
+          "reproduction": {
+            "cooling_total_kwh_m2": {
+              "ok": true,
+              "max_rel_diff": 2.2204296164176224e-16,
+              "n": 4000
+            },
+            "eui_kwh_m2": {
+              "ok": true,
+              "max_rel_diff": 2.163434631876058e-16,
+              "n": 4000
+            }
+          },
+          "lighting_design_skill": 0.9831727635375619
+        },
+        "loco": {
+          "seconds": 187.8,
+          "rows": 36000,
+          "reproduction": {
+            "cooling_total_kwh_m2": {
+              "ok": true,
+              "max_rel_diff": 2.201084205666258e-16,
+              "n": 4000
+            },
+            "eui_kwh_m2": {
+              "ok": true,
+              "max_rel_diff": 2.217018902685915e-16,
+              "n": 4000
+            }
+          },
+          "lighting_station_bias_pct": {
+            "batticaloa": -0.29878273400209804,
+            "colombo": -0.042532564259026656,
+            "diyatalawa": 0.17755766665262393,
+            "galle": 0.23167573489148513,
+            "hambantota": -0.1535520335695379,
+            "jaffna": 0.04152825366912456,
+            "kandy": 0.022843536006092152,
+            "nuwara_eliya": -0.16287754334377266,
+            "ratnapura": 0.5264434508166002,
+            "trincomalee": 0.1239770966186214
+          }
+        }
+      }
+    },
+    "calibrate": {
+      "official": true,
+      "dev": false,
+      "created_utc": "2026-12-19T10:51:36.986160+00:00",
+      "dataset_sha256_training": "b957100c7494fca6d9c2e78a268536b02906732dc3ed7998c2048413ee71c71e",
+      "config_md5": "95098891fab154f9e30c1bb00c1c5b59",
+      "environment": {
+        "python": "3.13.9",
+        "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "numpy": "2.5.3",
+        "pandas": "3.0.6",
+        "scipy": "1.18.1",
+        "scikit-learn": "1.9.1",
+        "lightgbm": "4.7.0",
+        "xgboost": "3.4.1",
+        "optuna": "5.0.0",
+        "torch": "2.15.0",
+        "matplotlib": "3.11.2"
+      },
+      "choice": {
+        "cooling_total_kwh_m2": {
+          "standard": {
+            "form": "absolute",
+            "reason": "fewer stations outside the coverage band",
+            "candidates": {
+              "absolute": {
+                "n": 4000,
+                "coverage": 0.89975,
+                "median_width": 5.4872202516864945,
+                "median_rel_width_pct": 4.1895147315955725,
+                "n_stations": 10,
+                "n_stations_outside_band": 1,
+                "stations_outside_band": "nuwara_eliya"
+              },
+              "relative": {
+                "n": 4000,
+                "coverage": 0.8995,
+                "median_width": 7.139466092027035,
+                "median_rel_width_pct": 5.370727252565962,
+                "n_stations": 10,
+                "n_stations_outside_band": 9,
+                "stations_outside_band": "batticaloa,colombo,diyatalawa,galle,hambantota,jaffna,nuwara_eliya,ratnapura,trincomalee"
+              }
+            }
+          },
+          "new_site": {
+            "form": "absolute",
+            "reason": "fewer stations outside the coverage band",
+            "candidates": {
+              "absolute": {
+                "n": 3600,
+                "coverage": 0.8677777777777778,
+                "median_width": 16.037652478812845,
+                "median_rel_width_pct": 11.697588305844715,
+                "n_stations": 9,
+                "n_stations_outside_band": 8,
+                "stations_outside_band": "batticaloa,colombo,diyatalawa,galle,hambantota,kandy,ratnapura,trincomalee"
+              },
+              "relative": {
+                "n": 3600,
+                "coverage": 0.8886111111111111,
+                "median_width": 26.839402265001645,
+                "median_rel_width_pct": 19.875822228789936,
+                "n_stations": 9,
+                "n_stations_outside_band": 9,
+                "stations_outside_band": "batticaloa,colombo,diyatalawa,galle,hambantota,jaffna,kandy,ratnapura,trincomalee"
+              }
+            }
+          }
+        },
+        "eui_kwh_m2": {
+          "standard": {
+            "form": "absolute",
+            "reason": "fewer stations outside the coverage band",
+            "candidates": {
+              "absolute": {
+                "n": 4000,
+                "coverage": 0.9,
+                "median_width": 5.597250956338172,
+                "median_rel_width_pct": 3.2043013035650363,
+                "n_stations": 10,
+                "n_stations_outside_band": 1,
+                "stations_outside_band": "nuwara_eliya"
+              },
+              "relative": {
+                "n": 4000,
+                "coverage": 0.8995,
+                "median_width": 6.261266842924442,
+                "median_rel_width_pct": 3.571815094012684,
+                "n_stations": 10,
+                "n_stations_outside_band": 6,
+                "stations_outside_band": "colombo,diyatalawa,galle,hambantota,nuwara_eliya,trincomalee"
+              }
+            }
+          },
+          "new_site": {
+            "form": "absolute",
+            "reason": "same stations outside the band; smaller median width",
+            "candidates": {
+              "absolute": {
+                "n": 3600,
+                "coverage": 0.8694444444444445,
+                "median_width": 15.867278090037303,
+                "median_rel_width_pct": 8.753147556950879,
+                "n_stations": 9,
+                "n_stations_outside_band": 9,
+                "stations_outside_band": "batticaloa,colombo,diyatalawa,galle,hambantota,jaffna,kandy,ratnapura,trincomalee"
+              },
+              "relative": {
+                "n": 3600,
+                "coverage": 0.8866666666666667,
+                "median_width": 20.96196625744429,
+                "median_rel_width_pct": 11.731364986035329,
+                "n_stations": 9,
+                "n_stations_outside_band": 9,
+                "stations_outside_band": "batticaloa,colombo,diyatalawa,galle,hambantota,jaffna,kandy,ratnapura,trincomalee"
+              }
+            }
+          }
+        },
+        "peak_cooling_w_m2": {
+          "standard": {
+            "form": "absolute",
+            "reason": "fewer stations outside the coverage band",
+            "candidates": {
+              "absolute": {
+                "n": 4000,
+                "coverage": 0.8995,
+                "median_width": 7.844779418945308,
+                "median_rel_width_pct": 11.118048573210748,
+                "n_stations": 10,
+                "n_stations_outside_band": 0,
+                "stations_outside_band": ""
+              },
+              "relative": {
+                "n": 4000,
+                "coverage": 0.899,
+                "median_width": 8.039545448344398,
+                "median_rel_width_pct": 11.408838378395556,
+                "n_stations": 10,
+                "n_stations_outside_band": 4,
+                "stations_outside_band": "colombo,diyatalawa,jaffna,nuwara_eliya"
+              }
+            }
+          },
+          "new_site": {
+            "form": "absolute",
+            "reason": "fewer stations outside the coverage band",
+            "candidates": {
+              "absolute": {
+                "n": 3600,
+                "coverage": 0.8961111111111111,
+                "median_width": 13.971082666015633,
+                "median_rel_width_pct": 19.49639148038611,
+                "n_stations": 9,
+                "n_stations_outside_band": 4,
+                "stations_outside_band": "batticaloa,colombo,galle,jaffna"
+              },
+              "relative": {
+                "n": 3600,
+                "coverage": 0.8930555555555556,
+                "median_width": 13.509129029206811,
+                "median_rel_width_pct": 19.071598102801293,
+                "n_stations": 9,
+                "n_stations_outside_band": 5,
+                "stations_outside_band": "batticaloa,diyatalawa,galle,jaffna,ratnapura"
+              }
+            }
+          }
+        },
+        "lighting_kwh_m2": {
+          "standard": {
+            "form": "absolute",
+            "reason": "same stations outside the band; smaller median width",
+            "candidates": {
+              "absolute": {
+                "n": 4000,
+                "coverage": 0.9005,
+                "median_width": 0.47248661193277997,
+                "median_rel_width_pct": 3.692260111211579,
+                "n_stations": 10,
+                "n_stations_outside_band": 0,
+                "stations_outside_band": ""
+              },
+              "relative": {
+                "n": 4000,
+                "coverage": 0.89975,
+                "median_width": 0.4872536932831446,
+                "median_rel_width_pct": 3.84187698312478,
+                "n_stations": 10,
+                "n_stations_outside_band": 0,
+                "stations_outside_band": ""
+              }
+            }
+          },
+          "new_site": {
+            "form": "absolute",
+            "reason": "fewer stations outside the coverage band",
+            "candidates": {
+              "absolute": {
+                "n": 3600,
+                "coverage": 0.9,
+                "median_width": 0.4133861151992697,
+                "median_rel_width_pct": 3.2661720643536905,
+                "n_stations": 9,
+                "n_stations_outside_band": 0,
+                "stations_outside_band": ""
+              },
+              "relative": {
+                "n": 3600,
+                "coverage": 0.8997222222222222,
+                "median_width": 0.43786958508770546,
+                "median_rel_width_pct": 3.424227088357102,
+                "n_stations": 9,
+                "n_stations_outside_band": 1,
+                "stations_outside_band": "ratnapura"
+              }
+            }
+          }
+        }
+      },
+      "quantiles": {
+        "cooling_total_kwh_m2": {
+          "standard": {
+            "form": "absolute",
+            "level": 0.9,
+            "q": 2.7436101258432544,
+            "n": 4000
+          },
+          "new_site": {
+            "form": "absolute",
+            "level": 0.9,
+            "q": 7.76380730282753,
+            "n": 3600
+          }
+        },
+        "eui_kwh_m2": {
+          "standard": {
+            "form": "absolute",
+            "level": 0.9,
+            "q": 2.797424985271533,
+            "n": 4000
+          },
+          "new_site": {
+            "form": "absolute",
+            "level": 0.9,
+            "q": 7.598799167069473,
+            "n": 3600
+          }
+        },
+        "peak_cooling_w_m2": {
+          "standard": {
+            "form": "absolute",
+            "level": 0.9,
+            "q": 3.921657543945315,
+            "n": 4000
+          },
+          "new_site": {
+            "form": "absolute",
+            "level": 0.9,
+            "q": 6.9769221923828155,
+            "n": 3600
+          }
+        },
+        "lighting_kwh_m2": {
+          "standard": {
+            "form": "absolute",
+            "level": 0.9,
+            "q": 0.2358058790439692,
+            "n": 4000
+          },
+          "new_site": {
+            "form": "absolute",
+            "level": 0.9,
+            "q": 0.2084024713149244,
+            "n": 3600
+          }
+        }
+      },
+      "s7_preview": {
+        "cooling_total_kwh_m2": {
+          "coverage": 0.89975,
+          "inside_band": true
+        },
+        "eui_kwh_m2": {
+          "coverage": 0.9,
+          "inside_band": true
+        },
+        "peak_cooling_w_m2": {
+          "coverage": 0.8995,
+          "inside_band": true
+        },
+        "lighting_kwh_m2": {
+          "coverage": 0.9005,
+          "inside_band": true
+        }
+      },
+      "interpolation_stations": [
+        "batticaloa",
+        "colombo",
+        "diyatalawa",
+        "galle",
+        "hambantota",
+        "jaffna",
+        "kandy",
+        "ratnapura",
+        "trincomalee"
+      ],
+      "extrapolation_stations": [
+        "nuwara_eliya"
+      ]
+    },
+    "domain": {
+      "official": true,
+      "dev": false,
+      "created_utc": "2026-12-19T10:51:37.053299+00:00",
+      "dataset_sha256_training": "b957100c7494fca6d9c2e78a268536b02906732dc3ed7998c2048413ee71c71e",
+      "config_md5": "95098891fab154f9e30c1bb00c1c5b59",
+      "environment": {
+        "python": "3.13.9",
+        "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "numpy": "2.5.3",
+        "pandas": "3.0.6",
+        "scipy": "1.18.1",
+        "scikit-learn": "1.9.1",
+        "lightgbm": "4.7.0",
+        "xgboost": "3.4.1",
+        "optuna": "5.0.0",
+        "torch": "2.15.0",
+        "matplotlib": "3.11.2"
+      },
+      "box": [
+        {
+          "input": "ac_enth_excess",
+          "min": 8176.4637132962525,
+          "max": 70544.0868148009,
+          "min_station": "diyatalawa",
+          "max_station": "hambantota"
+        },
+        {
+          "input": "ac_cool_dh25",
+          "min": 686.7,
+          "max": 13194.9,
+          "min_station": "diyatalawa",
+          "max_station": "trincomalee"
+        },
+        {
+          "input": "ac_ghi",
+          "min": 1286.0775,
+          "max": 1455.4725,
+          "min_station": "ratnapura",
+          "max_station": "galle"
+        },
+        {
+          "input": "ac_mean_wind",
+          "min": 0.972897738256331,
+          "max": 4.24127198917456,
+          "min_station": "ratnapura",
+          "max_station": "hambantota"
+        }
+      ],
+      "stations": [
+        {
+          "climate_key": "batticaloa",
+          "role": "training",
+          "climate_level": "training",
+          "level_as_new_site": "new_site",
+          "climate_outside": ""
+        },
+        {
+          "climate_key": "colombo",
+          "role": "training",
+          "climate_level": "training",
+          "level_as_new_site": "new_site",
+          "climate_outside": ""
+        },
+        {
+          "climate_key": "diyatalawa",
+          "role": "training",
+          "climate_level": "training",
+          "level_as_new_site": "new_site",
+          "climate_outside": ""
+        },
+        {
+          "climate_key": "galle",
+          "role": "training",
+          "climate_level": "training",
+          "level_as_new_site": "new_site",
+          "climate_outside": ""
+        },
+        {
+          "climate_key": "hambantota",
+          "role": "training",
+          "climate_level": "training",
+          "level_as_new_site": "new_site",
+          "climate_outside": ""
+        },
+        {
+          "climate_key": "jaffna",
+          "role": "training",
+          "climate_level": "training",
+          "level_as_new_site": "new_site",
+          "climate_outside": ""
+        },
+        {
+          "climate_key": "kandy",
+          "role": "training",
+          "climate_level": "training",
+          "level_as_new_site": "new_site",
+          "climate_outside": ""
+        },
+        {
+          "climate_key": "nuwara_eliya",
+          "role": "training",
+          "climate_level": "training",
+          "level_as_new_site": "outside",
+          "climate_outside": "ac_enth_excess,ac_cool_dh25"
+        },
+        {
+          "climate_key": "ratnapura",
+          "role": "training",
+          "climate_level": "training",
+          "level_as_new_site": "new_site",
+          "climate_outside": ""
+        },
+        {
+          "climate_key": "trincomalee",
+          "role": "training",
+          "climate_level": "training",
+          "level_as_new_site": "new_site",
+          "climate_outside": ""
+        },
+        {
+          "climate_key": "badulla",
+          "role": "held-out",
+          "climate_level": "new_site",
+          "level_as_new_site": "new_site",
+          "climate_outside": ""
+        },
+        {
+          "climate_key": "kurunegala",
+          "role": "held-out",
+          "climate_level": "new_site",
+          "level_as_new_site": "new_site",
+          "climate_outside": ""
+        },
+        {
+          "climate_key": "mannar",
+          "role": "held-out",
+          "climate_level": "new_site",
+          "level_as_new_site": "new_site",
+          "climate_outside": ""
+        }
+      ]
+    }
+  }
+}

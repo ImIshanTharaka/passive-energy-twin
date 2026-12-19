@@ -1,0 +1,380 @@
+{
+  "checker": {
+    "bounds": [
+      {
+        "input": "floor_area",
+        "min": 500.0,
+        "max": 5000.0,
+        "tol": 0.05,
+        "integer": false
+      },
+      {
+        "input": "aspect_ratio",
+        "min": 1.0,
+        "max": 4.0,
+        "tol": 5e-05,
+        "integer": false
+      },
+      {
+        "input": "n_floors",
+        "min": 1.0,
+        "max": 5.0,
+        "tol": 0.5,
+        "integer": true
+      },
+      {
+        "input": "floor_height",
+        "min": 3.0,
+        "max": 4.5,
+        "tol": 0.0005,
+        "integer": false
+      },
+      {
+        "input": "wall_u_value",
+        "min": 0.3,
+        "max": 3.5,
+        "tol": 0.0005,
+        "integer": false
+      },
+      {
+        "input": "roof_u_value",
+        "min": 0.3,
+        "max": 4.15,
+        "tol": 0.0005,
+        "integer": false
+      },
+      {
+        "input": "wall_solar_absorptance",
+        "min": 0.2,
+        "max": 0.9,
+        "tol": 0.0005,
+        "integer": false
+      },
+      {
+        "input": "roof_solar_absorptance",
+        "min": 0.2,
+        "max": 0.9,
+        "tol": 0.0005,
+        "integer": false
+      },
+      {
+        "input": "wall_thermal_mass",
+        "min": 50.0,
+        "max": 400.0,
+        "tol": 0.005,
+        "integer": false
+      },
+      {
+        "input": "infiltration_q75",
+        "min": 1.8,
+        "max": 33.0,
+        "tol": 0.0005,
+        "integer": false
+      },
+      {
+        "input": "wwr_north",
+        "min": 0.1,
+        "max": 0.8,
+        "tol": 5e-05,
+        "integer": false
+      },
+      {
+        "input": "wwr_east",
+        "min": 0.1,
+        "max": 0.8,
+        "tol": 5e-05,
+        "integer": false
+      },
+      {
+        "input": "wwr_south",
+        "min": 0.1,
+        "max": 0.8,
+        "tol": 5e-05,
+        "integer": false
+      },
+      {
+        "input": "wwr_west",
+        "min": 0.1,
+        "max": 0.8,
+        "tol": 5e-05,
+        "integer": false
+      },
+      {
+        "input": "glazing_u",
+        "min": 1.2,
+        "max": 5.8,
+        "tol": 0.0005,
+        "integer": false
+      },
+      {
+        "input": "glazing_shgc",
+        "min": 0.15,
+        "max": 0.85,
+        "tol": 5e-05,
+        "integer": false
+      },
+      {
+        "input": "vt_shgc_ratio",
+        "min": 0.4,
+        "max": 2.2,
+        "tol": 5e-05,
+        "integer": false
+      },
+      {
+        "input": "overhang_depth_n",
+        "min": 0.0,
+        "max": 1.5,
+        "tol": 0.0005,
+        "integer": false
+      },
+      {
+        "input": "overhang_depth_e",
+        "min": 0.0,
+        "max": 1.5,
+        "tol": 0.0005,
+        "integer": false
+      },
+      {
+        "input": "overhang_depth_s",
+        "min": 0.0,
+        "max": 1.5,
+        "tol": 0.0005,
+        "integer": false
+      },
+      {
+        "input": "overhang_depth_w",
+        "min": 0.0,
+        "max": 1.5,
+        "tol": 0.0005,
+        "integer": false
+      },
+      {
+        "input": "sidefin_depth",
+        "min": 0.0,
+        "max": 1.0,
+        "tol": 0.0005,
+        "integer": false
+      },
+      {
+        "input": "orientation",
+        "min": 0.0,
+        "max": 180.0,
+        "tol": 0.005,
+        "integer": false
+      }
+    ],
+    "stations": [
+      {
+        "climate_key": "batticaloa",
+        "ac_enth_excess": 68582.18976874897,
+        "ac_cool_dh25": 12950.85,
+        "ac_ghi": 1448.4705,
+        "ac_mean_wind": 1.9632321670210708
+      },
+      {
+        "climate_key": "colombo",
+        "ac_enth_excess": 65359.10355932363,
+        "ac_cool_dh25": 11264.8,
+        "ac_ghi": 1344.9435,
+        "ac_mean_wind": 1.7972356466267156
+      },
+      {
+        "climate_key": "diyatalawa",
+        "ac_enth_excess": 8176.4637132962525,
+        "ac_cool_dh25": 686.7,
+        "ac_ghi": 1354.376,
+        "ac_mean_wind": 2.418809201623816
+      },
+      {
+        "climate_key": "galle",
+        "ac_enth_excess": 70294.65272211036,
+        "ac_cool_dh25": 9381.6,
+        "ac_ghi": 1455.4725,
+        "ac_mean_wind": 2.65203943553064
+      },
+      {
+        "climate_key": "hambantota",
+        "ac_enth_excess": 70544.0868148009,
+        "ac_cool_dh25": 13078.7,
+        "ac_ghi": 1443.5345,
+        "ac_mean_wind": 4.24127198917456
+      },
+      {
+        "climate_key": "jaffna",
+        "ac_enth_excess": 69241.76425473744,
+        "ac_cool_dh25": 12026.05,
+        "ac_ghi": 1409.3575,
+        "ac_mean_wind": 3.498550164314711
+      },
+      {
+        "climate_key": "kandy",
+        "ac_enth_excess": 42262.805296520826,
+        "ac_cool_dh25": 5711.85,
+        "ac_ghi": 1334.355,
+        "ac_mean_wind": 1.171409240286101
+      },
+      {
+        "climate_key": "nuwara_eliya",
+        "ac_enth_excess": 3567.614808592177,
+        "ac_cool_dh25": 89.80000000000001,
+        "ac_ghi": 1312.181,
+        "ac_mean_wind": 2.3989367871641214
+      },
+      {
+        "climate_key": "ratnapura",
+        "ac_enth_excess": 63908.50877577071,
+        "ac_cool_dh25": 9697.9,
+        "ac_ghi": 1286.0775,
+        "ac_mean_wind": 0.972897738256331
+      },
+      {
+        "climate_key": "trincomalee",
+        "ac_enth_excess": 63903.858379852856,
+        "ac_cool_dh25": 13194.9,
+        "ac_ghi": 1425.497,
+        "ac_mean_wind": 2.4382949932341
+      }
+    ],
+    "box_stations": [
+      "batticaloa",
+      "colombo",
+      "diyatalawa",
+      "galle",
+      "hambantota",
+      "jaffna",
+      "kandy",
+      "ratnapura",
+      "trincomalee"
+    ],
+    "climate_inputs": [
+      "ac_enth_excess",
+      "ac_cool_dh25",
+      "ac_ghi",
+      "ac_mean_wind"
+    ],
+    "box": [
+      {
+        "input": "ac_enth_excess",
+        "min": 8176.4637132962525,
+        "max": 70544.0868148009,
+        "min_station": "diyatalawa",
+        "max_station": "hambantota"
+      },
+      {
+        "input": "ac_cool_dh25",
+        "min": 686.7,
+        "max": 13194.9,
+        "min_station": "diyatalawa",
+        "max_station": "trincomalee"
+      },
+      {
+        "input": "ac_ghi",
+        "min": 1286.0775,
+        "max": 1455.4725,
+        "min_station": "ratnapura",
+        "max_station": "galle"
+      },
+      {
+        "input": "ac_mean_wind",
+        "min": 0.972897738256331,
+        "max": 4.24127198917456,
+        "min_station": "ratnapura",
+        "max_station": "hambantota"
+      }
+    ]
+  },
+  "training_designs_outside": 0,
+  "stations": [
+    {
+      "climate_key": "batticaloa",
+      "role": "training",
+      "climate_level": "training",
+      "level_as_new_site": "new_site",
+      "climate_outside": ""
+    },
+    {
+      "climate_key": "colombo",
+      "role": "training",
+      "climate_level": "training",
+      "level_as_new_site": "new_site",
+      "climate_outside": ""
+    },
+    {
+      "climate_key": "diyatalawa",
+      "role": "training",
+      "climate_level": "training",
+      "level_as_new_site": "new_site",
+      "climate_outside": ""
+    },
+    {
+      "climate_key": "galle",
+      "role": "training",
+      "climate_level": "training",
+      "level_as_new_site": "new_site",
+      "climate_outside": ""
+    },
+    {
+      "climate_key": "hambantota",
+      "role": "training",
+      "climate_level": "training",
+      "level_as_new_site": "new_site",
+      "climate_outside": ""
+    },
+    {
+      "climate_key": "jaffna",
+      "role": "training",
+      "climate_level": "training",
+      "level_as_new_site": "new_site",
+      "climate_outside": ""
+    },
+    {
+      "climate_key": "kandy",
+      "role": "training",
+      "climate_level": "training",
+      "level_as_new_site": "new_site",
+      "climate_outside": ""
+    },
+    {
+      "climate_key": "nuwara_eliya",
+      "role": "training",
+      "climate_level": "training",
+      "level_as_new_site": "outside",
+      "climate_outside": "ac_enth_excess,ac_cool_dh25"
+    },
+    {
+      "climate_key": "ratnapura",
+      "role": "training",
+      "climate_level": "training",
+      "level_as_new_site": "new_site",
+      "climate_outside": ""
+    },
+    {
+      "climate_key": "trincomalee",
+      "role": "training",
+      "climate_level": "training",
+      "level_as_new_site": "new_site",
+      "climate_outside": ""
+    },
+    {
+      "climate_key": "badulla",
+      "role": "held-out",
+      "climate_level": "new_site",
+      "level_as_new_site": "new_site",
+      "climate_outside": ""
+    },
+    {
+      "climate_key": "kurunegala",
+      "role": "held-out",
+      "climate_level": "new_site",
+      "level_as_new_site": "new_site",
+      "climate_outside": ""
+    },
+    {
+      "climate_key": "mannar",
+      "role": "held-out",
+      "climate_level": "new_site",
+      "level_as_new_site": "new_site",
+      "climate_outside": ""
+    }
+  ]
+}

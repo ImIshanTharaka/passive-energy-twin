@@ -1,0 +1,14 @@
+climate_key,ac_enth_excess,ac_cool_dh25,ac_ghi,ac_mean_wind,role,climate_level,training_station,climate_outside,range_type,warning,level_as_new_site
+batticaloa,68582.18976874897,12950.85,1448.4705,1.9632321670210708,training,training,batticaloa,,standard,False,new_site
+colombo,65359.10355932363,11264.8,1344.9435,1.7972356466267156,training,training,colombo,,standard,False,new_site
+diyatalawa,8176.4637132962525,686.7,1354.376,2.418809201623816,training,training,diyatalawa,,standard,False,new_site
+galle,70294.65272211036,9381.6,1455.4725,2.65203943553064,training,training,galle,,standard,False,new_site
+hambantota,70544.0868148009,13078.7,1443.5345,4.24127198917456,training,training,hambantota,,standard,False,new_site
+jaffna,69241.76425473744,12026.05,1409.3575,3.498550164314711,training,training,jaffna,,standard,False,new_site
+kandy,42262.805296520826,5711.85,1334.355,1.171409240286101,training,training,kandy,,standard,False,new_site
+nuwara_eliya,3567.614808592177,89.80000000000001,1312.181,2.3989367871641214,training,training,nuwara_eliya,"ac_enth_excess,ac_cool_dh25",standard,False,outside
+ratnapura,63908.50877577071,9697.9,1286.0775,0.972897738256331,training,training,ratnapura,,standard,False,new_site
+trincomalee,63903.858379852856,13194.9,1425.497,2.4382949932341,training,training,trincomalee,,standard,False,new_site
+badulla,25876.580033948034,4045.55,1352.9915,1.2414073071718537,held-out,new_site,,,new_site,False,new_site
+kurunegala,58815.226874116765,12137.15,1334.57,1.3386429537985696,held-out,new_site,,,new_site,False,new_site
+mannar,70234.57334802809,11404.55,1400.9425,3.25389522520781,held-out,new_site,,,new_site,False,new_site

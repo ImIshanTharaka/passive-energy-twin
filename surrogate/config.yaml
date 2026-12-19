@@ -226,3 +226,40 @@ benchmark_3t3:
     selection_effect: none
   selection_status: {primary: provisional_until_3T.4, secondary: final}   # rule = block `selection` (M10)
   m7_preview: {targets: [cooling_total_kwh_m2, eui_kwh_m2], decided_in: "3T.4"}
+
+# ── Added 18 Dec 2026 (3T.5, claude/Phase3T.5_Execution_Plan.md Rev 1.1, decisions 3T5-D1..D6 approved by
+# Ishan 18 Dec 2026), BEFORE any 3T.5 run. Nothing above this line was changed.
+# Prediction ranges and the applicability (domain) check. Study 1 equivalent: uncertainty_3_5 (tag
+# study1-final); simplified: plain split-conformal only (no difficulty model, no GPR comparison, no climate
+# distance). From 3T.5 on, the DEPLOYED targets are the four below; `targets` above stays the 3T.1 record.
+uncertainty_3t5:
+  deployed:                                            # 3T5-D1: the 2 models the tool uses
+    cooling_total_kwh_m2: {model: mlp, feature_set: F-D, oof: benchmark}   # benchmark = saved 3T.3 OOF of the pick
+    eui_kwh_m2: {model: mlp, feature_set: F-D, oof: benchmark}
+    peak_cooling_w_m2: {model: xgb, feature_set: F-D, oof: benchmark}
+    lighting_kwh_m2: {model: mlp, feature_set: F-D, oof: r1}              # replaces the 3T.3 LightGBM pick
+  not_deployed: [zone_cooling_core_kwh_m2, zone_cooling_south_kwh_m2, zone_cooling_east_kwh_m2,
+                 zone_cooling_north_kwh_m2, zone_cooling_west_kwh_m2]     # data kept; facade view = future work
+  network: {study: mlp__all, feature_set: F-D, outputs: all}   # the 3T.3 tuned 9-output network, unchanged
+  level: 0.90                                          # 3T5-D2: one level only
+  lower_bound: 0.0                                     # every target is an energy or a load
+  forms: [absolute, relative]                          # 3T5-D3: yhat +/- q  |  yhat * (1 +/- q)
+  form_rule:                                           # per target and range type, on the nested evaluation
+    band: [0.85, 0.95]                                 #   = gate S7 band
+    order: [fewest_stations_outside_band, smaller_median_width, absolute]
+  range_types:                                         # 3T5-D4, 3T5-D5
+    standard: {errors: grouped, stations: all, nested_outer: fold}            # new designs, known stations
+    new_site: {errors: loco, stations: interpolation, nested_outer: climate_key}   # Nuwara Eliya excluded (3T1-D4)
+  reports:                                             # one line each, no effect on any choice
+    standard_at_new_site: true                         # standard range applied to left-out stations
+    new_site_at_extrapolation: true                    # new-site range at Nuwara Eliya left out
+  r1:                                                  # gap run: network OOF incl. lighting
+    schemes: [grouped, loco]
+    reproduce: [cooling_total_kwh_m2, eui_kwh_m2]      # must equal the saved 3T.3 OOF
+    rtol: 1.0e-6
+  domain:                                              # 3T5-D6
+    design_tolerance: half_last_decimal                # design_space.yaml decimals
+    training_match_rtol: 1.0e-6                        # 4 indices equal a training station -> "training"
+    box_stations: interpolation                        # min-max of the 4 indices over the 9 interpolation stations
+    levels: {training: standard, new_site: new_site, outside: new_site_with_warning}
+  s7_preview: {range_type: standard, band: [0.85, 0.95], binding_in: "3T.7"}
