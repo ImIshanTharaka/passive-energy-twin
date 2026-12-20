@@ -1,0 +1,23 @@
+{
+  "outcome": "ENOUGH",
+  "targets": {
+    "cooling_total_kwh_m2": {
+      "gain": 0.0023344382471315317,
+      "spread_075": 0.0003789322989669053,
+      "more": false,
+      "note": false
+    },
+    "eui_kwh_m2": {
+      "gain": 0.002491446729197322,
+      "spread_075": 0.0003049687301909243,
+      "more": false,
+      "note": false
+    },
+    "peak_cooling_w_m2": {
+      "gain": 0.0076116814535793775,
+      "spread_075": 0.0009246752325089425,
+      "more": false,
+      "note": false
+    }
+  }
+}

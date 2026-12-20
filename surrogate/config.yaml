@@ -263,3 +263,33 @@ uncertainty_3t5:
     box_stations: interpolation                        # min-max of the 4 indices over the 9 interpolation stations
     levels: {training: standard, new_site: new_site, outside: new_site_with_warning}
   s7_preview: {range_type: standard, band: [0.85, 0.95], binding_in: "3T.7"}
+
+# ── Added 20 Dec 2026 (3T.5b, claude/Phase3T.5b_Execution_Plan.md Rev 1.0, decisions 3T5b-D1..D6 approved by
+# Ishan 20 Dec 2026), BEFORE any 3T.5b run. Nothing above this line was changed.
+# Learning curve of the deployed models: do they still gain from more training designs? Holdout untouched.
+learning_curve_3t5b:
+  models:                                              # 3T5b-D1: deployed set, 3T.3 tuned settings unchanged
+    network: {model: mlp, study: mlp__all, feature_set: F-D,
+              targets: [cooling_total_kwh_m2, eui_kwh_m2, lighting_kwh_m2]}   # one 9-output fit, 3 kept
+    peak: {model: xgb, feature_set: F-D, targets: [peak_cooling_w_m2]}
+  fractions: [0.25, 0.50, 0.75, 1.00]                  # 3T5b-D2: share of training designs per training fold
+  subsample:                                           # 3T5b-D3
+    unit: design                                       # whole designs, never single rows
+    anchors: whole                                     # a design seen at >1 station is kept or dropped at all of them
+    stratify: climate_key                              # station-specific designs: same share kept at every station
+    test_fold: full                                    # only the training part is shrunk
+  draws: [101, 102, 103]                               # 3T5b-D4: seeds for fractions < 1 (1.00 = one fit)
+  loco:                                                # 3T5b-D5: reported, not gated
+    draws: [101]
+    report: median_abs_bias_pct                        # interpolation stations; Nuwara Eliya on its own line (3T1-D4)
+  reproduce_full:                                      # 1.00 must equal the saved 3T.3 / 3T.5 out-of-fold predictions
+    rtol: 1.0e-6
+    grouped: {benchmark: [cooling_total_kwh_m2, eui_kwh_m2, peak_cooling_w_m2], r1: [lighting_kwh_m2]}
+    loco: {benchmark: [cooling_total_kwh_m2, eui_kwh_m2, peak_cooling_w_m2], r1: [lighting_kwh_m2]}
+  rule:                                                # 3T5b-D6 (plan §3), fixed before any run
+    metric: grouped_design_skill                       # pooled, as in 2T.7 / 3T.3
+    targets: [cooling_total_kwh_m2, eui_kwh_m2, peak_cooling_w_m2]   # lighting reported only
+    compare: [0.75, 1.00]                              # gain = mean skill at 1.00 - mean skill at 0.75
+    enough_below: 0.01                                 # every gain < 0.01            -> ENOUGH
+    more_data_at: 0.02                                 # any gain >= 0.02 AND > spread -> MORE_DATA
+    spread: max_minus_min_of_draws_at_0.75             # otherwise (any gain >= 0.01)  -> ENOUGH_WITH_NOTE

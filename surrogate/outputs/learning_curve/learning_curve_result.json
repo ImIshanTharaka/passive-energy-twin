@@ -1,0 +1,620 @@
+{
+  "cells": {
+    "oof_grouped_f025_d101.csv": {
+      "official": true,
+      "created_utc": "2026-12-20T12:39:17.695479+00:00",
+      "dataset_sha256_training": "b957100c7494fca6d9c2e78a268536b02906732dc3ed7998c2048413ee71c71e",
+      "config_md5": "6b3a1bfd72e3103caf43b1231d89174c",
+      "environment": {
+        "python": "3.13.9",
+        "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "numpy": "2.5.3",
+        "pandas": "3.0.6",
+        "scipy": "1.18.1",
+        "scikit-learn": "1.9.1",
+        "lightgbm": "4.7.0",
+        "xgboost": "3.4.1",
+        "optuna": "5.0.0",
+        "torch": "2.15.0",
+        "matplotlib": "3.11.2"
+      },
+      "scheme": "grouped",
+      "frac": 0.25,
+      "draw": 101,
+      "seconds": 35.3,
+      "folds": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "smoke": false,
+      "train_rows_per_fold": {
+        "0": 792,
+        "1": 820,
+        "2": 809,
+        "3": 784,
+        "4": 812
+      }
+    },
+    "oof_grouped_f025_d102.csv": {
+      "official": true,
+      "created_utc": "2026-12-20T12:39:50.672461+00:00",
+      "dataset_sha256_training": "b957100c7494fca6d9c2e78a268536b02906732dc3ed7998c2048413ee71c71e",
+      "config_md5": "6b3a1bfd72e3103caf43b1231d89174c",
+      "environment": {
+        "python": "3.13.9",
+        "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "numpy": "2.5.3",
+        "pandas": "3.0.6",
+        "scipy": "1.18.1",
+        "scikit-learn": "1.9.1",
+        "lightgbm": "4.7.0",
+        "xgboost": "3.4.1",
+        "optuna": "5.0.0",
+        "torch": "2.15.0",
+        "matplotlib": "3.11.2"
+      },
+      "scheme": "grouped",
+      "frac": 0.25,
+      "draw": 102,
+      "seconds": 32.9,
+      "folds": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "smoke": false,
+      "train_rows_per_fold": {
+        "0": 792,
+        "1": 820,
+        "2": 809,
+        "3": 784,
+        "4": 812
+      }
+    },
+    "oof_grouped_f025_d103.csv": {
+      "official": true,
+      "created_utc": "2026-12-20T12:40:27.365019+00:00",
+      "dataset_sha256_training": "b957100c7494fca6d9c2e78a268536b02906732dc3ed7998c2048413ee71c71e",
+      "config_md5": "6b3a1bfd72e3103caf43b1231d89174c",
+      "environment": {
+        "python": "3.13.9",
+        "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "numpy": "2.5.3",
+        "pandas": "3.0.6",
+        "scipy": "1.18.1",
+        "scikit-learn": "1.9.1",
+        "lightgbm": "4.7.0",
+        "xgboost": "3.4.1",
+        "optuna": "5.0.0",
+        "torch": "2.15.0",
+        "matplotlib": "3.11.2"
+      },
+      "scheme": "grouped",
+      "frac": 0.25,
+      "draw": 103,
+      "seconds": 36.6,
+      "folds": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "smoke": false,
+      "train_rows_per_fold": {
+        "0": 792,
+        "1": 820,
+        "2": 809,
+        "3": 784,
+        "4": 812
+      }
+    },
+    "oof_grouped_f050_d101.csv": {
+      "official": true,
+      "created_utc": "2026-12-20T12:41:24.013425+00:00",
+      "dataset_sha256_training": "b957100c7494fca6d9c2e78a268536b02906732dc3ed7998c2048413ee71c71e",
+      "config_md5": "6b3a1bfd72e3103caf43b1231d89174c",
+      "environment": {
+        "python": "3.13.9",
+        "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "numpy": "2.5.3",
+        "pandas": "3.0.6",
+        "scipy": "1.18.1",
+        "scikit-learn": "1.9.1",
+        "lightgbm": "4.7.0",
+        "xgboost": "3.4.1",
+        "optuna": "5.0.0",
+        "torch": "2.15.0",
+        "matplotlib": "3.11.2"
+      },
+      "scheme": "grouped",
+      "frac": 0.5,
+      "draw": 101,
+      "seconds": 56.6,
+      "folds": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "smoke": false,
+      "train_rows_per_fold": {
+        "0": 1594,
+        "1": 1638,
+        "2": 1622,
+        "3": 1558,
+        "4": 1611
+      }
+    },
+    "oof_grouped_f050_d102.csv": {
+      "official": true,
+      "created_utc": "2026-12-20T12:42:14.748135+00:00",
+      "dataset_sha256_training": "b957100c7494fca6d9c2e78a268536b02906732dc3ed7998c2048413ee71c71e",
+      "config_md5": "6b3a1bfd72e3103caf43b1231d89174c",
+      "environment": {
+        "python": "3.13.9",
+        "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "numpy": "2.5.3",
+        "pandas": "3.0.6",
+        "scipy": "1.18.1",
+        "scikit-learn": "1.9.1",
+        "lightgbm": "4.7.0",
+        "xgboost": "3.4.1",
+        "optuna": "5.0.0",
+        "torch": "2.15.0",
+        "matplotlib": "3.11.2"
+      },
+      "scheme": "grouped",
+      "frac": 0.5,
+      "draw": 102,
+      "seconds": 50.7,
+      "folds": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "smoke": false,
+      "train_rows_per_fold": {
+        "0": 1594,
+        "1": 1638,
+        "2": 1622,
+        "3": 1558,
+        "4": 1611
+      }
+    },
+    "oof_grouped_f050_d103.csv": {
+      "official": true,
+      "created_utc": "2026-12-20T12:43:12.754048+00:00",
+      "dataset_sha256_training": "b957100c7494fca6d9c2e78a268536b02906732dc3ed7998c2048413ee71c71e",
+      "config_md5": "6b3a1bfd72e3103caf43b1231d89174c",
+      "environment": {
+        "python": "3.13.9",
+        "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "numpy": "2.5.3",
+        "pandas": "3.0.6",
+        "scipy": "1.18.1",
+        "scikit-learn": "1.9.1",
+        "lightgbm": "4.7.0",
+        "xgboost": "3.4.1",
+        "optuna": "5.0.0",
+        "torch": "2.15.0",
+        "matplotlib": "3.11.2"
+      },
+      "scheme": "grouped",
+      "frac": 0.5,
+      "draw": 103,
+      "seconds": 57.9,
+      "folds": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "smoke": false,
+      "train_rows_per_fold": {
+        "0": 1594,
+        "1": 1638,
+        "2": 1622,
+        "3": 1558,
+        "4": 1611
+      }
+    },
+    "oof_grouped_f075_d101.csv": {
+      "official": true,
+      "created_utc": "2026-12-20T12:44:34.128676+00:00",
+      "dataset_sha256_training": "b957100c7494fca6d9c2e78a268536b02906732dc3ed7998c2048413ee71c71e",
+      "config_md5": "6b3a1bfd72e3103caf43b1231d89174c",
+      "environment": {
+        "python": "3.13.9",
+        "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "numpy": "2.5.3",
+        "pandas": "3.0.6",
+        "scipy": "1.18.1",
+        "scikit-learn": "1.9.1",
+        "lightgbm": "4.7.0",
+        "xgboost": "3.4.1",
+        "optuna": "5.0.0",
+        "torch": "2.15.0",
+        "matplotlib": "3.11.2"
+      },
+      "scheme": "grouped",
+      "frac": 0.75,
+      "draw": 101,
+      "seconds": 81.3,
+      "folds": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "smoke": false,
+      "train_rows_per_fold": {
+        "0": 2384,
+        "1": 2456,
+        "2": 2418,
+        "3": 2339,
+        "4": 2420
+      }
+    },
+    "oof_grouped_f075_d102.csv": {
+      "official": true,
+      "created_utc": "2026-12-20T12:45:50.951661+00:00",
+      "dataset_sha256_training": "b957100c7494fca6d9c2e78a268536b02906732dc3ed7998c2048413ee71c71e",
+      "config_md5": "6b3a1bfd72e3103caf43b1231d89174c",
+      "environment": {
+        "python": "3.13.9",
+        "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "numpy": "2.5.3",
+        "pandas": "3.0.6",
+        "scipy": "1.18.1",
+        "scikit-learn": "1.9.1",
+        "lightgbm": "4.7.0",
+        "xgboost": "3.4.1",
+        "optuna": "5.0.0",
+        "torch": "2.15.0",
+        "matplotlib": "3.11.2"
+      },
+      "scheme": "grouped",
+      "frac": 0.75,
+      "draw": 102,
+      "seconds": 76.7,
+      "folds": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "smoke": false,
+      "train_rows_per_fold": {
+        "0": 2384,
+        "1": 2456,
+        "2": 2418,
+        "3": 2339,
+        "4": 2420
+      }
+    },
+    "oof_grouped_f075_d103.csv": {
+      "official": true,
+      "created_utc": "2026-12-20T12:47:11.087419+00:00",
+      "dataset_sha256_training": "b957100c7494fca6d9c2e78a268536b02906732dc3ed7998c2048413ee71c71e",
+      "config_md5": "6b3a1bfd72e3103caf43b1231d89174c",
+      "environment": {
+        "python": "3.13.9",
+        "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "numpy": "2.5.3",
+        "pandas": "3.0.6",
+        "scipy": "1.18.1",
+        "scikit-learn": "1.9.1",
+        "lightgbm": "4.7.0",
+        "xgboost": "3.4.1",
+        "optuna": "5.0.0",
+        "torch": "2.15.0",
+        "matplotlib": "3.11.2"
+      },
+      "scheme": "grouped",
+      "frac": 0.75,
+      "draw": 103,
+      "seconds": 80.1,
+      "folds": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "smoke": false,
+      "train_rows_per_fold": {
+        "0": 2384,
+        "1": 2456,
+        "2": 2418,
+        "3": 2339,
+        "4": 2420
+      }
+    },
+    "oof_grouped_f100_d0.csv": {
+      "official": true,
+      "created_utc": "2026-12-20T13:11:42.654106+00:00",
+      "dataset_sha256_training": "b957100c7494fca6d9c2e78a268536b02906732dc3ed7998c2048413ee71c71e",
+      "config_md5": "6b3a1bfd72e3103caf43b1231d89174c",
+      "environment": {
+        "python": "3.13.9",
+        "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "numpy": "2.5.3",
+        "pandas": "3.0.6",
+        "scipy": "1.18.1",
+        "scikit-learn": "1.9.1",
+        "lightgbm": "4.7.0",
+        "xgboost": "3.4.1",
+        "optuna": "5.0.0",
+        "torch": "2.15.0",
+        "matplotlib": "3.11.2"
+      },
+      "scheme": "grouped",
+      "frac": 1.0,
+      "draw": 0,
+      "seconds": 1471.3,
+      "folds": [
+        "0",
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "smoke": false,
+      "train_rows_per_fold": {
+        "0": 3173,
+        "1": 3272,
+        "2": 3227,
+        "3": 3110,
+        "4": 3218
+      },
+      "reproduction": {
+        "cooling_total_kwh_m2": {
+          "ok": true,
+          "max_rel_diff": 2.2204296164176224e-16,
+          "n": 4000
+        },
+        "eui_kwh_m2": {
+          "ok": true,
+          "max_rel_diff": 2.163434631876058e-16,
+          "n": 4000
+        },
+        "peak_cooling_w_m2": {
+          "ok": true,
+          "max_rel_diff": 1.9121124544847039e-16,
+          "n": 4000
+        },
+        "lighting_kwh_m2": {
+          "ok": true,
+          "max_rel_diff": 1.9683579766125387e-16,
+          "n": 4000
+        }
+      }
+    },
+    "oof_loco_f025_d101.csv": {
+      "official": true,
+      "created_utc": "2026-12-20T13:16:16.324336+00:00",
+      "dataset_sha256_training": "b957100c7494fca6d9c2e78a268536b02906732dc3ed7998c2048413ee71c71e",
+      "config_md5": "6b3a1bfd72e3103caf43b1231d89174c",
+      "environment": {
+        "python": "3.13.9",
+        "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "numpy": "2.5.3",
+        "pandas": "3.0.6",
+        "scipy": "1.18.1",
+        "scikit-learn": "1.9.1",
+        "lightgbm": "4.7.0",
+        "xgboost": "3.4.1",
+        "optuna": "5.0.0",
+        "torch": "2.15.0",
+        "matplotlib": "3.11.2"
+      },
+      "scheme": "loco",
+      "frac": 0.25,
+      "draw": 101,
+      "seconds": 273.5,
+      "folds": [
+        "batticaloa",
+        "colombo",
+        "diyatalawa",
+        "galle",
+        "hambantota",
+        "jaffna",
+        "kandy",
+        "nuwara_eliya",
+        "ratnapura",
+        "trincomalee"
+      ],
+      "smoke": false,
+      "train_rows_per_fold": {
+        "batticaloa": 900,
+        "colombo": 900,
+        "diyatalawa": 900,
+        "galle": 900,
+        "hambantota": 900,
+        "jaffna": 900,
+        "kandy": 900,
+        "nuwara_eliya": 900,
+        "ratnapura": 900,
+        "trincomalee": 900
+      }
+    },
+    "oof_loco_f050_d101.csv": {
+      "official": true,
+      "created_utc": "2026-12-20T13:53:22.599720+00:00",
+      "dataset_sha256_training": "b957100c7494fca6d9c2e78a268536b02906732dc3ed7998c2048413ee71c71e",
+      "config_md5": "6b3a1bfd72e3103caf43b1231d89174c",
+      "environment": {
+        "python": "3.13.9",
+        "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "numpy": "2.5.3",
+        "pandas": "3.0.6",
+        "scipy": "1.18.1",
+        "scikit-learn": "1.9.1",
+        "lightgbm": "4.7.0",
+        "xgboost": "3.4.1",
+        "optuna": "5.0.0",
+        "torch": "2.15.0",
+        "matplotlib": "3.11.2"
+      },
+      "scheme": "loco",
+      "frac": 0.5,
+      "draw": 101,
+      "seconds": 2226.2,
+      "folds": [
+        "batticaloa",
+        "colombo",
+        "diyatalawa",
+        "galle",
+        "hambantota",
+        "jaffna",
+        "kandy",
+        "nuwara_eliya",
+        "ratnapura",
+        "trincomalee"
+      ],
+      "smoke": false,
+      "train_rows_per_fold": {
+        "batticaloa": 1800,
+        "colombo": 1800,
+        "diyatalawa": 1800,
+        "galle": 1800,
+        "hambantota": 1800,
+        "jaffna": 1800,
+        "kandy": 1800,
+        "nuwara_eliya": 1800,
+        "ratnapura": 1800,
+        "trincomalee": 1800
+      }
+    },
+    "oof_loco_f075_d101.csv": {
+      "official": true,
+      "created_utc": "2026-12-20T13:56:15.279750+00:00",
+      "dataset_sha256_training": "b957100c7494fca6d9c2e78a268536b02906732dc3ed7998c2048413ee71c71e",
+      "config_md5": "6b3a1bfd72e3103caf43b1231d89174c",
+      "environment": {
+        "python": "3.13.9",
+        "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "numpy": "2.5.3",
+        "pandas": "3.0.6",
+        "scipy": "1.18.1",
+        "scikit-learn": "1.9.1",
+        "lightgbm": "4.7.0",
+        "xgboost": "3.4.1",
+        "optuna": "5.0.0",
+        "torch": "2.15.0",
+        "matplotlib": "3.11.2"
+      },
+      "scheme": "loco",
+      "frac": 0.75,
+      "draw": 101,
+      "seconds": 172.6,
+      "folds": [
+        "batticaloa",
+        "colombo",
+        "diyatalawa",
+        "galle",
+        "hambantota",
+        "jaffna",
+        "kandy",
+        "nuwara_eliya",
+        "ratnapura",
+        "trincomalee"
+      ],
+      "smoke": false,
+      "train_rows_per_fold": {
+        "batticaloa": 2700,
+        "colombo": 2700,
+        "diyatalawa": 2700,
+        "galle": 2700,
+        "hambantota": 2700,
+        "jaffna": 2700,
+        "kandy": 2700,
+        "nuwara_eliya": 2700,
+        "ratnapura": 2700,
+        "trincomalee": 2700
+      }
+    },
+    "oof_loco_f100_d0.csv": {
+      "official": true,
+      "created_utc": "2026-12-20T13:59:54.862051+00:00",
+      "dataset_sha256_training": "b957100c7494fca6d9c2e78a268536b02906732dc3ed7998c2048413ee71c71e",
+      "config_md5": "6b3a1bfd72e3103caf43b1231d89174c",
+      "environment": {
+        "python": "3.13.9",
+        "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+        "numpy": "2.5.3",
+        "pandas": "3.0.6",
+        "scipy": "1.18.1",
+        "scikit-learn": "1.9.1",
+        "lightgbm": "4.7.0",
+        "xgboost": "3.4.1",
+        "optuna": "5.0.0",
+        "torch": "2.15.0",
+        "matplotlib": "3.11.2"
+      },
+      "scheme": "loco",
+      "frac": 1.0,
+      "draw": 0,
+      "seconds": 219.4,
+      "folds": [
+        "batticaloa",
+        "colombo",
+        "diyatalawa",
+        "galle",
+        "hambantota",
+        "jaffna",
+        "kandy",
+        "nuwara_eliya",
+        "ratnapura",
+        "trincomalee"
+      ],
+      "smoke": false,
+      "train_rows_per_fold": {
+        "batticaloa": 3600,
+        "colombo": 3600,
+        "diyatalawa": 3600,
+        "galle": 3600,
+        "hambantota": 3600,
+        "jaffna": 3600,
+        "kandy": 3600,
+        "nuwara_eliya": 3600,
+        "ratnapura": 3600,
+        "trincomalee": 3600
+      },
+      "reproduction": {
+        "cooling_total_kwh_m2": {
+          "ok": true,
+          "max_rel_diff": 2.201084205666258e-16,
+          "n": 4000
+        },
+        "eui_kwh_m2": {
+          "ok": true,
+          "max_rel_diff": 2.217018902685915e-16,
+          "n": 4000
+        },
+        "peak_cooling_w_m2": {
+          "ok": true,
+          "max_rel_diff": 1.9718942008289011e-16,
+          "n": 4000
+        },
+        "lighting_kwh_m2": {
+          "ok": true,
+          "max_rel_diff": 1.9639463946986686e-16,
+          "n": 4000
+        }
+      }
+    }
+  }
+}
