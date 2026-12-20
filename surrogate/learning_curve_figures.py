@@ -61,8 +61,23 @@ def _lines(ax, tab: pd.DataFrame, targets: list[str]):
                     label=f"{SHORT[t]} ({MODEL[t]})")
 
 
-def _save(fig, d: Path, name: str) -> list[Path]:
-    fig.tight_layout()
+def _total_runs() -> int:
+    """Training runs in the dataset (4,000): the final models are fitted on all of them."""
+    from surrogate import cv
+    df, _ = cv.load_training()
+    return len(df)
+
+
+def _note(fig, tab: pd.DataFrame, how: str):
+    """Footnote: what '100 %' means (the training part of each test split, not all runs)."""
+    full = int(round(tab.loc[tab["frac"] == tab["frac"].max(), "n_train_rows"].mean()))
+    fig.text(0.01, 0.012, f"100 % = {full:,} runs: the training part of each test split ({how}).\n"
+             f"The final models are fitted on all {_total_runs():,} runs.",
+             color=INK2, fontsize=7, ha="left", va="bottom")
+
+
+def _save(fig, d: Path, name: str, bottom: float = 0.0) -> list[Path]:
+    fig.tight_layout(rect=(0, bottom, 1, 1))
     out = []
     for ext in ("png", "pdf"):
         p = d / f"{name}.{ext}"
@@ -85,7 +100,8 @@ def lc1(d: Path, res: pd.DataFrame) -> list[Path]:
     _xticks(ax, tab)
     ax.set_title("Accuracy of the final models vs amount of training data", color=INK, fontsize=10, loc="left")
     ax.legend(frameon=False, fontsize=7.5, loc="lower right")
-    return _save(fig, d, "LC1_design_skill_vs_data")
+    _note(fig, tab, "designs split into 5 groups; train on 4, test on the 5th")
+    return _save(fig, d, "LC1_design_skill_vs_data", bottom=0.07)
 
 
 def lc2(d: Path, res: pd.DataFrame) -> list[Path]:
@@ -102,7 +118,8 @@ def lc2(d: Path, res: pd.DataFrame) -> list[Path]:
     ax.set_title("Accuracy at a new site vs amount of training data (same 10 stations)", color=INK,
                  fontsize=10, loc="left")
     ax.legend(frameon=False, fontsize=7.5, loc="upper center", ncol=2)
-    return _save(fig, d, "LC2_new_site_error_vs_data")
+    _note(fig, tab, "one station's 400 runs left out for testing; train on the other 9 stations")
+    return _save(fig, d, "LC2_new_site_error_vs_data", bottom=0.07)
 
 
 def make_all(d: Path, res: pd.DataFrame) -> list[Path]:
