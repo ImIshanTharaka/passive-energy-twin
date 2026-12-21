@@ -1,14 +1,19 @@
 """
-explain_figures.py - thesis figures for Sub-task 3.6 (reads the saved tables in outputs/explain only).
+explain_figures.py - thesis figures for 3T.6, drawn from the saved tables in outputs/explain only.
 
-Called by `explain.py --stage figures`. Same style as the 3.4 / 3.5 figures (climate_gen palette).
-Group colours = dataviz categorical slots 1-7 in fixed order (validated light mode: CVD worst adjacent
-dE 9.1, normal-vision 19.6; three slots below 3:1 contrast -> every segment >= 8 % carries a printed
-label and the report holds the same numbers as tables). Identity is never colour-alone: climates have
-their own markers, strong/other deltas their own marker shapes, reference values neutral lines.
+Called by `explain.py --stage figures`. Static PNG + PDF; one light mode; labels are descriptive (no internal
+step numbers or codes). Colours: targets keep the slots of the prediction-range and learning-curve figures
+(1-4); SHAP groups use categorical slots 1-7 in fixed order (validated light mode: no check fails; contrast
+WARN for 3 slots -> every stacked segment >= 8 % carries a printed value and explain_report.md holds the same
+numbers as tables). Identity is never colour alone: stations have their own markers, main levers are filled
+markers and other inputs open ones, reference values are neutral lines.
 
-Figures (PNG + PDF): fig_oat_parity, fig_oat_signs, fig_sweeps, fig_shap_groups, fig_shap_inputs,
-fig_shap_dependence.
+    fig_edge_test_parity      model change vs EnergyPlus change from the base design, one panel per target
+    fig_edge_test_directions  same direction as EnergyPlus? input x (target, station) map
+    fig_sweeps                curves when one input is moved min -> max (warm vs cool station)
+    fig_shap_groups           share of each input group, final models vs the exploratory random forest
+    fig_shap_stations         design-group shares per station (total cooling and peak cooling)
+    fig_hardest_designs       error on the 2T.7 largest-error runs, exploratory model vs final models
 """
 
 from __future__ import annotations
@@ -18,18 +23,39 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from surrogate.climate_gen import AXIS, CITY, GRID, INK, INK2, MUTED, SERIES, SURFACE
-from surrogate.uncertainty import SHORT_T
-
+TARGETS = ["cooling_total_kwh_m2", "eui_kwh_m2", "peak_cooling_w_m2", "lighting_kwh_m2"]
+T_LABEL = {"cooling_total_kwh_m2": "Total cooling", "eui_kwh_m2": "Energy use intensity (EUI)",
+           "peak_cooling_w_m2": "Peak cooling", "lighting_kwh_m2": "Lighting"}
+T_UNIT = {"cooling_total_kwh_m2": "kWh/m²·yr", "eui_kwh_m2": "kWh/m²·yr", "peak_cooling_w_m2": "W/m²",
+          "lighting_kwh_m2": "kWh/m²·yr"}
+T_COLOR = dict(zip(TARGETS, ["#257de0", "#f47230", "#00b894", "#f2a600"]))
+T_MARKER = dict(zip(TARGETS, ["o", "s", "^", "D"]))
 GROUP_ORDER = ["climate", "geometry", "opaque_envelope", "glazing", "window_area", "shading", "orientation"]
-GROUP_COLOUR = dict(zip(GROUP_ORDER, ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6"]))
-GROUP_LABEL = {"climate": "Climate (whole site)", "geometry": "Geometry", "opaque_envelope": "Walls, roof, floor, air",
-               "glazing": "Glass type (U, SHGC)", "window_area": "Window area (WWR)", "shading": "Shading",
+GROUP_COLOR = dict(zip(GROUP_ORDER, ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2"]))
+GROUP_LABEL = {"climate": "Climate (whole station)", "geometry": "Geometry", "opaque_envelope": "Walls, roof, air leakage",
+               "glazing": "Glass type (U, SHGC, VT)", "window_area": "Window area (WWR)", "shading": "Shading",
                "orientation": "Orientation"}
-CLIMATE_STYLE = {"colombo": (SERIES[1], "o", "Colombo"), "minneapolis": (SERIES[0], "s", "Minneapolis")}
-PRIMARY = ["heating_demand_kwh_m2", "cooling_demand_kwh_m2", "eui_kwh_m2"]
-NICE = {"glazing_shgc": "SHGC", "glazing_u": "Glazing U", "wwr_north": "WWR north", "wwr_east": "WWR east",
-        "wwr_south": "WWR south", "wwr_west": "WWR west"}
+STATION_STYLE = {"colombo": ("#257de0", "o", "Colombo (hot, humid coast)"),
+                 "nuwara_eliya": ("#f47230", "s", "Nuwara Eliya (cool upland)")}
+STATION_NAME = {"batticaloa": "Batticaloa", "colombo": "Colombo", "diyatalawa": "Diyatalawa", "galle": "Galle",
+                "hambantota": "Hambantota", "jaffna": "Jaffna", "kandy": "Kandy", "nuwara_eliya": "Nuwara Eliya",
+                "ratnapura": "Ratnapura", "trincomalee": "Trincomalee"}
+WARM_TO_COOL = ["trincomalee", "hambantota", "batticaloa", "jaffna", "colombo", "galle", "ratnapura", "kandy",
+                "diyatalawa", "nuwara_eliya"]
+INPUT_LABEL = {"floor_area": "Floor area", "aspect_ratio": "Aspect ratio", "n_floors": "Storeys",
+               "floor_height": "Storey height", "wall_u_value": "Wall U", "roof_u_value": "Roof U",
+               "wall_solar_absorptance": "Wall solar absorptance", "roof_solar_absorptance": "Roof solar absorptance",
+               "wall_thermal_mass": "Wall thermal mass", "infiltration_q75": "Air leakage",
+               "wwr_north": "WWR north", "wwr_east": "WWR east", "wwr_south": "WWR south", "wwr_west": "WWR west",
+               "glazing_u": "Glazing U", "glazing_shgc": "Glazing SHGC", "vt_shgc_ratio": "VT/SHGC ratio",
+               "overhang_depth_n": "Overhang north", "overhang_depth_e": "Overhang east",
+               "overhang_depth_s": "Overhang south", "overhang_depth_w": "Overhang west",
+               "sidefin_depth": "Side fins", "orientation": "Orientation"}
+INK, INK2, AXIS, GRID, MUTED = "#191919", "#666666", "#8a8a85", "#e4e3dd", "#b5b4ae"
+SWEEP_PANELS = [("glazing_shgc", "cooling_total_kwh_m2"), ("roof_solar_absorptance", "cooling_total_kwh_m2"),
+                ("wwr_south", "cooling_total_kwh_m2")]
+SWEEP_STATIONS = [("colombo", "Colombo (warm)"), ("diyatalawa", "Diyatalawa (cool)")]
+SWEEP_SHOWN = 30
 
 
 def _plt():
@@ -42,12 +68,11 @@ def _plt():
 
 
 def _style(ax, grid_axis="y"):
-    ax.set_facecolor(SURFACE)
-    for side in ("top", "right"):
-        ax.spines[side].set_visible(False)
-    for side in ("left", "bottom"):
-        ax.spines[side].set_color(AXIS)
-    ax.tick_params(colors=INK2, labelsize=8.5, length=0)
+    for s in ("top", "right"):
+        ax.spines[s].set_visible(False)
+    for s in ("left", "bottom"):
+        ax.spines[s].set_color(AXIS)
+    ax.tick_params(colors=INK2, labelsize=8)
     if grid_axis:
         ax.grid(axis=grid_axis, color=GRID, linewidth=0.6)
     ax.set_axisbelow(True)
@@ -56,177 +81,257 @@ def _style(ax, grid_axis="y"):
 def _save(fig, d: Path, name: str) -> Path:
     for ext in ("png", "pdf"):
         fig.savefig(d / f"{name}.{ext}", dpi=200, bbox_inches="tight", facecolor="white")
+    import matplotlib.pyplot as plt
+    plt.close(fig)
     return d / f"{name}.png"
 
 
-def fig_oat_parity(d: Path):
+# ── edge test ───────────────────────────────────────────────────────────────────────────────────
+
+def fig_edge_parity(d: Path) -> Path | None:
+    p = d / "oat_table.csv"
+    if not p.exists():
+        return None
     plt = _plt()
-    t = pd.read_csv(d / "oat_table.csv")
-    c = t[t["counted"]].copy()
-    c["x"] = 100 * c["d_ep"] / c["ep_base"].abs()
-    c["y"] = 100 * c["d_sur"] / c["ep_base"].abs()
-    fig, ax = plt.subplots(figsize=(6.2, 5.6))
-    _style(ax, "both")
-    lim = float(np.nanmax(np.abs(np.r_[c["x"], c["y"]]))) * 1.05 if len(c) else 1.0
-    ax.plot([-lim, lim], [-lim, lim], color=AXIS, linewidth=1.2, zorder=1)
-    ax.axhline(0, color=GRID, linewidth=0.8)
-    ax.axvline(0, color=GRID, linewidth=0.8)
-    for key, (col, mk, lab) in CLIMATE_STYLE.items():
-        for strong, face, size in ((True, col, 46), (False, "white", 30)):
-            g = c[(c["climate_key"] == key) & (c["strong"] == strong)]
-            ax.scatter(g["x"], g["y"], s=size, marker=mk, facecolor=face, edgecolor=col, linewidth=1.2, zorder=3,
-                       label=f"{lab}, {'strong set' if strong else 'other'}")
-    wrong = c[~c["sign_ok"]]
-    ax.scatter(wrong["x"], wrong["y"], s=120, marker="o", facecolor="none", edgecolor=INK, linewidth=1.0, zorder=4,
-               label="Wrong sign")
-    ax.set_xlim(-lim, lim)
-    ax.set_ylim(-lim, lim)
-    ax.set_xlabel("EnergyPlus change from base design (% of base)")
-    ax.set_ylabel("Surrogate change from base design (% of base)")
-    ax.set_title("One-at-a-time test: surrogate vs EnergyPlus (counted changes)")
-    ax.legend(frameon=False, fontsize=7.5, loc="upper left")
-    return _save(fig, d, "fig_oat_parity")
+    tab = pd.read_csv(p)
+    c = tab[tab["counted"]].copy()
+    c["ep_pct"] = 100 * c["d_ep"] / c["ep_base"].abs()
+    c["model_pct"] = 100 * c["d_model"] / c["ep_base"].abs()
+    fig, axes = plt.subplots(1, 4, figsize=(13, 3.6))
+    for ax, t in zip(axes, TARGETS):
+        g = c[c["target"] == t]
+        lim = max(5.0, float(np.nanmax(np.abs(g[["ep_pct", "model_pct"]].to_numpy()))) * 1.08) if len(g) else 5.0
+        ax.plot([-lim, lim], [-lim, lim], color=MUTED, linewidth=1, zorder=1)
+        ax.axhline(0, color=GRID, linewidth=0.8, zorder=0)
+        ax.axvline(0, color=GRID, linewidth=0.8, zorder=0)
+        for st, (col, mk, lab) in STATION_STYLE.items():
+            for strong in (True, False):
+                h = g[(g["climate_key"] == st) & (g["strong"] == strong)]
+                if h.empty:
+                    continue
+                ax.scatter(h["ep_pct"], h["model_pct"], s=34, marker=mk, linewidths=1.2, zorder=3,
+                           facecolor=col if strong else "white", edgecolor=col if strong else col,
+                           label=f"{lab}, {'main lever' if strong else 'other input'}")
+        miss = g[~g["sign_ok"] & g["strong"]]          # main-lever misses only; all misses are listed in the report
+        for _, r in miss.iterrows():
+            ax.annotate(INPUT_LABEL.get(r["parameter"], r["parameter"]), (r["ep_pct"], r["model_pct"]),
+                        fontsize=7, color=INK, xytext=(4, -10), textcoords="offset points")
+        ax.set_xlim(-lim, lim)
+        ax.set_ylim(-lim, lim)
+        ax.set_aspect("equal")
+        _style(ax, None)
+        ax.set_title(T_LABEL[t], loc="left")
+        ax.set_xlabel("EnergyPlus change (% of base)", fontsize=8.5)
+        n_ok = int(g["sign_ok"].sum())
+        ax.text(0.03, 0.97, f"{n_ok}/{len(g)} same direction", transform=ax.transAxes, va="top", fontsize=8, color=INK2)
+    axes[0].set_ylabel("Model change (% of base)", fontsize=8.5)
+    h, l = axes[0].get_legend_handles_labels()
+    fig.legend(h, l, loc="lower center", ncol=4, frameon=False, fontsize=8, bbox_to_anchor=(0.5, -0.13))
+    fig.suptitle("Moving one input to its minimum or maximum: final models vs EnergyPlus "
+                 "(changes larger than 2 % of the base design)", x=0.01, ha="left", fontsize=10, fontweight="bold")
+    fig.tight_layout()
+    return _save(fig, d, "fig_edge_test_parity")
 
 
-def fig_oat_signs(d: Path):
+def fig_edge_directions(d: Path) -> Path | None:
+    p = d / "oat_table.csv"
+    if not p.exists():
+        return None
     plt = _plt()
-    t = pd.read_csv(d / "oat_table.csv")
-    t = t[t["informative"]]
-    t["col"] = t["target"].map(SHORT_T) + " · " + t["climate_key"].map(lambda k: CITY.get(k, k)[:4])
-    t["row"] = t["parameter"] + " (" + t["bound"] + ")"
-    state = np.where(~t["counted"], 0, np.where(t["sign_ok"], 1, 2))
-    t["state"] = state
-    m = t.pivot_table(index="row", columns="col", values="state", aggfunc="first")
-    m = m.reindex(sorted(m.index))
-    from matplotlib.colors import ListedColormap
-    cmap = ListedColormap(["#f1f0ec", SERIES[0], SERIES[1]])
-    fig, ax = plt.subplots(figsize=(0.42 * m.shape[1] + 2.5, 0.22 * m.shape[0] + 1.6))
-    ax.imshow(m.to_numpy(dtype=float), cmap=cmap, vmin=0, vmax=2, aspect="auto", interpolation="nearest")
-    for (i, j), v in np.ndenumerate(m.to_numpy(dtype=float)):
-        if v == 2:
-            ax.text(j, i, "✕", ha="center", va="center", color="white", fontsize=7, fontweight="bold")
-    ax.set_xticks(range(m.shape[1]), m.columns, rotation=60, ha="right", fontsize=7)
-    ax.set_yticks(range(m.shape[0]), m.index, fontsize=7)
-    ax.tick_params(length=0)
+    tab = pd.read_csv(p)
+    tab = tab[tab["informative"]]
+    cols = [(t, s) for t in TARGETS for s in STATION_STYLE]
+    inputs = [i for i in INPUT_LABEL if i in set(tab["parameter"])]
+    fig, ax = plt.subplots(figsize=(7.2, 7.6))
+    for j, (t, s) in enumerate(cols):
+        for i, inp in enumerate(inputs):
+            g = tab[(tab["parameter"] == inp) & (tab["target"] == t) & (tab["climate_key"] == s)]
+            counted = g[g["counted"]]
+            if counted.empty:
+                ax.text(j, i, "·", ha="center", va="center", color=MUTED, fontsize=10)
+                continue
+            ok = int(counted["sign_ok"].sum())
+            n = len(counted)
+            strong = bool(counted["strong"].any())
+            col = INK if ok == n else "#ec4647"
+            txt = "✓" if ok == n else ("✗" if n == 1 else f"✗ {ok}/{n}")
+            ax.text(j, i, txt, ha="center", va="center", color=col, fontsize=9 if ok == n or n == 1 else 7.5,
+                    fontweight="bold" if strong else "normal")
+    ax.set_xticks(range(len(cols)))
+    short = {"cooling_total_kwh_m2": "Cooling", "eui_kwh_m2": "EUI", "peak_cooling_w_m2": "Peak",
+             "lighting_kwh_m2": "Lighting"}
+    ax.set_xticklabels([f"{short[t]}\n{'Colombo' if s == 'colombo' else 'N. Eliya'}" for t, s in cols], fontsize=7.5)
+    ax.set_yticks(range(len(inputs)))
+    ax.set_yticklabels([INPUT_LABEL[i] for i in inputs], fontsize=8)
+    ax.set_xlim(-0.5, len(cols) - 0.5)
+    ax.set_ylim(len(inputs) - 0.5, -0.5)
+    ax.xaxis.tick_top()
     for s in ax.spines.values():
         s.set_visible(False)
-    import matplotlib.patches as mp
-    ax.legend(handles=[mp.Patch(color=SERIES[0], label="Same direction as EnergyPlus"),
-                       mp.Patch(color=SERIES[1], label="Opposite direction (✕)"),
-                       mp.Patch(color="#f1f0ec", label="Not counted (change ≤ 2 % or heating in Colombo)")],
-              frameon=False, fontsize=7.5, loc="upper left", bbox_to_anchor=(1.01, 1.0))
-    ax.set_title("One-at-a-time test: direction agreement per parameter, target and city")
-    return _save(fig, d, "fig_oat_signs")
+    ax.tick_params(length=0, colors=INK2)
+    for j in range(1, len(cols), 2):
+        ax.axvspan(j - 0.5, j + 0.5, color="#f5f4f0", zorder=0)
+    ax.set_title("Does the model move the same way as EnergyPlus?\n✓ same direction at every counted bound, ✗ k/n: k of n "
+                 "right,\n· change below 2 % of base (not counted); bold = main design lever", loc="left", fontsize=9, pad=34)
+    fig.tight_layout()
+    return _save(fig, d, "fig_edge_test_directions")
 
 
-def fig_sweeps(d: Path):
+# ── sweeps ──────────────────────────────────────────────────────────────────────────────────────
+
+def fig_sweeps(d: Path) -> Path | None:
+    p = d / "sweep_curves.npz"
+    if not p.exists():
+        return None
     plt = _plt()
-    s = pd.read_csv(d / "sweep_summary.csv")
-    lab = [f"{NICE.get(r.input, r.input)} → {SHORT_T[r.target]} ({'↑' if r.direction == 'up' else '↓'})"
-           for r in s.itertuples()]
-    fig, ax = plt.subplots(figsize=(6.4, 0.45 * len(s) + 1.2))
-    _style(ax, "x")
-    y = np.arange(len(s))[::-1]
-    ax.barh(y, 100 * s["share_reversing"], height=0.55, color=SERIES[0])
-    for yi, v in zip(y, s["share_reversing"]):
-        ax.text(100 * v + 0.05, yi, f"{100 * v:.1f} %", va="center", fontsize=8, color=INK2)
-    ax.axvline(1.0, color=INK2, linewidth=1.0, linestyle="--")
-    ax.text(1.0, y.max() + 0.6, " 1 % limit (S6)", fontsize=7.5, color=INK2, va="bottom")
-    ax.set_yticks(y, lab)
-    ax.set_xlabel("Designs whose prediction moves the wrong way by more than the CV RMSE (%)")
-    ax.set_title("Monotonic sweeps: share of designs with a reversal")
-    ax.set_xlim(0, max(2.0, 100 * float(s["share_reversing"].max()) * 1.25))
+    z = np.load(p, allow_pickle=False)
+    stations = z["climate_key"].astype(str)
+    present = [(s, lab) for s, lab in SWEEP_STATIONS if (stations == s).any()]
+    panels = [(i, t) for i, t in SWEEP_PANELS if f"{i}__{t}" in z.files]
+    if not panels or not present:
+        return None
+    fig, axes = plt.subplots(len(present), len(panels), figsize=(4.1 * len(panels), 3.1 * len(present)),
+                             squeeze=False, sharey="row")
+    for r, (s, slab) in enumerate(present):
+        for c, (inp, t) in enumerate(panels):
+            ax = axes[r][c]
+            Y = z[f"{inp}__{t}"][stations == s]
+            x = z[f"grid__{inp}"]
+            for k in range(min(SWEEP_SHOWN, len(Y))):
+                ax.plot(x, Y[k], color=T_COLOR[t], alpha=0.28, linewidth=1)
+            ax.plot(x, np.median(Y, axis=0), color=INK, linewidth=2, label="median of the designs")
+            _style(ax)
+            ax.set_title(f"{INPUT_LABEL[inp]} - {slab}", loc="left", fontsize=9)
+            ax.set_xlabel(INPUT_LABEL[inp], fontsize=8.5)
+            if c == 0:
+                ax.set_ylabel(f"{T_LABEL[t]} ({T_UNIT[t]})", fontsize=8.5)
+    axes[0][0].legend(frameon=False, fontsize=8, loc="upper left")
+    fig.suptitle(f"Moving one input from its minimum to its maximum (thin lines: {SWEEP_SHOWN} real designs per "
+                 "station; everything else fixed)", x=0.01, ha="left", fontsize=10, fontweight="bold")
+    fig.tight_layout()
     return _save(fig, d, "fig_sweeps")
 
 
-def _stacked(ax, shares: pd.DataFrame, labels: list[str]):
-    y = np.arange(len(shares))[::-1]
-    left = np.zeros(len(shares))
+# ── SHAP ────────────────────────────────────────────────────────────────────────────────────────
+
+def _stack(ax, y, shares: dict, height=0.36, label_min=0.08):
+    left = 0.0
     for g in GROUP_ORDER:
-        if g not in shares.columns:
+        v = float(shares.get(g, 0.0))
+        if v <= 0:
             continue
-        v = shares[g].fillna(0).to_numpy()
-        ax.barh(y, v * 100, left=left * 100, height=0.6, color=GROUP_COLOUR[g], edgecolor=SURFACE, linewidth=1.0,
-                label=GROUP_LABEL[g])
-        for yi, l, w in zip(y, left, v):
-            if w >= 0.08:
-                ax.text(100 * (l + w / 2), yi, f"{100 * w:.0f}", ha="center", va="center", fontsize=7, color=INK)
+        ax.barh(y, v, left=left, height=height, color=GROUP_COLOR[g], edgecolor="white", linewidth=1.5)
+        if v >= label_min:
+            ax.text(left + v / 2, y, f"{v:.0%}", ha="center", va="center", fontsize=7, color=INK)
         left += v
-    ax.set_yticks(y, labels)
-    ax.set_xlim(0, 100)
-    ax.set_xlabel("Share of mean |SHAP| (%)")
 
 
-def fig_shap_groups(d: Path):
+def fig_shap_groups(d: Path) -> Path | None:
+    p = d / "shap_vs_2t7_groups.csv"
+    if not p.exists():
+        return None
     plt = _plt()
-    sh = pd.read_csv(d / "shap_group_share.csv")
-    cmp_ = pd.read_csv(d / "shap_groups_vs_2p8.csv")
-    fig, axes = plt.subplots(1, 2, figsize=(13.5, 4.8), gridspec_kw={"width_ratios": [1, 1.0], "wspace": 0.55})
-    ov = sh[sh["view"] == "overall"].set_index("target").reindex(
-        [t for t in SHORT_T if t in set(sh["target"])])
-    _style(axes[0], "x")
-    _stacked(axes[0], ov, [SHORT_T[t] for t in ov.index])
-    axes[0].set_title("All climates: what drives each target")
-    axes[0].legend(frameon=False, fontsize=7.5, loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=4)
-    rows = []
-    for t in [t for t in PRIMARY if t in set(cmp_["target"])]:     # 2.8 has per-climate shares for heating, cooling
-        g = cmp_[cmp_["target"] == t]
-        for src, col in (("3.6", "share_3_6"), ("2.8", "share_2_8")):
-            m = g.pivot_table(index="climate_key", columns="group", values=col).mean()
-            rows.append({"label": f"{SHORT_T[t]} · {'final model (3.6)' if src == '3.6' else 'RF (2.8)'}", **m})
-    within = pd.DataFrame(rows).set_index("label")
-    _style(axes[1], "x")
-    _stacked(axes[1], within, list(within.index))
-    axes[1].set_title("Within one climate (mean over climates): 3.6 vs 2.8\n(2.8 reported per-climate shares for heating and cooling only)")
+    g = pd.read_csv(p)
+    targets = [t for t in TARGETS if t in set(g["target"])]
+    fig, ax = plt.subplots(figsize=(9, 0.95 * len(targets) + 1.4))
+    ticks, labels = [], []
+    for i, t in enumerate(targets):
+        h = g[g["target"] == t].set_index("group")
+        y0 = i * 1.0
+        _stack(ax, y0 - 0.2, h["share_final"].to_dict())
+        _stack(ax, y0 + 0.2, h["share_2t7"].to_dict())
+        ticks += [y0 - 0.2, y0 + 0.2]
+        labels += [f"{T_LABEL[t]}: final models", "exploratory random forest"]
+    ax.set_yticks(ticks)
+    ax.set_yticklabels(labels, fontsize=8)
+    ax.invert_yaxis()
+    ax.set_xlim(0, 1)
+    ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
+    _style(ax, "x")
+    ax.set_xlabel("Share of mean |SHAP| (how much each group moves the prediction)", fontsize=8.5)
+    handles = [plt.Rectangle((0, 0), 1, 1, color=GROUP_COLOR[k]) for k in GROUP_ORDER]
+    ax.legend(handles, [GROUP_LABEL[k] for k in GROUP_ORDER], loc="upper center", bbox_to_anchor=(0.5, -0.16),
+              ncol=4, frameon=False, fontsize=8)
+    ax.set_title("What drives each prediction: input groups, final models vs the exploratory analysis",
+                 loc="left")
+    fig.tight_layout()
     return _save(fig, d, "fig_shap_groups")
 
 
-def fig_shap_inputs(d: Path):
+def fig_shap_stations(d: Path) -> Path | None:
+    p = d / "shap_group_share.csv"
+    if not p.exists():
+        return None
     plt = _plt()
-    imp = pd.read_csv(d / "shap_importance.csv")
-    imp = imp[imp["view"] == "overall"].set_index("target")
-    fig, axes = plt.subplots(1, 3, figsize=(13, 4.2))
-    for ax, t in zip(axes, PRIMARY):
+    sh = pd.read_csv(p)
+    sh = sh[sh["climate_key"] != "all"]
+    targets = [t for t in ("cooling_total_kwh_m2", "peak_cooling_w_m2") if t in set(sh["target"])]
+    if not targets:
+        return None
+    stations = [s for s in WARM_TO_COOL if s in set(sh["climate_key"])]
+    fig, axes = plt.subplots(1, len(targets), figsize=(6.2 * len(targets), 0.36 * len(stations) + 1.6), sharey=True,
+                             squeeze=False)
+    for ax, t in zip(axes[0], targets):
+        h = sh[sh["target"] == t].set_index("climate_key")
+        for i, s in enumerate(stations):
+            _stack(ax, i, {g: h.loc[s, g] for g in GROUP_ORDER if g in h.columns and pd.notna(h.loc[s, g])},
+                   height=0.7, label_min=0.10)
+        ax.set_yticks(range(len(stations)))
+        ax.set_yticklabels([STATION_NAME[s] for s in stations], fontsize=8)
+        ax.set_ylim(len(stations) - 0.5, -0.5)
+        ax.set_xlim(0, 1)
+        ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
         _style(ax, "x")
-        if t not in imp.index:
-            continue
-        s = imp.loc[t].drop("view").dropna().astype(float).sort_values(ascending=False).head(10)[::-1]
-        cols = [GROUP_COLOUR["climate"] if k == "climate" else SERIES[1] for k in s.index]
-        ax.barh(range(len(s)), s.to_numpy(), color=cols, height=0.6)
-        ax.set_yticks(range(len(s)), [k.replace("_", " ") for k in s.index], fontsize=8)
-        ax.set_xlabel("Mean |SHAP| (kWh/m²)")
-        ax.set_title(f"{SHORT_T[t]}: top 10 inputs")
-    return _save(fig, d, "fig_shap_inputs")
+        ax.set_title(f"{T_LABEL[t]}", loc="left")
+        ax.set_xlabel("Share of mean |SHAP| among the design inputs", fontsize=8.5)
+    groups = [g for g in GROUP_ORDER if g != "climate"]
+    handles = [plt.Rectangle((0, 0), 1, 1, color=GROUP_COLOR[k]) for k in groups]
+    fig.legend(handles, [GROUP_LABEL[k] for k in groups], loc="lower center", ncol=6, frameon=False, fontsize=8,
+               bbox_to_anchor=(0.5, -0.06))
+    fig.suptitle("Which design choices matter most at each station (stations from warm to cool)", x=0.01,
+                 ha="left", fontsize=10, fontweight="bold")
+    fig.tight_layout()
+    return _save(fig, d, "fig_shap_stations")
 
 
-def fig_shap_dependence(d: Path):
+# ── hardest designs ─────────────────────────────────────────────────────────────────────────────
+
+def fig_hardest(d: Path) -> Path | None:
+    p = d / "recheck_hardest.csv"
+    if not p.exists():
+        return None
     plt = _plt()
-    from surrogate import cv
-    sv = pd.read_csv(d / "shap_by_climate.csv.gz")
-    df, _ = cv.load_training()
-    vals = df.set_index("run_id")
-    panels = [("glazing_shgc", "cooling_demand_kwh_m2"), ("glazing_u", "heating_demand_kwh_m2"),
-              ("wwr_south", "zone_cooling_south_kwh_m2")]
-    fig, axes = plt.subplots(1, 3, figsize=(13, 4.0))
-    for ax, (inp, t) in zip(axes, panels):
-        _style(ax, "both")
-        g = sv[sv["target"] == t]
-        if g.empty:
-            continue
-        x = vals.loc[g["run_id"], inp].to_numpy()
-        ax.scatter(x, g[inp], s=9, color=SERIES[0], alpha=0.55, linewidth=0)
-        ax.axhline(0, color=AXIS, linewidth=0.8)
-        ax.set_xlabel(NICE.get(inp, inp))
-        ax.set_ylabel(f"SHAP for {SHORT_T[t]} (kWh/m²)")
-        ax.set_title(f"{NICE.get(inp, inp)} → {SHORT_T[t]} (within climate)")
-    return _save(fig, d, "fig_shap_dependence")
+    tab = pd.read_csv(p)
+    targets = [t for t in TARGETS if t in set(tab["target"])]
+    fig, ax = plt.subplots(figsize=(5.6, 5.0))
+    hi = float(tab[["abs_err_2t7", "abs_err_final"]].max().max()) * 1.3
+    lo = max(0.05, float(tab[["abs_err_2t7", "abs_err_final"]].min().min()) / 1.5)
+    ax.plot([lo, hi], [lo, hi], color=MUTED, linewidth=1, label="same error")
+    for t in targets:
+        g = tab[tab["target"] == t]
+        ax.scatter(g["abs_err_2t7"], g["abs_err_final"], s=36, marker=T_MARKER[t], color=T_COLOR[t],
+                   edgecolor="white", linewidth=0.8, label=f"{T_LABEL[t]} ({T_UNIT[t]})", zorder=3)
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.set_xlim(lo, hi)
+    ax.set_ylim(lo, hi)
+    fmt = plt.FuncFormatter(lambda v, _: f"{v:g}")
+    for a in (ax.xaxis, ax.yaxis):
+        a.set_major_formatter(fmt)
+        a.set_minor_formatter(plt.NullFormatter())
+    _style(ax, "both")
+    ax.set_xlabel("Error of the exploratory random forest (log scale, target units)", fontsize=8.5)
+    ax.set_ylabel("Error of the final model (design not seen in training)", fontsize=8.5)
+    ax.legend(frameon=False, fontsize=8, loc="upper left")
+    ax.set_title("The runs the first model got most wrong, predicted again", loc="left")
+    fig.tight_layout()
+    return _save(fig, d, "fig_hardest_designs")
 
 
 def make_all(d: Path) -> list[Path]:
     out = []
-    for fn, need in ((fig_oat_parity, "oat_table.csv"), (fig_oat_signs, "oat_table.csv"),
-                     (fig_sweeps, "sweep_summary.csv"), (fig_shap_groups, "shap_group_share.csv"),
-                     (fig_shap_inputs, "shap_importance.csv"), (fig_shap_dependence, "shap_by_climate.csv.gz")):
-        if (d / need).exists():
-            out.append(fn(d))
+    for f in (fig_edge_parity, fig_edge_directions, fig_sweeps, fig_shap_groups, fig_shap_stations, fig_hardest):
+        p = f(d)
+        if p is not None:
+            out.append(p)
     return out

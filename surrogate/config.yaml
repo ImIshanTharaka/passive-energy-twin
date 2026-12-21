@@ -293,3 +293,85 @@ learning_curve_3t5b:
     enough_below: 0.01                                 # every gain < 0.01            -> ENOUGH
     more_data_at: 0.02                                 # any gain >= 0.02 AND > spread -> MORE_DATA
     spread: max_minus_min_of_draws_at_0.75             # otherwise (any gain >= 0.01)  -> ENOUGH_WITH_NOTE
+
+# ── Added 21 Dec 2026 (3T.6, claude/Phase3T.6_Execution_Plan.md Rev 1.1, decisions 3T6-D1..D7 approved by
+# Ishan 21 Dec 2026), BEFORE any 3T.6 run. Nothing above this line was changed. Read by surrogate/explain.py.
+# Final models, physics checks against EnergyPlus, sweeps and SHAP explanations. Holdout untouched.
+explain_3t6:
+  final_models:                                        # 3T6-D1: fitted ONCE here; 3T.7 tests these files
+    fit_rows: all_training_rows                        # 4,000 (holdout never read)
+    network: {model: mlp, study: mlp__all, feature_set: F-D, outputs: all,
+              targets: [cooling_total_kwh_m2, eui_kwh_m2, lighting_kwh_m2]}   # one 9-output fit, 3 kept
+    peak: {model: xgb, feature_set: F-D, targets: [peak_cooling_w_m2]}
+    params: tuned_3t3_unchanged                        # tuning/best_params.json, no re-tuning
+    recipe: same_as_cv                                 # network: 10 % of designs held aside for early stopping
+    pipeline_check:                                    # the final-fit code must reproduce the saved test predictions
+      fold: "0"                                        # grouped fold 0: fit on its training rows, predict its test rows
+      rtol: 1.0e-6
+      compare: {benchmark: [cooling_total_kwh_m2, eui_kwh_m2, peak_cooling_w_m2], r1: [lighting_kwh_m2]}
+    store: {dir: surrogate/outputs/models, format: pickle, manifest: manifest.json, hash: sha256}
+    predict_chunk_rows: 20000
+  oat:                                                 # 3T6-D2, gate S5
+    samples: simulation/sampling/samples_oat.csv       # 2T.5 part B: base + 23 inputs x {lo, hi} x 2 stations
+    results: simulation/outputs/oat/results.csv        # same operation hash and generator as the campaign (plan K2)
+    stations: [colombo, nuwara_eliya]
+    duplicate_of_base: drop                            # orientation__hi = base (plan K3)
+    targets: [cooling_total_kwh_m2, eui_kwh_m2, peak_cooling_w_m2, lighting_kwh_m2]
+    counted_if_abs_delta_ep_gt_share_of_base: 0.02     # = gate S5 min_abs_delta_pct
+    min_share_sign_correct: 0.90                       # = gate S5
+    strong_set:                                        # every counted change here must have the EnergyPlus sign
+      glazing_shgc: [cooling_total_kwh_m2, eui_kwh_m2, peak_cooling_w_m2]
+      roof_solar_absorptance: [cooling_total_kwh_m2, eui_kwh_m2, peak_cooling_w_m2]
+      wall_solar_absorptance: [cooling_total_kwh_m2, eui_kwh_m2]
+      roof_u_value: [cooling_total_kwh_m2, eui_kwh_m2, peak_cooling_w_m2]
+      wall_u_value: [cooling_total_kwh_m2, eui_kwh_m2]
+      wwr_north: [cooling_total_kwh_m2, eui_kwh_m2]
+      wwr_east: [cooling_total_kwh_m2, eui_kwh_m2]
+      wwr_south: [cooling_total_kwh_m2, eui_kwh_m2]
+      wwr_west: [cooling_total_kwh_m2, eui_kwh_m2]
+      vt_shgc_ratio: [lighting_kwh_m2]
+    zero_response_rel: 1.0e-6                          # |model change| <= this x |model base| = no response
+  sweeps:                                              # 3T6-D3, gate S6
+    designs_per_station: 200                           # random training designs per station (2,000)
+    seed: 42
+    n_points: 21                                       # evenly spaced, design_space.yaml bounds
+    judged_at: {all: all_training_stations, warm: station_groups.warm}
+    expectations:                                      # [input, target, direction, judged_at]; others reported only
+      - [glazing_shgc, cooling_total_kwh_m2, up, all]
+      - [glazing_shgc, eui_kwh_m2, up, all]
+      - [glazing_shgc, peak_cooling_w_m2, up, all]
+      - [roof_solar_absorptance, cooling_total_kwh_m2, up, all]
+      - [roof_solar_absorptance, eui_kwh_m2, up, all]
+      - [wall_solar_absorptance, cooling_total_kwh_m2, up, all]
+      - [wall_solar_absorptance, eui_kwh_m2, up, all]
+      - [vt_shgc_ratio, lighting_kwh_m2, down, all]
+      - [wwr_north, cooling_total_kwh_m2, up, warm]    # cool stations: reported, not judged (plan D3)
+      - [wwr_east, cooling_total_kwh_m2, up, warm]
+      - [wwr_south, cooling_total_kwh_m2, up, warm]
+      - [wwr_west, cooling_total_kwh_m2, up, warm]
+    reversal_size: largest_move_against_expected_direction   # up: max over i<j of y_i - y_j
+    threshold: pooled_grouped_cv_rmse_of_deployed_model      # saved out-of-fold predictions, original units
+    max_share_reversing: 0.01                          # = gate S6, per (input, target), judged stations pooled
+    adjudication: {when: s6_warn, max_runs: 300, energyplus: phase2_unchanged, built_only_if_needed: true}  # 3T6-D5
+  shap:                                                # 3T6-D4
+    explainer: shap.PermutationExplainer
+    masker: independent_background
+    max_evals: 500
+    seed: 42
+    rows_per_station: 100                              # stratified random training rows (1,000)
+    background: 100                                    # random training rows across the 10 stations
+    players: 23_design_inputs_plus_one_climate_block   # the block swaps the 4 AC-hour indices of a whole station
+    groups: eda_lib.FEATURE_GROUPS                     # as 2T.7; climate = the one block
+    per_station: design_group_shares_from_the_same_values   # = 2T.7 shap_design_share_by_station definition
+    additivity_rel_tol: 1.0e-4                         # the network computes in float32 (Study 1 K8)
+    runtime_guard: {probe_rows: 20, max_hours_total: 2.0, fallback: {rows_per_station: 50}}
+    compare_2t7: {top_k: 5}
+  recheck:                                             # 3T6-D6, reported only
+    source: simulation/outputs/eda/top_residuals.csv   # 2T.7 untuned random forest, 20 worst rows per primary target
+    predictions: deployed_grouped_out_of_fold          # saved, no new fit
+    still_wrong_if_abs_err_gt_rmse_times: 3
+  timing:                                              # 3T6-D7, reported only
+    view: station_fixed                                # what the tool shows: 23 design inputs, climate fixed
+    background: 50
+    designs: 20
+    statistic: median

@@ -24,13 +24,20 @@ five zone-group cooling secondary; heating is a diagnostic, not a target). Plans
   budgets, M10 selection; primary targets on F-D, lighting and zones on F). Their suites: `test_cv`,
   `test_climate_indices`, `test_features`, `test_ablation`, `test_models`, `test_mlp`, `test_tune`,
   `test_benchmark`.
+- 3T.6 (plan `claude/Phase3T.6_Execution_Plan.md`, config block `explain_3t6`): `explain.py` fits the two
+  deployed models once on all 4,000 runs (network → total cooling, EUI, lighting; XGBoost → peak cooling;
+  `outputs/models/` + `manifest.json` with SHA-256, after a pipeline check against the saved test
+  predictions), then the edge test against the 2T.5 one-at-a-time EnergyPlus runs (gate S5), the sweeps
+  (gate S6), SHAP in the 23 design inputs + climate block, the re-check of the 2T.7 largest-error runs and
+  the explanation timing. Run order: `explain.py --stage all` (or `fit`, `oat`, `sweeps`, `shap --probe`,
+  `shap`, `recheck`, `timing`, `figures`, `report`). Suite: `test_explain`.
 - 3T.3 run order (plan `claude/Phase3T.3_Execution_Plan.md` §5): `benchmark.py --stage probe` →
   `--stage untuned` → `tune.py --model rf|xgb|lgbm|mlp` → `benchmark.py --stage tuned` →
   `tune.py --model lgbm --targets secondary` (+ the best other family if it is RF or XGBoost) →
   `benchmark.py --stage secondary` → `tune.py --model rf|xgb|lgbm|mlp --feature-set R` →
   `benchmark.py --stage factorial` → `benchmark.py --stage select`.
 - Every other module and test suite below is still **Study 1** and is rebuilt in its own 3T step
-  (climate_gen 3T.4, uncertainty 3T.5, explain 3T.6, final_test/timing 3T.7, registry 3T.8). Their
+  (final_test/timing 3T.7, registry 3T.8; climate_gen and target_forms retired in 3T.4). Their
   suites fail until then; the usage text below describes the Study 1 API and is kept as the contract
   for 3T.8.
 

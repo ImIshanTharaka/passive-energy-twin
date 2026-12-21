@@ -1,35 +1,44 @@
+#!/usr/bin/env python3
 """
-explain.py - Sub-task 3.6: final models, physics consistency and SHAP explanations.
+explain.py - 3T.6: final models, physics checks against EnergyPlus, sweeps and SHAP explanations
+(claude/Phase3T.6_Execution_Plan.md, decisions 3T6-D1...D7, approved by Ishan 21 Dec 2026).
 
-Plan: claude/Phase3.6_Execution_Plan.md (decisions H1-H8, agreed 14 Nov 2026). Every setting is read
-from config.yaml block `explain_3_6` (appended 14 Nov 2026, before any 3.6 run).
+Every setting is read from config.yaml block `explain_3t6` (appended 21 Dec 2026, before any 3T.6 run).
+Study 1's version (4 model objects, heating, zone sum) is kept at tag study1-final.
 
 In plain words
-    1. fit      The final model of each target (3.3 / 3.4 selection, `uncertainty_3_5.picks`) is
-                trained ONCE on all 3,000 training rows and saved with SHA-256 hashes (H1). 3.7 tests
-                these files; 3.8 packages them. Four fitted objects serve the 10 targets:
-                    gpr_heating   heating             GPR / C-G+I / log1p (top-15 features)
-                    xgb_eui       EUI                 XGBoost / C-G+I / decomposed
-                    mlp_cg        cooling, peak cooling, 5 zones   one MLP / C-G / direct
-                    mlp_physics   peak heating        14-output MLP / C-G+I / direct
-    2. oat      One-at-a-time test (gate S5, H5): the 86 EnergyPlus runs that move one parameter to
-                its minimum or maximum (Colombo, Minneapolis). Surrogate change vs EnergyPlus change
-                from the base design: same sign?
-    3. sweeps   Monotonic sweeps (gate S6, H6): slide SHGC, glazing U or one facade's WWR over 21
-                values on 200 training designs per climate; any move against physics larger than
-                the model's CV RMSE counts as a reversal.
-    4. zones    Zone-sum consistency (H8, report): area-weighted zone cooling vs building cooling.
-    5. shap     Permutation SHAP in the 21 design inputs + the climate as ONE block (H2, H3), in
-                original units; per-climate view; comparison with the 2.8 RF SHAP.
+    fit      The two deployed models (3T5-D1) are trained ONCE on all 4,000 training runs with the 3T.3
+             settings and the same training recipe as in the tests, and saved with SHA-256 fingerprints:
+                 network   one 9-output neural network on F-D -> total cooling, EUI, lighting
+                 peak      XGBoost on F-D                     -> peak cooling
+             Pipeline check first (official runs): the same code fitted on grouped fold 0 must reproduce the
+             saved out-of-fold predictions, so the shipped model is the tested model. Then save, reload,
+             compare. 3T.7 tests these files; 3T.8 packages them.
+    oat      Edge test (gate S5): the 2T.5 one-at-a-time EnergyPlus runs (base design + each input at its
+             minimum / maximum, Colombo and Nuwara Eliya). Does the model change the same way as EnergyPlus?
+    sweeps   Gate S6: slide one input over 21 values on 200 training designs per station; a move against
+             physics larger than the model's grouped-CV RMSE is a reversal.
+    shap     Permutation SHAP in the 23 design inputs + the climate as ONE block (the 4 AC-hour indices of a
+             whole station), original units; group shares overall and per station; comparison with 2T.7.
+             `--probe` first: timing guard (fallback to 50 rows per station if the run would exceed 2 h).
+    recheck  The 2T.7 largest-error runs: random-forest error then vs the deployed models' saved grouped
+             out-of-fold error now (no new fit).
+    timing   Seconds to explain one design in the tool (climate fixed, both models).
 
-    ./venv/bin/python surrogate/explain.py --stage fit [--dev]
-    ./venv/bin/python surrogate/explain.py --stage oat | sweeps | zones [--dev]
-    ./venv/bin/python surrogate/explain.py --stage shap --probe [--dev]   # timing guard first (H2)
-    ./venv/bin/python surrogate/explain.py --stage shap | figures | report [--dev]
+    ./venv/bin/python surrogate/explain.py --stage fit
+    ./venv/bin/python surrogate/explain.py --stage oat
+    ./venv/bin/python surrogate/explain.py --stage sweeps
+    ./venv/bin/python surrogate/explain.py --stage shap --probe
+    ./venv/bin/python surrogate/explain.py --stage shap
+    ./venv/bin/python surrogate/explain.py --stage recheck
+    ./venv/bin/python surrogate/explain.py --stage timing
+    ./venv/bin/python surrogate/explain.py --stage figures
+    ./venv/bin/python surrogate/explain.py --stage report
+    ./venv/bin/python surrogate/explain.py --stage all          # every stage above, in this order
+    add --dev: 25 % of designs, small models -> outputs/explain_dev/, outputs/models_dev/ (NOT results)
 
-Guards: only training rows are fitted or explained (eda_lib.HoldoutLeakError); only the 10 training
-climates can be predicted here (London's indices are not in the table: KeyError); dev runs write to
-outputs/explain_dev/ and outputs/models_dev/ and are never results.
+Guards: only training rows are fitted or explained (eda_lib.HoldoutLeakError); only the 10 training stations
+can be predicted here (the 3 held-out stations belong to 3T.7: KeyError); dev never writes official folders.
 """
 
 from __future__ import annotations
@@ -46,70 +55,66 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from surrogate import climate_indices as CI
 from surrogate import features as FE
 from surrogate import models
-from surrogate.config import ALL_TARGETS, CONFIG, PRIMARY_TARGETS
-from surrogate.paths import OAT_DIR, OUT, SIM_ROOT
+from surrogate.config import ALL_TARGETS, CONFIG, DATASET_SHA256, STATION_GROUPS
+from surrogate.paths import OUT, SIM_ROOT
 
-# ── Settings: config.yaml block explain_3_6 (frozen 14 Nov 2026, before any 3.6 run) ────────────
+# ── settings: config.yaml block explain_3t6 (appended 21 Dec 2026, before any 3T.6 run) ───────────
 
-CFG = CONFIG["explain_3_6"]
-PICKS: dict = CONFIG["uncertainty_3_5"]["picks"]          # H1: same final model per target
-HEAT, COOL, EUI = models.HEAT, models.COOL, models.EUI
-PEAK_HEAT, PEAK_COOL = "peak_heating_w_m2", "peak_cooling_w_m2"
-HEATING_TARGETS = tuple(CONFIG["targets"]["heating"])     # scored on heating climates only (handoff §4)
-ZONES = ("core", "south", "east", "north", "west")
-ZONE_T = {z: f"zone_cooling_{z}_kwh_m2" for z in ZONES}
-CHUNK = int(CFG["final_models"]["predict_chunk_rows"])
-OBJECTS: dict = CFG["final_models"]["objects"]
+CFG = CONFIG["explain_3t6"]
+_FM = CFG["final_models"]
+NET_SPEC, PEAK_SPEC = dict(_FM["network"]), dict(_FM["peak"])
+FEATURE_SET = NET_SPEC["feature_set"]
+if PEAK_SPEC["feature_set"] != FEATURE_SET:
+    raise RuntimeError("both deployed models use the same feature set (F-D)")
+NET_TARGETS: list[str] = list(NET_SPEC["targets"])
+PEAK_TARGETS: list[str] = list(PEAK_SPEC["targets"])
+TARGETS: list[str] = ["cooling_total_kwh_m2", "eui_kwh_m2", "peak_cooling_w_m2", "lighting_kwh_m2"]
+if sorted(TARGETS) != sorted(NET_TARGETS + PEAK_TARGETS):
+    raise RuntimeError("explain_3t6.final_models must cover the 4 deployed targets exactly once")
+TARGET_OBJECT = {**{t: "network" for t in NET_TARGETS}, **{t: "peak" for t in PEAK_TARGETS}}
+OBJECTS = ("network", "peak")
+CHUNK = int(_FM["predict_chunk_rows"])
+PIPE = dict(_FM["pipeline_check"])
 
 _O = CFG["oat"]
-OAT_CLIMATES = tuple(_O["climates"])
-OAT_REL = float(_O["counted_if_abs_delta_ep_gt_share_of_base"])     # 2 % (S5 as frozen)
-STRONG_SET: dict = {k: list(v) for k, v in _O["strong_set"].items()}
-MIN_SIGN_SHARE = float(_O["min_share_sign_correct"])                 # 0.90
+OAT_STATIONS = tuple(_O["stations"])
+OAT_TARGETS = list(_O["targets"])
+OAT_REL = float(_O["counted_if_abs_delta_ep_gt_share_of_base"])
+MIN_SIGN_SHARE = float(_O["min_share_sign_correct"])
+STRONG_SET: dict[str, list[str]] = {k: list(v) for k, v in _O["strong_set"].items()}
 ZERO_REL = float(_O["zero_response_rel"])
 
 _S = CFG["sweeps"]
-SWEEP_N, SWEEP_SEED, SWEEP_POINTS = int(_S["designs_per_climate"]), int(_S["seed"]), int(_S["n_points"])
-EXPECTATIONS = [tuple(e) for e in _S["expectations"]]                # (input, target, up|down, all|heating)
-MAX_REVERSING = float(_S["max_share_reversing"])                     # 1 %
-
-_Z = CFG["zone_sum"]
-PERIM = float(_Z["perimeter_depth_m"])
-MIN_COOL = float(_Z["min_cooling_kwh_m2"])
+SWEEP_N, SWEEP_SEED, SWEEP_POINTS = int(_S["designs_per_station"]), int(_S["seed"]), int(_S["n_points"])
+EXPECTATIONS: list[tuple[str, str, str, str]] = [tuple(e) for e in _S["expectations"]]
+MAX_REVERSING = float(_S["max_share_reversing"])
+JUDGED_AT = {"all": None, "warm": tuple(STATION_GROUPS["warm"])}      # None = every training station
 
 _H = CFG["shap"]
 MAX_EVALS, SHAP_SEED = int(_H["max_evals"]), int(_H["seed"])
 ADD_TOL = float(_H["additivity_rel_tol"])
-GUARD = _H["runtime_guard"]
+GUARD = dict(_H["runtime_guard"])
+TOP_K = int(_H["compare_2t7"]["top_k"])
 
-DEV_SHAP = {"rows_per_climate": 2, "background_overall": 8, "background_per_climate": 6, "max_evals": 60}
+_R = CFG["recheck"]
+RECHECK_X = float(_R["still_wrong_if_abs_err_gt_rmse_times"])
+_T = CFG["timing"]
+
+DEV_SHAP = {"rows_per_station": 2, "background": 8, "max_evals": 60}
 DEV_SWEEP_N = 10
+DEV_TIMING = {"designs": 2, "background": 6}
 CLIMATE_PLAYER = "climate"
-DESIGN_GROUPS = None      # filled lazily from eda_lib.FEATURE_GROUPS (needs simulation on the path)
+SHORT = {"cooling_total_kwh_m2": "Total cooling", "eui_kwh_m2": "EUI", "peak_cooling_w_m2": "Peak cooling",
+         "lighting_kwh_m2": "Lighting"}
 
-
-def object_for(target: str) -> str:
-    """Name of the fitted object that predicts `target` (from the picks)."""
-    p = PICKS[target]
-    if p["model"] == "gpr":
-        return "gpr_heating"
-    if p["model"] == "xgb" and p["form"] == "decomposed":
-        return "xgb_eui"
-    if p["model"] == "mlp" and p["feature_set"] == "C-G":
-        return "mlp_cg"
-    if p["model"] == "mlp" and p["feature_set"] == "C-G+I":
-        return "mlp_physics"
-    raise ValueError(f"no fitted object for pick {p} of {target}")
-
-
-TARGET_OBJECT = {t: object_for(t) for t in ALL_TARGETS}
-
-
-def object_targets(name: str) -> list[str]:
-    return [t for t in ALL_TARGETS if TARGET_OBJECT[t] == name]
+for _inp, _t, _d, _w in EXPECTATIONS:
+    if _inp not in FE.DESIGN_INPUTS or _t not in TARGETS or _d not in ("up", "down") or _w not in JUDGED_AT:
+        raise RuntimeError(f"bad sweep expectation {(_inp, _t, _d, _w)}")
+for _inp, _ts in STRONG_SET.items():
+    if _inp not in FE.DESIGN_INPUTS or set(_ts) - set(OAT_TARGETS):
+        raise RuntimeError(f"bad strong-set entry {_inp}: {_ts}")
 
 
 # ── paths, bookkeeping ──────────────────────────────────────────────────────────────────────────
@@ -134,14 +139,26 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def _json_default(o):
+    if isinstance(o, np.integer):
+        return int(o)
+    if isinstance(o, np.floating):
+        return float(o)
+    if isinstance(o, np.bool_):
+        return bool(o)
+    if isinstance(o, np.ndarray):
+        return o.tolist()
+    return str(o)
+
+
 def record_stage(d: Path, stage: str, info: dict, dev: bool):
     from surrogate import benchmark as B
     path = d / "explain_result.json"
     data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {"stages": {}}
     data["stages"][stage] = {"official": not dev, "dev": dev, "created_utc": datetime.now(timezone.utc).isoformat(),
-                             "dataset_sha256_training": CONFIG["dataset_sha256"]["training"],
+                             "dataset_sha256_training": DATASET_SHA256["training"], "config_md5": B.config_md5(),
                              "environment": B.environment(), **info}
-    path.write_text(json.dumps(data, indent=2, default=float), encoding="utf-8")
+    path.write_text(json.dumps(data, indent=2, default=_json_default), encoding="utf-8")
 
 
 def read_result(dev: bool) -> dict:
@@ -151,45 +168,39 @@ def read_result(dev: bool) -> dict:
 
 # ── data ────────────────────────────────────────────────────────────────────────────────────────
 
-def load(dev: bool):
-    """(df, heat): training rows (dev: benchmark.load's fixed 25 % design sample) and heating climates."""
+def load(dev: bool) -> pd.DataFrame:
+    """Training rows (dev: benchmark.load's fixed 25 % design sample, all its stations)."""
     from surrogate import benchmark as B
-    df, _, heat = B.load(dev)
-    return df, list(heat)
+    df, _ = B.load(dev)
+    return df
 
 
 _TABLES: dict = {}
 
 
-def climate_table() -> pd.DataFrame:
-    """The 10 training climates: 7 Phase 2 climate inputs (from the training rows) + 7 EPW indices."""
-    if "climate" not in _TABLES:
+def station_table() -> pd.DataFrame:
+    """The 4 AC-hour climate inputs of the 10 training stations (from the full training rows)."""
+    if "stations" not in _TABLES:
         from surrogate import cv
         df, _ = cv.load_training()
         g = df.groupby("climate_key")[FE.CLIMATE_INPUTS]
         if (g.nunique() > 1).any().any():
-            raise AssertionError("climate inputs vary within a climate")
-        _TABLES["climate"] = g.first().join(index_table())
-    return _TABLES["climate"]
+            raise AssertionError("a station has more than one value of a climate input")
+        _TABLES["stations"] = g.first()
+    return _TABLES["stations"]
 
 
-def index_table() -> pd.DataFrame:
-    if "index" not in _TABLES:
-        _TABLES["index"] = CI.training_indices()
-    return _TABLES["index"]
+def raw_frame(designs: pd.DataFrame, station_keys) -> pd.DataFrame:
+    """23 design inputs + a training station per row -> climate_key + the 27 raw inputs.
 
-
-def raw_frame(designs: pd.DataFrame, climate_keys) -> pd.DataFrame:
-    """21 design inputs + a training climate per row -> climate_key + the 28 raw inputs.
-
-    Refuses a climate that is not one of the 10 training climates (London: 3.7 only)."""
-    tab = climate_table()
-    keys = np.asarray(climate_keys).astype(str)
+    Refuses a station that is not one of the 10 training stations (held-out stations: 3T.7 only)."""
+    tab = station_table()
+    keys = np.asarray(station_keys).astype(str)
     if keys.shape == ():
         keys = np.full(len(designs), str(keys))
     bad = sorted(set(keys) - set(tab.index))
     if bad:
-        raise KeyError(f"not a training climate: {bad} (London is scored only in final_test.py, 3.7)")
+        raise KeyError(f"not a training station: {bad} (held-out stations are scored only in 3T.7)")
     out = pd.DataFrame({"climate_key": keys}, index=designs.index)
     for c in FE.DESIGN_INPUTS:
         out[c] = designs[c].to_numpy(dtype=float)
@@ -199,118 +210,101 @@ def raw_frame(designs: pd.DataFrame, climate_keys) -> pd.DataFrame:
     return out
 
 
-def matrices(raw: pd.DataFrame) -> dict[str, pd.DataFrame]:
-    """Model inputs: {"C-G": 63 columns, "C-G+I": 70 columns}, same row order, reset index."""
-    raw = raw.reset_index(drop=True)
-    F = FE.engineer(raw)
-    cg = F[FE.feature_set("C-G")]
-    idx = index_table().loc[raw["climate_key"].astype(str).to_numpy(), CI.INDEX_COLUMNS].reset_index(drop=True)
-    return {"C-G": cg, "C-G+I": pd.concat([cg, idx], axis=1)}
+def model_matrix(raw: pd.DataFrame) -> pd.DataFrame:
+    """Model inputs (feature set F-D, 73 columns), reset index - the one path used by training and prediction."""
+    return FE.engineer(raw.reset_index(drop=True))[FE.feature_set(FEATURE_SET)]
 
 
-# ── 1. final models (H1) ────────────────────────────────────────────────────────────────────────
+# ── 1. final models (3T6-D1) ────────────────────────────────────────────────────────────────────
 
-def object_params(name: str, dev: bool) -> dict:
-    """Frozen settings of one object, exactly as in the CV runs (no re-tuning)."""
+def model_params(dev: bool) -> dict[str, dict]:
+    """3T.3 tuned settings, unchanged (dev: shrunk copies). {"network": params, "peak": params}."""
     from surrogate import benchmark as B
-    from surrogate import climate_gen as CG
-    spec = OBJECTS[name]
-    if name == "gpr_heating":
-        k = CG.resolve_gpr_top_k(dev)
-        if not dev and k != int(spec["top_k"]):
-            raise SystemExit(f"GPR top_k {k} differs from explain_3_6 ({spec['top_k']})")
-        return CG.params_for("gpr", [HEAT], dev, k)[HEAT]
-    if name == "xgb_eui":
-        return CG.params_for("xgb", [HEAT, COOL, EUI], dev, None)
-    if name == "mlp_cg":
-        return B.tuned_params_for("mlp", ALL_TARGETS, dev, allow_missing=dev, feature_set=None if dev else "C-G")[None]
-    if name == "mlp_physics":
-        p = CG.params_for("mlp", PRIMARY_TARGETS, dev, None)[None]
-        return {**p, "max_epochs": 15, "patience": 5} if dev else p
-    raise KeyError(name)
+    from surrogate.config import PRIMARY_TARGETS
+    if NET_SPEC["study"] != "mlp__all" or NET_SPEC["outputs"] != "all":
+        raise ValueError("explain_3t6 network must be the 3T.3 9-output network (mlp__all, outputs all)")
+    net = B.tuned_params_for("mlp", PRIMARY_TARGETS, dev, allow_missing=dev, feature_set=FEATURE_SET)[None]
+    peak = B.tuned_params_for("xgb", PEAK_TARGETS, dev, allow_missing=dev, feature_set=FEATURE_SET)[PEAK_TARGETS[0]]
+    if dev:
+        net, peak = B.dev_params("mlp", net, True), B.dev_params("xgb", peak, True)
+    return {"network": dict(net), "peak": dict(peak)}
 
 
-def fit_object(name: str, df: pd.DataFrame, X: dict[str, pd.DataFrame], dev: bool):
-    """Fit one object on the given training rows (same calls as the 3.3 / 3.4 CV code)."""
+def fit_objects(df: pd.DataFrame, params: dict[str, dict], log=print) -> tuple[dict, dict]:
+    """Fit both deployed models on the given training rows with the CV recipe (cv.cross_val_predict[_multi])."""
     from eda import eda_lib as L
     L.require_training(df)
-    p = object_params(name, dev)
-    ctx = df.reset_index(drop=True)
-    groups = df["design_id"].astype(str).to_numpy()
-    Y = df[ALL_TARGETS].to_numpy(dtype=float, copy=True)
-    if name == "gpr_heating":
-        est = models.make_form("gpr", p, "log1p")(HEAT)
-        return est.fit(X["C-G+I"], df[HEAT].to_numpy(dtype=float, copy=True)), p
-    if name == "xgb_eui":
-        est = models.make_decomposed("xgb", p)(EUI)
-        return est.fit(X["C-G+I"], df[EUI].to_numpy(dtype=float, copy=True), context=ctx), p
-    if name == "mlp_cg":
-        est = models.make_multi("mlp", p)()
-        return est.fit(X["C-G"], Y, groups=groups), p
-    if name == "mlp_physics":
-        est = models.MLPPhysics(p)
-        return est.fit(X["C-G+I"], Y, groups=groups, context=ctx), p
-    raise KeyError(name)
+    df = df.reset_index(drop=True)
+    X = model_matrix(df[["climate_key", *FE.RAW_INPUTS]])
+    objects, info = {}, {}
+    t0 = time.perf_counter()
+    net = models.make_multi("mlp", params["network"])()
+    net.fit(X, df[ALL_TARGETS].to_numpy(dtype=float, copy=True), groups=df["design_id"].astype(str).to_numpy())
+    objects["network"] = net
+    info["network"] = {"model": "mlp", "feature_set": FEATURE_SET, "outputs": list(ALL_TARGETS),
+                       "targets": NET_TARGETS, "params": params["network"], "fit_s": round(time.perf_counter() - t0, 2),
+                       "best_epoch": int(net.best_epoch_), "n_epochs": int(net.n_epochs_)}
+    log(f"  fitted network ({', '.join(NET_TARGETS)}) in {info['network']['fit_s']:.1f} s, "
+        f"best epoch {net.best_epoch_} of {net.n_epochs_}")
+    t0 = time.perf_counter()
+    peak = models.make("xgb", params["peak"])(PEAK_TARGETS[0])
+    peak.fit(X, df[PEAK_TARGETS[0]].to_numpy(dtype=float, copy=True))
+    objects["peak"] = peak
+    info["peak"] = {"model": "xgb", "feature_set": FEATURE_SET, "targets": PEAK_TARGETS, "params": params["peak"],
+                    "fit_s": round(time.perf_counter() - t0, 2)}
+    log(f"  fitted peak    ({PEAK_TARGETS[0]}) in {info['peak']['fit_s']:.1f} s")
+    return objects, info
 
 
 class FinalModels:
-    """The four fitted objects; predict() maps raw inputs (+ training climate) to all 10 targets."""
+    """The two fitted models; predict() maps raw inputs (training station) to the 4 deployed targets."""
 
     def __init__(self, objects: dict, manifest: dict | None = None):
-        missing = sorted(set(TARGET_OBJECT.values()) - set(objects))
+        missing = sorted(set(OBJECTS) - set(objects))
         if missing:
             raise ValueError(f"missing fitted objects {missing}")
         self.objects = objects
         self.manifest = manifest or {}
 
-    # prediction -------------------------------------------------------------------------------
-    def _predict_chunk(self, name: str, X: dict[str, pd.DataFrame]) -> pd.DataFrame:
+    def _predict_chunk(self, name: str, X: pd.DataFrame) -> pd.DataFrame:
+        if list(X.columns) != FE.feature_set(FEATURE_SET):
+            raise AssertionError("model matrix columns differ from feature set F-D")
         est = self.objects[name]
-        if name == "gpr_heating":
-            return pd.DataFrame({HEAT: est.predict(X["C-G+I"])})
-        if name == "xgb_eui":
-            return pd.DataFrame({EUI: est.predict(X["C-G+I"])})
-        if name == "mlp_cg":
-            out = pd.DataFrame(np.asarray(est.predict(X["C-G"]), dtype=float).reshape(len(X["C-G"]), -1),
-                               columns=ALL_TARGETS)
-            return out[object_targets(name)]
-        if name == "mlp_physics":
-            forms = est.predict_forms(X["C-G+I"])
-            return pd.DataFrame({t: forms[(t, "direct")].to_numpy() for t in object_targets(name)})
-        raise KeyError(name)
+        if name == "network":
+            out = pd.DataFrame(np.asarray(est.predict(X), dtype=float).reshape(len(X), -1), columns=ALL_TARGETS)
+            return out[NET_TARGETS]
+        return pd.DataFrame({PEAK_TARGETS[0]: np.asarray(est.predict(X), dtype=float)})
 
     def predict_object(self, name: str, raw: pd.DataFrame) -> pd.DataFrame:
-        """Targets of one object for raw rows (climate_key + 28 inputs), original units, chunked."""
-        parts = []
-        for i in range(0, len(raw), CHUNK):
-            parts.append(self._predict_chunk(name, matrices(raw.iloc[i:i + CHUNK])))
-        out = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=object_targets(name))
+        """Targets of one model for raw rows (climate_key optional + the 27 inputs), chunked, index kept."""
+        parts = [self._predict_chunk(name, model_matrix(raw.iloc[i:i + CHUNK])) for i in range(0, len(raw), CHUNK)]
+        cols = NET_TARGETS if name == "network" else PEAK_TARGETS
+        out = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=cols)
         out.index = raw.index
         return out
 
     def predict(self, raw: pd.DataFrame, targets: list[str] | None = None) -> pd.DataFrame:
-        targets = list(targets or ALL_TARGETS)
+        targets = list(targets or TARGETS)
         names = list(dict.fromkeys(TARGET_OBJECT[t] for t in targets))
-        parts = [self.predict_object(n, raw) for n in names]
-        return pd.concat(parts, axis=1)[targets]
+        return pd.concat([self.predict_object(n, raw) for n in names], axis=1)[targets]
 
-    def predict_designs(self, designs: pd.DataFrame, climate_keys, targets=None) -> pd.DataFrame:
-        return self.predict(raw_frame(designs, climate_keys), targets)
+    def predict_designs(self, designs: pd.DataFrame, station_keys, targets=None) -> pd.DataFrame:
+        return self.predict(raw_frame(designs, station_keys), targets)
 
     # persistence ------------------------------------------------------------------------------
     def save(self, d: Path, info: dict) -> dict:
+        from surrogate import benchmark as B
         files = {}
         for name, est in self.objects.items():
             path = d / f"{name}.pkl"
             with open(path, "wb") as fh:
                 pickle.dump(est, fh, protocol=pickle.HIGHEST_PROTOCOL)
-            files[name] = {"file": path.name, "sha256": sha256(path), "bytes": path.stat().st_size,
-                           "targets": object_targets(name), **info.get(name, {})}
-        from surrogate import benchmark as B
+            files[name] = {"file": path.name, "sha256": sha256(path), "bytes": path.stat().st_size, **info.get(name, {})}
         manifest = {"created_utc": datetime.now(timezone.utc).isoformat(),
-                    "dataset_sha256_training": CONFIG["dataset_sha256"]["training"],
-                    "config_block": "explain_3_6.final_models", "target_object": TARGET_OBJECT,
-                    "picks": PICKS, "environment": B.environment(), "objects": files}
+                    "dataset_sha256_training": DATASET_SHA256["training"], "config_block": "explain_3t6.final_models",
+                    "config_md5": B.config_md5(), "feature_set": FEATURE_SET,
+                    "feature_columns": FE.feature_set(FEATURE_SET), "target_object": TARGET_OBJECT,
+                    "environment": B.environment(), "objects": files}
         (d / "manifest.json").write_text(json.dumps(manifest, indent=2, default=_json_default), encoding="utf-8")
         self.manifest = manifest
         return manifest
@@ -321,14 +315,16 @@ class FinalModels:
         if not mpath.exists():
             raise SystemExit(f"no fitted models in {d}: run `explain.py --stage fit` first")
         manifest = json.loads(mpath.read_text(encoding="utf-8"))
-        if manifest["dataset_sha256_training"] != CONFIG["dataset_sha256"]["training"]:
+        if manifest["dataset_sha256_training"] != DATASET_SHA256["training"]:
             raise RuntimeError("saved models were fitted on another dataset")
+        if manifest.get("feature_columns") != FE.feature_set(FEATURE_SET):
+            raise RuntimeError("saved models use other feature columns than features.feature_set('F-D')")
         objects = {}
         for name, rec in manifest["objects"].items():
             path = d / rec["file"]
             if sha256(path) != rec["sha256"]:
                 raise RuntimeError(f"{path.name}: SHA-256 differs from manifest.json (file changed?)")
-            if name.startswith("mlp"):
+            if name == "network":
                 from surrogate.mlp import _torch
                 _torch()                                     # safe OpenMP import order before unpickling
             with open(path, "rb") as fh:
@@ -336,78 +332,69 @@ class FinalModels:
         return cls(objects, manifest)
 
 
-def _json_default(o):
-    if isinstance(o, (np.integer,)):
-        return int(o)
-    if isinstance(o, (np.floating,)):
-        return float(o)
-    if isinstance(o, np.ndarray):
-        return o.tolist()
-    return str(o)
+def saved_oof(target: str, scheme: str = "grouped") -> pd.DataFrame:
+    """Saved OFFICIAL out-of-fold predictions of the deployed model (3T.3 benchmark / 3T.5 r1 files)."""
+    from surrogate import uncertainty as U
+    return U.errors_frame(target, scheme, dev=False)
 
 
-def object_info(name: str, est, params: dict, fit_s: float) -> dict:
-    spec = OBJECTS[name]
-    info = {"model": spec["model"], "feature_set": spec["feature_set"], "form": spec["form"],
-            "params": params, "fit_s": round(fit_s, 2)}
-    if name == "gpr_heating":
-        base = est.base_
-        info.update(gpr_selected_features=base.selected_features_,
-                    gpr_length_scales=[float(v) for v in base.length_scales_],
-                    gpr_noise_level=float(base.noise_level_), gpr_bound_warnings=base.bound_warnings_)
-    if name.startswith("mlp"):
-        net = est.net_ if name == "mlp_physics" else est
-        info.update(best_epoch=int(net.best_epoch_), n_epochs=int(net.n_epochs_))
-    if name == "xgb_eui":
-        info.update(oa_level_coef=[float(v) for v in est.level_.coef_],
-                    oa_climate_mean={k: float(v) for k, v in est.oa_climate_mean_.items()})
-    return info
+def pipeline_check(df: pd.DataFrame, params: dict[str, dict], log=print) -> dict:
+    """The final-fit code, run on grouped fold PIPE['fold'], must reproduce the saved out-of-fold predictions."""
+    from surrogate import cv
+    folds = {f.name: f for f in cv.grouped_folds(df)}
+    f = folds[str(PIPE["fold"])]
+    objects, _ = fit_objects(df.iloc[f.train], params, log=lambda m: None)
+    fm = FinalModels(objects)
+    test = df.iloc[f.test].reset_index(drop=True)
+    pred = fm.predict(test[["climate_key", *FE.RAW_INPUTS]])
+    res = {}
+    for src, targets in PIPE["compare"].items():
+        for t in targets:
+            saved = saved_oof(t).set_index("run_id")["yhat"]
+            new = pd.Series(pred[t].to_numpy(), index=test["run_id"].to_numpy())
+            ref = saved.reindex(new.index)
+            if ref.isna().any():
+                raise RuntimeError(f"pipeline check {t}: saved predictions miss fold-{f.name} rows")
+            rel = float(((new - ref).abs() / ref.abs().clip(lower=1e-12)).max())
+            res[t] = {"source": src, "max_rel_diff": rel, "ok": bool(rel <= float(PIPE["rtol"])), "n": int(len(new))}
+            log(f"  pipeline check fold {f.name} {t:22s} max rel diff {rel:.1e} -> {'ok' if res[t]['ok'] else 'NO'}")
+    return res
 
 
-def fit_final(df: pd.DataFrame, dev: bool, log=print) -> tuple[FinalModels, dict]:
-    """H1: fit every object once on the given training rows. Returns (models, per-object info)."""
-    from eda import eda_lib as L
-    L.require_training(df)
-    X = matrices(df[["climate_key", *FE.RAW_INPUTS]])
-    ref = CI.feature_matrix(df).reset_index(drop=True)
-    if not np.allclose(X["C-G+I"].to_numpy(), ref[X["C-G+I"].columns].to_numpy(), rtol=0, atol=1e-12):
-        raise AssertionError("explain.matrices differs from climate_indices.feature_matrix")
-    objects, info = {}, {}
-    for name in OBJECTS:
-        t0 = time.perf_counter()
-        est, p = fit_object(name, df, X, dev)
-        objects[name] = est
-        info[name] = object_info(name, est, p, time.perf_counter() - t0)
-        log(f"  fitted {name:12s} ({', '.join(object_targets(name))}) in {info[name]['fit_s']:.1f} s")
-    return FinalModels(objects), info
-
-
-def stage_fit(dev: bool, log=print):
-    df, heat = load(dev)
-    log(f"fit: {len(df)} training rows, {df['climate_key'].nunique()} climates")
-    fm, info = fit_final(df, dev, log)
+def stage_fit(dev: bool, log=print) -> FinalModels:
+    df = load(dev)
+    log(f"fit: {len(df)} training rows, {df['climate_key'].nunique()} stations, feature set {FEATURE_SET}")
+    params = model_params(dev)
+    if dev:
+        pipe = {"skipped": "dev (saved predictions are official full-data fits)"}
+    else:
+        pipe = pipeline_check(df, params, log)
+        bad = [t for t, r in pipe.items() if not r["ok"]]
+        if bad:
+            raise SystemExit(f"pipeline check failed for {bad}: the final-fit code does not reproduce the tested "
+                             "models. STOP and report (nothing saved).")
+    objects, info = fit_objects(df, params, log)
+    fm = FinalModels(objects)
     d = models_dir(dev)
     manifest = fm.save(d, info)
-    back = FinalModels.load(d)                             # round trip: identical predictions
-    sample = df.sample(min(200, len(df)), random_state=0)
-    raw = sample[["climate_key", *FE.RAW_INPUTS]]
+    back = FinalModels.load(d)
+    raw = df[["climate_key", *FE.RAW_INPUTS]]
     a, b = fm.predict(raw), back.predict(raw)
     if not np.array_equal(a.to_numpy(), b.to_numpy()):
         raise AssertionError("saved -> loaded models predict differently")
-    insample = fm.predict(df[["climate_key", *FE.RAW_INPUTS]])
-    fit_summary = {}
-    for t in ALL_TARGETS:
-        rows = df["climate_key"].isin(heat).to_numpy() if t in HEATING_TARGETS else np.ones(len(df), bool)
-        e = insample[t].to_numpy()[rows] - df[t].to_numpy()[rows]
-        fit_summary[t] = {"object": TARGET_OBJECT[t], "in_sample_rmse": float(np.sqrt(np.mean(e ** 2))),
-                          "in_sample_mae": float(np.mean(np.abs(e)))}
-    record_stage(out_dir(dev), "fit", {"models_dir": str(d.relative_to(OUT.parent)), "n_rows": len(df),
-                                       "objects": {k: {kk: v[kk] for kk in ("file", "sha256", "fit_s")}
-                                                   for k, v in manifest["objects"].items()},
-                                       "in_sample": fit_summary,
-                                       "gpr_selected_features": info["gpr_heating"]["gpr_selected_features"]}, dev)
-    log(f"  saved to {d} (manifest.json; reload predicts identically)")
-    log("  GPR heating top features: " + ", ".join(info["gpr_heating"]["gpr_selected_features"] or []))
+    insample = {}
+    for t in TARGETS:
+        e = a[t].to_numpy() - df[t].to_numpy(dtype=float)
+        insample[t] = {"model": TARGET_OBJECT[t], "in_sample_rmse": float(np.sqrt(np.mean(e ** 2))),
+                       "in_sample_mae": float(np.mean(np.abs(e)))}
+    record_stage(out_dir(dev), "fit", {
+        "models_dir": str(d.relative_to(OUT.parent.parent)), "n_rows": int(len(df)), "pipeline_check": pipe,
+        "objects": {k: {kk: v[kk] for kk in ("file", "sha256", "bytes", "fit_s")} for k, v in manifest["objects"].items()},
+        "network_epochs": {"best": info["network"]["best_epoch"], "run": info["network"]["n_epochs"]},
+        "reload_identical": True, "in_sample": insample}, dev)
+    log(f"  saved to {d} (manifest.json; reload predicts identically on all {len(df)} rows)")
+    for t, r in insample.items():
+        log(f"  in-sample {t:22s} RMSE {r['in_sample_rmse']:.3f}")
     return fm
 
 
@@ -415,120 +402,119 @@ def final_models(dev: bool) -> FinalModels:
     return FinalModels.load(models_dir(dev))
 
 
-# ── 2. OAT test (H5, gate S5) ───────────────────────────────────────────────────────────────────
+# ── 2. edge test against the 2T.5 one-at-a-time runs (3T6-D2, gate S5) ───────────────────────────
 
 def load_oat() -> pd.DataFrame:
-    """86 OAT runs: run_id, design_id, climate_key, parameter, bound, 21 design inputs, 10 targets (EnergyPlus)."""
+    """2T.5 one-at-a-time runs: run_id, design_id, climate_key, parameter, bound, 23 design inputs, 4 targets."""
     from runner.output_parser import TARGETS as SOURCES
     samples = pd.read_csv(SIM_ROOT / _O["samples"].split("simulation/", 1)[1])
     results = pd.read_csv(SIM_ROOT / _O["results"].split("simulation/", 1)[1])
-    r = results[["run_id", *SOURCES.values()]].rename(columns={v: k for k, v in SOURCES.items()})
+    src = {t: SOURCES[t] for t in OAT_TARGETS}
+    r = results[["run_id", *src.values()]].rename(columns={v: k for k, v in src.items()})
     oat = samples.merge(r, on="run_id", how="inner", validate="one_to_one")
-    if len(oat) != len(samples) or oat[ALL_TARGETS].isna().any().any():
-        raise AssertionError(f"OAT: {len(oat)} of {len(samples)} runs have results")
-    if set(oat["climate_key"]) != set(OAT_CLIMATES):
-        raise AssertionError(f"OAT climates {sorted(set(oat['climate_key']))} != {OAT_CLIMATES}")
+    if len(oat) != len(samples) or oat[OAT_TARGETS].isna().any().any():
+        raise AssertionError(f"one-at-a-time: {len(oat)} of {len(samples)} runs have results")
+    if set(oat["climate_key"]) != set(OAT_STATIONS):
+        raise AssertionError(f"one-at-a-time stations {sorted(set(oat['climate_key']))} != {OAT_STATIONS}")
     split = oat["design_id"].astype(str).str.split("__", n=1, expand=True)
     oat["parameter"] = split[0]
     oat["bound"] = split[1] if split.shape[1] > 1 else None
     oat.loc[oat["design_id"] == "BASE", ["parameter", "bound"]] = ["BASE", "base"]
+    if set(oat["parameter"]) - {"BASE"} != set(FE.DESIGN_INPUTS):
+        raise AssertionError("one-at-a-time runs do not cover the 23 design inputs")
     return oat
 
 
-def oat_table(fm: FinalModels, oat: pd.DataFrame, heat: list[str]) -> pd.DataFrame:
-    """One row per (parameter, bound, climate, target): EnergyPlus and surrogate change from the base."""
-    pred = fm.predict(raw_frame(oat, oat["climate_key"]))
+def oat_table(fm: FinalModels, oat: pd.DataFrame) -> pd.DataFrame:
+    """One row per (parameter, bound, station, target): EnergyPlus and model change from the base design."""
+    pred = fm.predict(raw_frame(oat, oat["climate_key"]), OAT_TARGETS)
     rows = []
-    for c in OAT_CLIMATES:
+    for c in OAT_STATIONS:
         g = oat[oat["climate_key"] == c]
         base = g[g["design_id"] == "BASE"]
         if len(base) != 1:
-            raise AssertionError(f"OAT {c}: {len(base)} base runs")
+            raise AssertionError(f"one-at-a-time {c}: {len(base)} base runs")
         b = base.index[0]
         base_x = oat.loc[b, FE.DESIGN_INPUTS].to_numpy(dtype=float)
         for i in g.index[g["design_id"] != "BASE"]:
             same = bool(np.allclose(oat.loc[i, FE.DESIGN_INPUTS].to_numpy(dtype=float), base_x, rtol=0, atol=1e-9))
-            for t in ALL_TARGETS:
+            for t in OAT_TARGETS:
                 ep_b, ep_r = float(oat.loc[b, t]), float(oat.loc[i, t])
                 s_b, s_r = float(pred.loc[b, t]), float(pred.loc[i, t])
                 rows.append({"parameter": oat.loc[i, "parameter"], "bound": oat.loc[i, "bound"], "climate_key": c,
                              "target": t, "duplicate_of_base": same, "ep_base": ep_b, "ep_run": ep_r,
-                             "d_ep": ep_r - ep_b, "sur_base": s_b, "sur_run": s_r, "d_sur": s_r - s_b})
-    tab = pd.DataFrame(rows)
-    return classify_oat(tab, heat)
+                             "d_ep": ep_r - ep_b, "model_base": s_b, "model_run": s_r, "d_model": s_r - s_b})
+    return classify_oat(pd.DataFrame(rows))
 
 
-def classify_oat(tab: pd.DataFrame, heat: list[str]) -> pd.DataFrame:
-    """H5 counting rules (pure function of the deltas; tested on synthetic tables)."""
+def classify_oat(tab: pd.DataFrame) -> pd.DataFrame:
+    """3T6-D2 counting rules (a pure function of the changes; tested on synthetic tables)."""
     tab = tab.copy()
     tab["informative"] = ~tab["duplicate_of_base"].astype(bool)
-    is_heat_t = tab["target"].isin(HEATING_TARGETS)
-    tab["scored"] = tab["informative"] & (~is_heat_t | tab["climate_key"].isin(heat))
     tab["rel_ep"] = tab["d_ep"] / tab["ep_base"].abs().where(tab["ep_base"].abs() > 0)
-    tab["counted"] = tab["scored"] & (tab["d_ep"].abs() > OAT_REL * tab["ep_base"].abs())
-    tab["sign_ok"] = np.sign(tab["d_sur"]) == np.sign(tab["d_ep"])
+    tab["counted"] = tab["informative"] & (tab["d_ep"].abs() > OAT_REL * tab["ep_base"].abs())
+    tab["sign_ok"] = np.sign(tab["d_model"]) == np.sign(tab["d_ep"])
     tab["strong"] = [t in STRONG_SET.get(p, []) for p, t in zip(tab["parameter"], tab["target"])]
-    tab["zero_response"] = tab["d_sur"].abs() <= ZERO_REL * tab["sur_base"].abs().clip(lower=1e-12)
-    tab["abs_err"] = (tab["d_sur"] - tab["d_ep"]).abs()
-    tab["ratio"] = tab["d_sur"] / tab["d_ep"].where(tab["d_ep"] != 0)
+    tab["zero_response"] = tab["d_model"].abs() <= ZERO_REL * tab["model_base"].abs().clip(lower=1e-12)
+    tab["abs_err"] = (tab["d_model"] - tab["d_ep"]).abs()
+    tab["ratio"] = tab["d_model"] / tab["d_ep"].where(tab["d_ep"] != 0)
     return tab
 
 
 def s5(tab: pd.DataFrame) -> dict:
-    """Gate S5: (a) every counted strong delta sign-correct; (b) >= 90 % of all counted deltas."""
+    """Gate S5: (a) every counted main-lever change sign-correct; (b) >= 90 % of all counted changes."""
     c = tab[tab["counted"]]
     strong = c[c["strong"]]
     share = float(c["sign_ok"].mean()) if len(c) else float("nan")
     ok_a = bool(strong["sign_ok"].all()) and len(strong) > 0
     ok_b = bool(share >= MIN_SIGN_SHARE)
-    ss_res = float(((c["d_sur"] - c["d_ep"]) ** 2).sum())
+    ss_res = float(((c["d_model"] - c["d_ep"]) ** 2).sum())
     ss_tot = float(((c["d_ep"] - c["d_ep"].mean()) ** 2).sum())
-    cols = ["parameter", "bound", "climate_key", "target", "d_ep", "d_sur", "rel_ep"]
+    cols = ["parameter", "bound", "climate_key", "target", "d_ep", "d_model", "rel_ep"]
     return {"status": "PASS" if ok_a and ok_b else "FAIL", "strong_all_sign_correct": ok_a, "share_ok": ok_b,
             "n_pairs_informative": int(tab.loc[tab["informative"], ["parameter", "bound"]].drop_duplicates().shape[0]),
             "n_dropped_duplicate_pairs": int(tab.loc[~tab["informative"], ["parameter", "bound"]]
                                              .drop_duplicates().shape[0]),
-            "n_deltas_scored": int(tab["scored"].sum()), "n_counted": int(len(c)),
+            "n_changes": int(tab["informative"].sum()), "n_counted": int(len(c)),
             "n_counted_strong": int(len(strong)), "n_strong_sign_correct": int(strong["sign_ok"].sum()),
             "share_sign_correct": share, "threshold_share": MIN_SIGN_SHARE,
-            "r2_delta": 1.0 - ss_res / ss_tot if ss_tot > 0 else float("nan"),
+            "r2_change": 1.0 - ss_res / ss_tot if ss_tot > 0 else float("nan"),
             "median_abs_err_rel_base": float((c["abs_err"] / c["ep_base"].abs()).median()) if len(c) else float("nan"),
             "median_ratio": float(c["ratio"].median()) if len(c) else float("nan"),
             "strong_misses": strong.loc[~strong["sign_ok"], cols].to_dict("records"),
             "other_misses": c.loc[~c["sign_ok"] & ~c["strong"], cols].to_dict("records"),
-            "zero_responses": tab.loc[tab["scored"] & tab["zero_response"] & (tab["d_ep"] != 0),
+            "zero_responses": tab.loc[tab["counted"] & tab["zero_response"],
                                       ["parameter", "bound", "climate_key", "target", "d_ep"]].to_dict("records"),
             "by_target": c.groupby("target")["sign_ok"].agg(["sum", "count"]).astype(int)
                           .rename(columns={"sum": "correct", "count": "counted"}).to_dict("index")}
 
 
-def stage_oat(dev: bool, log=print):
+def stage_oat(dev: bool, log=print) -> dict:
     fm = final_models(dev)
-    _, heat = load(dev)
-    oat = load_oat()
-    tab = oat_table(fm, oat, heat)
+    tab = oat_table(fm, load_oat())
     d = out_dir(dev)
     tab.to_csv(d / "oat_table.csv", index=False)
     res = s5(tab)
     (d / "oat_summary.json").write_text(json.dumps(res, indent=2, default=_json_default), encoding="utf-8")
     record_stage(d, "oat", {"S5": res["status"], "share_sign_correct": res["share_sign_correct"],
                             "n_counted": res["n_counted"], "n_counted_strong": res["n_counted_strong"],
-                            "n_strong_misses": len(res["strong_misses"]), "r2_delta": res["r2_delta"]}, dev)
-    log(f"oat: {res['n_pairs_informative']} informative pairs ({res['n_dropped_duplicate_pairs']} duplicate of base "
-        f"dropped); {res['n_counted']} counted deltas, {res['share_sign_correct']:.1%} sign-correct; strong set "
-        f"{res['n_strong_sign_correct']}/{res['n_counted_strong']}; R2(delta) {res['r2_delta']:.3f} -> S5 {res['status']}")
+                            "n_strong_misses": len(res["strong_misses"]), "r2_change": res["r2_change"]}, dev)
+    log(f"oat: {res['n_pairs_informative']} informative (input, bound) pairs ({res['n_dropped_duplicate_pairs']} "
+        f"duplicate of base dropped); {res['n_counted']} counted changes, {res['share_sign_correct']:.1%} same "
+        f"direction as EnergyPlus; main levers {res['n_strong_sign_correct']}/{res['n_counted_strong']}; "
+        f"R2(change) {res['r2_change']:.3f} -> S5 {res['status']}")
     return res
 
 
-# ── 3. monotonic sweeps (H6, gate S6) ───────────────────────────────────────────────────────────
+# ── 3. sweeps (3T6-D3, gate S6) ─────────────────────────────────────────────────────────────────
 
-def sweep_starts(df: pd.DataFrame, n_per_climate: int, seed: int = SWEEP_SEED) -> pd.DataFrame:
-    """n random training designs per climate (one RNG, climates in sorted order)."""
+def sweep_starts(df: pd.DataFrame, n_per_station: int, seed: int = SWEEP_SEED) -> pd.DataFrame:
+    """n random training designs per station (one RNG, stations in sorted order)."""
     rng = np.random.default_rng(seed)
     parts = []
     for c in sorted(df["climate_key"].astype(str).unique()):
         g = df[df["climate_key"].astype(str) == c]
-        idx = rng.choice(len(g), size=min(n_per_climate, len(g)), replace=False)
+        idx = rng.choice(len(g), size=min(n_per_station, len(g)), replace=False)
         parts.append(g.iloc[np.sort(idx)])
     return pd.concat(parts).reset_index(drop=True)
 
@@ -536,7 +522,7 @@ def sweep_starts(df: pd.DataFrame, n_per_climate: int, seed: int = SWEEP_SEED) -
 def reversal_size(Y: np.ndarray, direction: str) -> np.ndarray:
     """Largest move against the expected direction along each row of Y (n_designs, n_points).
 
-    up:   max over i < j of (y_i - y_j)  - the deepest dip below an earlier value (0 if monotone)
+    up:   max over i < j of (y_i - y_j) - the deepest dip below an earlier value (0 if never falling)
     down: max over i < j of (y_j - y_i)."""
     Y = np.asarray(Y, dtype=float)
     if direction == "down":
@@ -546,14 +532,11 @@ def reversal_size(Y: np.ndarray, direction: str) -> np.ndarray:
     return np.max(np.maximum.accumulate(Y, axis=1) - Y, axis=1)
 
 
-def pick_rmse(heat: list[str]) -> dict[str, float]:
-    """Pooled grouped-CV RMSE of each pick (saved official OOF, scored rows, original units)."""
-    from surrogate import uncertainty as U
+def deployed_rmse() -> dict[str, float]:
+    """Pooled grouped-CV RMSE of each deployed model (saved official out-of-fold predictions, original units)."""
     out = {}
-    for t in ALL_TARGETS:
-        f = U.pick_oof(t, "grouped", dev=False)
-        if t in HEATING_TARGETS:
-            f = f[f["climate_key"].isin(heat)]
+    for t in TARGETS:
+        f = saved_oof(t)
         out[t] = float(np.sqrt(np.mean((f["y"] - f["yhat"]) ** 2)))
     return out
 
@@ -561,6 +544,8 @@ def pick_rmse(heat: list[str]) -> dict[str, float]:
 def sweep_grid(inp: str) -> np.ndarray:
     from surrogate.uncertainty import design_bounds
     b = design_bounds().loc[inp]
+    if bool(b["integer"]):
+        raise ValueError(f"{inp} is an integer input and is not swept")
     return np.linspace(float(b["min"]), float(b["max"]), SWEEP_POINTS)
 
 
@@ -574,208 +559,147 @@ def sweep_predictions(fm: FinalModels, starts: pd.DataFrame, inp: str, targets: 
     return {t: pred[t].to_numpy().reshape(n, k) for t in targets}
 
 
-def run_sweeps(fm: FinalModels, starts: pd.DataFrame, heat: list[str], rmse: dict) -> pd.DataFrame:
-    rows = []
+def judged_mask(stations: np.ndarray, where: str) -> np.ndarray:
+    keep = JUDGED_AT[where]
+    return np.ones(len(stations), bool) if keep is None else np.isin(stations.astype(str), keep)
+
+
+def run_sweeps(fm: FinalModels, starts: pd.DataFrame, rmse: dict) -> tuple[pd.DataFrame, dict]:
+    """Long table (one row per expectation and start design) + the curves (for the figures)."""
+    rows, curves = [], {}
     for inp in dict.fromkeys(e[0] for e in EXPECTATIONS):
         exps = [e for e in EXPECTATIONS if e[0] == inp]
-        P = sweep_predictions(fm, starts, inp, [e[1] for e in exps])
+        P = sweep_predictions(fm, starts, inp, list(dict.fromkeys(e[1] for e in exps)))
         for _, t, direction, where in exps:
-            keep = starts["climate_key"].isin(heat).to_numpy() if where == "heating" else np.ones(len(starts), bool)
-            Y = P[t][keep]
+            Y = P[t]
+            curves[(inp, t)] = Y
             rev = reversal_size(Y, direction)
-            s = starts[keep]
-            rows.append(pd.DataFrame({"input": inp, "target": t, "direction": direction,
-                                      "run_id": s["run_id"].to_numpy(), "climate_key": s["climate_key"].to_numpy(),
-                                      "y_first": Y[:, 0], "y_last": Y[:, -1],
-                                      "net_change": (Y[:, -1] - Y[:, 0]) * (1 if direction == "up" else -1),
+            sign = 1.0 if direction == "up" else -1.0
+            rows.append(pd.DataFrame({"input": inp, "target": t, "direction": direction, "judged_at": where,
+                                      "run_id": starts["run_id"].to_numpy(),
+                                      "climate_key": starts["climate_key"].to_numpy(),
+                                      "judged": judged_mask(starts["climate_key"].to_numpy(), where),
+                                      "y_first": Y[:, 0], "y_last": Y[:, -1], "net_change": (Y[:, -1] - Y[:, 0]) * sign,
                                       "reversal": rev, "rmse": rmse[t], "reverses": rev > rmse[t]}))
-    return pd.concat(rows, ignore_index=True)
+    return pd.concat(rows, ignore_index=True), curves
 
 
 def s6(sw: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
-    pooled = (sw.groupby(["input", "target", "direction"], sort=False)
+    """Gate S6 on the judged stations (pooled per input and target); the per-station table covers all stations."""
+    j = sw[sw["judged"]]
+    pooled = (j.groupby(["input", "target", "direction", "judged_at"], sort=False)
               .agg(n=("reverses", "size"), n_reversing=("reverses", "sum"), share_reversing=("reverses", "mean"),
                    max_reversal=("reversal", "max"), rmse=("rmse", "first"),
                    share_net_wrong=("net_change", lambda v: float((v < 0).mean())))
               .reset_index())
     pooled["warn"] = pooled["share_reversing"] > MAX_REVERSING
-    per_c = (sw.groupby(["input", "target", "climate_key"], sort=False)
-             .agg(n=("reverses", "size"), share_reversing=("reverses", "mean"), max_reversal=("reversal", "max"),
-                  share_net_wrong=("net_change", lambda v: float((v < 0).mean())))
+    per_s = (sw.groupby(["input", "target", "climate_key"], sort=False)
+             .agg(judged=("judged", "first"), n=("reverses", "size"), share_reversing=("reverses", "mean"),
+                  max_reversal=("reversal", "max"), share_net_wrong=("net_change", lambda v: float((v < 0).mean())))
              .reset_index())
     flagged = pooled.loc[pooled["warn"], ["input", "target", "share_reversing"]].to_dict("records")
-    return pooled, per_c, {"status": "WARN" if flagged else "OK", "flagged": flagged, "threshold": MAX_REVERSING}
+    return pooled, per_s, {"status": "WARN" if flagged else "OK", "flagged": flagged, "threshold": MAX_REVERSING}
 
 
-def stage_sweeps(dev: bool, log=print):
+def stage_sweeps(dev: bool, log=print) -> dict:
     fm = final_models(dev)
-    df, heat = load(dev)
+    df = load(dev)
     starts = sweep_starts(df, DEV_SWEEP_N if dev else SWEEP_N)
-    rmse = pick_rmse(heat)
+    rmse = deployed_rmse()
     t0 = time.time()
-    sw = run_sweeps(fm, starts, heat, rmse)
-    pooled, per_c, res = s6(sw)
+    sw, curves = run_sweeps(fm, starts, rmse)
+    pooled, per_s, res = s6(sw)
     d = out_dir(dev)
     sw.to_csv(d / "sweeps.csv.gz", index=False)
     pooled.to_csv(d / "sweep_summary.csv", index=False)
-    per_c.to_csv(d / "sweep_per_climate.csv", index=False)
-    record_stage(d, "sweeps", {"S6": res["status"], "flagged": res["flagged"], "n_starts": len(starts),
+    per_s.to_csv(d / "sweep_per_station.csv", index=False)
+    np.savez_compressed(d / "sweep_curves.npz", run_id=starts["run_id"].to_numpy().astype(str),
+                        climate_key=starts["climate_key"].to_numpy().astype(str),
+                        **{f"{i}__{t}": Y for (i, t), Y in curves.items()},
+                        **{f"grid__{i}": sweep_grid(i) for i in dict.fromkeys(e[0] for e in EXPECTATIONS)})
+    record_stage(d, "sweeps", {"S6": res["status"], "flagged": res["flagged"], "n_starts": int(len(starts)),
                                "rmse_threshold": rmse, "seconds": round(time.time() - t0, 1),
                                "summary": pooled.to_dict("records")}, dev)
     log(f"sweeps: {len(starts)} start designs x {SWEEP_POINTS} points, {time.time() - t0:.0f} s")
     for _, r in pooled.iterrows():
-        log(f"  {r['input']:13s} -> {r['target']:28s} {r['direction']:4s} reversing {r['share_reversing']:6.2%} "
-            f"(max {r['max_reversal']:.3f} vs RMSE {r['rmse']:.3f})")
-    log(f"  -> S6 {res['status']}" + (f" (adjudicate: {res['flagged']})" if res["flagged"] else ""))
+        log(f"  {r['input']:22s} -> {r['target']:22s} {r['direction']:4s} ({r['judged_at']:4s}) reversing "
+            f"{r['share_reversing']:6.2%} (largest {r['max_reversal']:.3f} vs RMSE {r['rmse']:.3f})")
+    log(f"  -> S6 {res['status']}" + (f" (EnergyPlus check needed, 3T6-D5: {res['flagged']})" if res["flagged"] else ""))
     return res
 
 
-# ── 4. zone-sum consistency (H8, report) ────────────────────────────────────────────────────────
-
-def zone_areas(raw: pd.DataFrame) -> pd.DataFrame:
-    """Zone floor areas per storey (m2): perimeter trapezoids of depth 4.57 m + core."""
-    W = np.sqrt(raw["floor_area"].to_numpy(float) / raw["aspect_ratio"].to_numpy(float))
-    L = raw["aspect_ratio"].to_numpy(float) * W
-    d = PERIM
-    return pd.DataFrame({"north": d * (L - d), "south": d * (L - d), "east": d * (W - d), "west": d * (W - d),
-                         "core": (L - 2 * d) * (W - 2 * d)}, index=raw.index)
-
-
-def zone_gap(cool, zones: pd.DataFrame, raw: pd.DataFrame) -> np.ndarray:
-    """(sum(zone area x zone cooling) / floor area - cooling) / cooling."""
-    a = zone_areas(raw)
-    s = sum(a[z].to_numpy() * zones[ZONE_T[z]].to_numpy(float) for z in ZONES) / raw["floor_area"].to_numpy(float)
-    cool = np.asarray(cool, dtype=float)
-    return (s - cool) / cool
-
-
-def lhs_designs(n_per_climate: int, climates: list[str], seed: int) -> pd.DataFrame:
-    """Random designs inside design_space.yaml (scipy LHS; n_floors = floor of uniform [1, 6))."""
-    from scipy.stats import qmc
-    from surrogate.uncertainty import design_bounds
-    b = design_bounds()
-    parts = []
-    for j, c in enumerate(sorted(climates)):
-        u = qmc.LatinHypercube(d=len(FE.DESIGN_INPUTS), seed=seed + j).random(n_per_climate)
-        frame = pd.DataFrame({inp: b.loc[inp, "min"] + u[:, k] * (b.loc[inp, "max"] - b.loc[inp, "min"])
-                              for k, inp in enumerate(FE.DESIGN_INPUTS)})
-        frame["n_floors"] = np.floor(1 + u[:, FE.DESIGN_INPUTS.index("n_floors")] * 5).clip(1, 5)
-        frame["climate_key"] = c
-        parts.append(frame)
-    return pd.concat(parts, ignore_index=True)
-
-
-def _gap_rows(source: str, climate, gap, cool) -> pd.DataFrame:
-    keep = np.asarray(cool, float) >= MIN_COOL
-    return pd.DataFrame({"source": source, "climate_key": np.asarray(climate)[keep], "gap": np.asarray(gap)[keep]})
-
-
-def stage_zones(dev: bool, log=print):
-    from surrogate import uncertainty as U
-    df, _ = load(dev)
-    raw = df[["climate_key", *FE.RAW_INPUTS]]
-    parts = [_gap_rows("energyplus", df["climate_key"], zone_gap(df[COOL], df, raw), df[COOL])]
-    oof = {t: U.pick_oof(t, "grouped", dev=False).set_index("run_id")["yhat"] for t in [COOL, *ZONE_T.values()]}
-    runs = df["run_id"].to_numpy()
-    zones_hat = pd.DataFrame({t: oof[t].reindex(runs).to_numpy() for t in ZONE_T.values()})
-    cool_hat = oof[COOL].reindex(runs).to_numpy()
-    parts.append(_gap_rows("grouped_oof", df["climate_key"], zone_gap(cool_hat, zones_hat, raw.reset_index(drop=True)),
-                           cool_hat))
-    fm = final_models(dev)
-    new = lhs_designs(10 if dev else int(_Z["new_designs"]["per_climate"]), sorted(df["climate_key"].unique()),
-                      int(_Z["new_designs"]["seed"]))
-    rnew = raw_frame(new, new["climate_key"])
-    pred = fm.predict(rnew, [COOL, *ZONE_T.values()])
-    parts.append(_gap_rows("final_models_new_designs", new["climate_key"], zone_gap(pred[COOL], pred, rnew), pred[COOL]))
-    g = pd.concat(parts, ignore_index=True)
-    g["abs_gap"] = g["gap"].abs()
-    summ = lambda x: pd.Series({"n": len(x), "median_abs_gap": x["abs_gap"].median(),  # noqa: E731
-                                "p95_abs_gap": x["abs_gap"].quantile(0.95), "mean_gap": x["gap"].mean()})
-    per_c = g.groupby(["source", "climate_key"]).apply(summ, include_groups=False).reset_index()
-    overall = g.groupby("source").apply(summ, include_groups=False).reset_index()
-    d = out_dir(dev)
-    per_c.to_csv(d / "zone_sum.csv", index=False)
-    record_stage(d, "zones", {"overall": overall.to_dict("records")}, dev)
-    for _, r in overall.iterrows():
-        log(f"  zone sum {r['source']:26s} median |gap| {r['median_abs_gap']:.2%}, 95th pct {r['p95_abs_gap']:.2%}")
-    return overall
-
-
-# ── 5. SHAP in user inputs (H2, H3) ─────────────────────────────────────────────────────────────
+# ── 4. SHAP in user inputs (3T6-D4) ─────────────────────────────────────────────────────────────
 
 def design_groups() -> dict[str, list[str]]:
     from eda import eda_lib as L
     g = {k: list(v) for k, v in L.FEATURE_GROUPS.items() if k != "climate"}
     flat = [c for v in g.values() for c in v]
     if sorted(flat) != sorted(FE.DESIGN_INPUTS):
-        raise AssertionError("eda_lib design groups do not cover the 21 design inputs exactly once")
+        raise AssertionError("eda_lib design groups do not cover the 23 design inputs exactly once")
+    if sorted(L.FEATURE_GROUPS["climate"]) != sorted(FE.CLIMATE_INPUTS):
+        raise AssertionError("eda_lib climate group differs from the 4 AC-hour climate inputs")
     return g
 
 
 def shap_settings(dev: bool, fallback: bool) -> dict:
     if dev:
-        return {**DEV_SHAP}
-    s = {"rows_per_climate": int(_H["rows_per_climate"]), "background_overall": int(_H["background"]["overall"]),
-         "background_per_climate": int(_H["background"]["per_climate"]), "max_evals": MAX_EVALS}
+        return dict(DEV_SHAP)
+    s = {"rows_per_station": int(_H["rows_per_station"]), "background": int(_H["background"]), "max_evals": MAX_EVALS}
     if fallback:
         s.update({k: int(v) for k, v in GUARD["fallback"].items()})
     return s
 
 
-def sample_rows(df: pd.DataFrame, climates: list[str], n_per_climate: int, seed: int) -> pd.DataFrame:
-    """Stratified random training rows (climates in sorted order, one RNG)."""
-    return sweep_starts(df[df["climate_key"].isin(climates)], n_per_climate, seed)
+def sample_rows(df: pd.DataFrame, n_per_station: int, seed: int) -> pd.DataFrame:
+    """Stratified random training rows (stations in sorted order, one RNG)."""
+    return sweep_starts(df, n_per_station, seed)
 
 
-def sample_background(df: pd.DataFrame, climates: list[str], n: int, seed: int) -> pd.DataFrame:
-    g = df[df["climate_key"].isin(climates)]
+def sample_background(df: pd.DataFrame, n: int, seed: int) -> pd.DataFrame:
     rng = np.random.default_rng(seed)
-    return g.iloc[np.sort(rng.choice(len(g), size=min(n, len(g)), replace=False))].reset_index(drop=True)
+    return df.iloc[np.sort(rng.choice(len(df), size=min(n, len(df)), replace=False))].reset_index(drop=True)
 
 
 class OverallModel:
-    """f(Z) for the overall view: Z = 21 design inputs + one climate code (index into `climates`).
+    """f(Z) for the overall view: Z = 23 design inputs + one station code (index into `stations`).
 
-    Swapping the climate player swaps the whole climate (7 inputs + 7 indices) - never a mixed climate."""
+    Swapping the climate player swaps the whole station (its 4 AC-hour indices) - never a mixed climate."""
 
-    def __init__(self, fm: FinalModels, name: str, climates: list[str]):
-        self.fm, self.name, self.climates = fm, name, list(climates)
-        self.targets = object_targets(name)
-        self.calls = 0
+    def __init__(self, fm: FinalModels, name: str, stations: list[str]):
+        self.fm, self.name, self.stations = fm, name, list(stations)
+        self.targets = NET_TARGETS if name == "network" else PEAK_TARGETS
 
     def codes_to_keys(self, codes) -> np.ndarray:
-        idx = np.rint(np.asarray(codes, dtype=float)).astype(int)
-        if (np.abs(np.asarray(codes, float) - idx) > 1e-9).any() or idx.min() < 0 or idx.max() >= len(self.climates):
-            raise AssertionError("climate player received a value that is not a training-climate code")
-        return np.asarray(self.climates)[idx]
+        codes = np.asarray(codes, dtype=float)
+        idx = np.rint(codes).astype(int)
+        if (np.abs(codes - idx) > 1e-9).any() or idx.min() < 0 or idx.max() >= len(self.stations):
+            raise AssertionError("climate player received a value that is not a training-station code")
+        return np.asarray(self.stations)[idx]
 
     def frame(self, Z) -> pd.DataFrame:
         Z = np.asarray(Z, dtype=float)
         designs = pd.DataFrame(Z[:, :len(FE.DESIGN_INPUTS)], columns=FE.DESIGN_INPUTS)
-        designs["n_floors"] = np.rint(designs["n_floors"])
         return raw_frame(designs, self.codes_to_keys(Z[:, -1]))
 
     def __call__(self, Z):
-        self.calls += 1
         return self.fm.predict_object(self.name, self.frame(Z)).to_numpy()
 
     def encode(self, rows: pd.DataFrame) -> np.ndarray:
-        code = {c: i for i, c in enumerate(self.climates)}
+        code = {c: i for i, c in enumerate(self.stations)}
         return np.column_stack([rows[FE.DESIGN_INPUTS].to_numpy(dtype=float),
-                                rows["climate_key"].map(code).to_numpy(dtype=float)])
+                                rows["climate_key"].astype(str).map(code).to_numpy(dtype=float)])
 
 
-class ClimateModel:
-    """f(Z) for the per-climate view: Z = 21 design inputs, climate fixed."""
+class StationModel:
+    """f(Z) with the station fixed: Z = 23 design inputs (what the tool explains for one user's site)."""
 
-    def __init__(self, fm: FinalModels, name: str, climate: str):
-        self.fm, self.name, self.climate = fm, name, climate
-        self.targets = object_targets(name)
+    def __init__(self, fm: FinalModels, name: str, station: str):
+        self.fm, self.name, self.station = fm, name, station
+        self.targets = NET_TARGETS if name == "network" else PEAK_TARGETS
 
     def __call__(self, Z):
         designs = pd.DataFrame(np.asarray(Z, dtype=float), columns=FE.DESIGN_INPUTS)
-        designs["n_floors"] = np.rint(designs["n_floors"])
-        return self.fm.predict_object(self.name, raw_frame(designs, self.climate)).to_numpy()
+        return self.fm.predict_object(self.name, raw_frame(designs, self.station)).to_numpy()
 
     @staticmethod
     def encode(rows: pd.DataFrame) -> np.ndarray:
@@ -801,339 +725,247 @@ def check_additivity(vals, base, pred) -> float:
     return float(gap.max())
 
 
-def object_climates(name: str, heat: list[str], all_climates: list[str]) -> list[str]:
-    return sorted(heat) if any(t in HEATING_TARGETS for t in object_targets(name)) else sorted(all_climates)
-
-
-def explain_object(fm: FinalModels, name: str, view: str, df: pd.DataFrame, heat: list[str], s: dict,
-                   n_rows: int | None = None, log=print) -> tuple[pd.DataFrame, dict]:
-    """SHAP for one fitted object and one view -> long frame (run_id, climate_key, target, player, shap,
-    base, prediction) + timing/additivity info. n_rows: limit per climate (timing probe)."""
-    all_c = sorted(df["climate_key"].astype(str).unique())
-    climates = object_climates(name, heat, all_c)
-    per = n_rows if n_rows is not None else s["rows_per_climate"]
-    rows = sample_rows(df, climates, per, SHAP_SEED)
-    out, t0, worst = [], time.perf_counter(), 0.0
-    if view == "overall":
-        f = OverallModel(fm, name, climates)
-        bg = sample_background(df, climates, s["background_overall"], SHAP_SEED)
-        groups = [(None, rows, f, f.encode(bg))]
-        players = FE.DESIGN_INPUTS + [CLIMATE_PLAYER]
-    else:
-        groups = []
-        for j, c in enumerate(climates):
-            fc = ClimateModel(fm, name, c)
-            bg = sample_background(df, [c], s["background_per_climate"], SHAP_SEED + 1 + j)
-            groups.append((c, rows[rows["climate_key"] == c], fc, fc.encode(bg)))
-        players = list(FE.DESIGN_INPUTS)
-    for _, r, f, B in groups:
-        if r.empty:
-            continue
-        Xe = f.encode(r)
-        vals, base = permutation_shap(f, Xe, B, s["max_evals"])
-        pred = f(Xe)
-        worst = max(worst, check_additivity(vals, base, pred))
-        for k, t in enumerate(f.targets):
-            v = pd.DataFrame(vals[:, :, k], columns=players)
-            v["run_id"] = r["run_id"].to_numpy()
-            v["climate_key"] = r["climate_key"].to_numpy()
-            v["target"], v["base"], v["prediction"] = t, base[:, k], pred[:, k]
-            out.append(v)
+def explain_object(fm: FinalModels, name: str, df: pd.DataFrame, s: dict,
+                   n_per_station: int | None = None) -> tuple[pd.DataFrame, dict]:
+    """Overall-view SHAP for one model -> long frame (run_id, climate_key, target, 24 players, base, prediction)."""
+    stations = sorted(df["climate_key"].astype(str).unique())
+    rows = sample_rows(df, n_per_station if n_per_station is not None else s["rows_per_station"], SHAP_SEED)
+    f = OverallModel(fm, name, stations)
+    bg = sample_background(df, s["background"], SHAP_SEED)
+    t0 = time.perf_counter()
+    Xe = f.encode(rows)
+    vals, base = permutation_shap(f, Xe, f.encode(bg), s["max_evals"])
     secs = time.perf_counter() - t0
-    frame = pd.concat(out, ignore_index=True)
-    frame.insert(0, "view", view)
-    n = frame["run_id"].nunique()
-    info = {"object": name, "view": view, "n_rows": int(n), "seconds": round(secs, 2),
-            "seconds_per_row": secs / max(n, 1), "additivity_max_rel_gap": worst}
+    pred = f(Xe)
+    worst = check_additivity(vals, base, pred)
+    players = FE.DESIGN_INPUTS + [CLIMATE_PLAYER]
+    out = []
+    for k, t in enumerate(f.targets):
+        v = pd.DataFrame(vals[:, :, k], columns=players)
+        v["run_id"], v["climate_key"] = rows["run_id"].to_numpy(), rows["climate_key"].astype(str).to_numpy()
+        v["target"], v["base"], v["prediction"] = t, base[:, k], pred[:, k]
+        out.append(v)
+    info = {"model": name, "n_rows": int(len(rows)), "seconds": round(secs, 2), "seconds_per_row": secs / max(len(rows), 1),
+            "additivity_max_rel_gap": worst}
     if worst > ADD_TOL:
-        raise AssertionError(f"SHAP additivity {name}/{view}: max relative gap {worst:.2e} > {ADD_TOL}")
-    return frame, info
+        raise AssertionError(f"SHAP additivity {name}: max relative gap {worst:.2e} > {ADD_TOL}")
+    return pd.concat(out, ignore_index=True), info
 
 
 def stage_shap_probe(dev: bool, log=print) -> dict:
-    """H2 runtime guard: time `probe_rows` rows per object and view, project the full run."""
+    """Runtime guard: time `probe_rows` rows per model, project the full run, decide the fallback."""
     fm = final_models(dev)
-    df, heat = load(dev)
+    df = load(dev)
     s = shap_settings(dev, fallback=False)
-    probe_n = 1 if dev else int(GUARD["probe_rows"])
-    proj = []
+    n_st = df["climate_key"].nunique()
+    probe_n = 1 if dev else max(1, int(GUARD["probe_rows"]) // n_st)
+    proj, total_h = [], 0.0
     for name in OBJECTS:
-        for view in ("overall", "per_climate"):
-            n_c = len(object_climates(name, heat, sorted(df["climate_key"].unique())))
-            per = max(1, probe_n // n_c) if view == "overall" else 1
-            _, info = explain_object(fm, name, view, df, heat, s, n_rows=per)
-            total_rows = s["rows_per_climate"] * n_c
-            info["projected_hours"] = info["seconds_per_row"] * total_rows / 3600.0
-            proj.append(info)
-            log(f"  probe {name:12s} {view:11s} {info['n_rows']:3d} rows, {info['seconds_per_row']:.2f} s/row "
-                f"-> {info['projected_hours']:.2f} h for {total_rows} rows")
-    worst = max(p["projected_hours"] for p in proj)
-    fallback = (not dev) and worst > float(GUARD["max_hours_per_object_view"])
-    res = {"fallback": bool(fallback), "max_projected_hours": worst, "projection": proj,
-           "rule": f"fallback if any object/view > {GUARD['max_hours_per_object_view']} h",
+        _, info = explain_object(fm, name, df, s, n_per_station=probe_n)
+        rows = s["rows_per_station"] * n_st
+        info["projected_hours"] = info["seconds_per_row"] * rows / 3600.0
+        total_h += info["projected_hours"]
+        proj.append(info)
+        log(f"  probe {name:8s} {info['n_rows']:3d} rows, {info['seconds_per_row']:.2f} s/row "
+            f"-> {info['projected_hours']:.2f} h for {rows} rows")
+    fallback = (not dev) and total_h > float(GUARD["max_hours_total"])
+    res = {"fallback": bool(fallback), "projected_hours_total": total_h, "projection": proj,
+           "rule": f"fallback if the full run would take more than {GUARD['max_hours_total']} h",
            "settings_used": shap_settings(dev, fallback)}
     d = out_dir(dev)
     (d / "shap_timing.json").write_text(json.dumps(res, indent=2, default=_json_default), encoding="utf-8")
-    record_stage(d, "shap_probe", {"fallback": res["fallback"], "max_projected_hours": worst}, dev)
-    log(f"  -> fallback {'YES' if fallback else 'no'} (largest projection {worst:.2f} h); settings {res['settings_used']}")
+    record_stage(d, "shap_probe", {"fallback": res["fallback"], "projected_hours_total": total_h}, dev)
+    log(f"  -> fallback {'YES' if fallback else 'no'} (projected {total_h:.2f} h); settings {res['settings_used']}")
     return res
 
 
-def group_shares(frame: pd.DataFrame, players: list[str], by: list[str]) -> pd.DataFrame:
-    """Share of mean |group SHAP| per group (group value = sum of its players per row), as 2.8."""
+def group_values(frame: pd.DataFrame, with_climate: bool) -> pd.DataFrame:
     groups = design_groups()
-    if CLIMATE_PLAYER in players:
+    if with_climate:
         groups = {CLIMATE_PLAYER: [CLIMATE_PLAYER], **groups}
-    gv = pd.DataFrame({g: frame[cols].sum(axis=1) for g, cols in groups.items()})
+    return pd.DataFrame({g: frame[cols].sum(axis=1) for g, cols in groups.items()}, index=frame.index)
+
+
+def group_shares(frame: pd.DataFrame, by: list[str], with_climate: bool) -> pd.DataFrame:
+    """Share of mean |group SHAP| per group (group value = sum of its players per row), as 2T.7."""
+    gv = group_values(frame, with_climate)
+    cols = list(gv.columns)
     gv[by] = frame[by].to_numpy()
-    imp = gv.groupby(by)[list(groups)].apply(lambda x: x.abs().mean())
+    imp = gv.groupby(by)[cols].apply(lambda x: x.abs().mean())
     return imp.div(imp.sum(axis=1), axis=0).reset_index()
 
 
-def importance(frame: pd.DataFrame, players: list[str], by: list[str]) -> pd.DataFrame:
+def importance(frame: pd.DataFrame, by: list[str]) -> pd.DataFrame:
+    players = FE.DESIGN_INPUTS + [CLIMATE_PLAYER]
     return frame.groupby(by)[players].apply(lambda x: x.abs().mean()).reset_index()
 
 
-def compare_2_8(overall: pd.DataFrame, per_climate: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """(i) per-climate design-group shares vs 2.8; (ii) Spearman of the 21 design inputs vs 2.8."""
+def eda_reference() -> dict:
+    return json.loads((SIM_ROOT / "outputs" / "eda" / "eda_metrics.json").read_text(encoding="utf-8"))
+
+
+def compare_2t7(frame: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """(i) rank agreement of the 23 design inputs; (ii) overall group shares; (iii) design-group shares per
+    station - each against the 2T.7 random-forest SHAP (simulation/outputs/eda/eda_metrics.json)."""
     from scipy.stats import spearmanr
-    ref = json.loads((SIM_ROOT / "outputs" / "eda" / "eda_metrics.json").read_text(encoding="utf-8"))
-    imp = importance(overall, FE.DESIGN_INPUTS + [CLIMATE_PLAYER], ["target"]).set_index("target")
-    k = int(_H["compare_2_8"]["top_k"])
+    ref = eda_reference()
+    imp = importance(frame, ["target"]).set_index("target")
     rank_rows = []
     for t in imp.index:
         ours = imp.loc[t, FE.DESIGN_INPUTS].astype(float)
         theirs = pd.Series(ref["shap_importance"][t])[FE.DESIGN_INPUTS].astype(float)
-        rho = float(spearmanr(ours.to_numpy(), theirs.to_numpy()).statistic)
-        rank_rows.append({"target": t, "spearman_21_design_inputs": rho,
-                          "top5_3_6": ", ".join(ours.sort_values(ascending=False).index[:k]),
-                          "top5_2_8": ", ".join(theirs.sort_values(ascending=False).index[:k]),
-                          "top5_overlap": len(set(ours.nlargest(k).index) & set(theirs.nlargest(k).index))})
-    shares = group_shares(per_climate, list(FE.DESIGN_INPUTS), ["target", "climate_key"])
+        rank_rows.append({"target": t, "spearman_23_design_inputs": float(spearmanr(ours, theirs).statistic),
+                          "top_final": ", ".join(ours.nlargest(TOP_K).index),
+                          "top_2t7": ", ".join(theirs.nlargest(TOP_K).index),
+                          "top_overlap": len(set(ours.nlargest(TOP_K).index) & set(theirs.nlargest(TOP_K).index)),
+                          "top1_same": bool(ours.idxmax() == theirs.idxmax())})
+    ov = group_shares(frame, ["target"], with_climate=True)
     grp_rows = []
-    for _, r in shares.iterrows():
-        old = ref["shap_group_share_by_climate"].get(r["target"], {}).get(r["climate_key"])
+    for _, r in ov.iterrows():
+        old = ref["shap_group_share"].get(r["target"], {})
+        for g in [CLIMATE_PLAYER, *design_groups()]:
+            if g in old:
+                grp_rows.append({"target": r["target"], "group": g, "share_final": float(r[g]),
+                                 "share_2t7": float(old[g]), "difference": float(r[g]) - float(old[g])})
+    ps = group_shares(frame, ["target", "climate_key"], with_climate=False)
+    st_rows = []
+    for _, r in ps.iterrows():
+        old = ref["shap_design_share_by_station"].get(r["target"], {}).get(r["climate_key"])
         if old is None:
             continue
         for g in design_groups():
-            grp_rows.append({"target": r["target"], "climate_key": r["climate_key"], "group": g,
-                             "share_3_6": float(r[g]), "share_2_8": float(old[g]),
-                             "difference": float(r[g]) - float(old[g])})
-    return pd.DataFrame(rank_rows), pd.DataFrame(grp_rows)
-
-
-def phase5_timing(fm: FinalModels, df: pd.DataFrame, heat: list[str], dev: bool) -> dict:
-    """Seconds to explain ONE design for all 10 targets (per-climate view, 50 background rows)."""
-    p = _H["phase5_timing"]
-    n_bg = 6 if dev else int(p["background"])
-    n_designs = 1 if dev else int(p["designs"])
-    rows = sample_rows(df, sorted(heat), 1, SHAP_SEED + 99).head(n_designs)
-    times = []
-    for _, r in rows.iterrows():
-        t0 = time.perf_counter()
-        c = r["climate_key"]
-        bg_all = sample_background(df, [c], n_bg, SHAP_SEED)
-        for name in OBJECTS:
-            f = ClimateModel(fm, name, c)
-            permutation_shap(f, f.encode(r.to_frame().T), f.encode(bg_all), DEV_SHAP["max_evals"] if dev else MAX_EVALS)
-        times.append(time.perf_counter() - t0)
-    return {"designs": len(times), "background": n_bg, "seconds_per_design_median": float(np.median(times)),
-            "seconds_per_design_max": float(np.max(times))}
+            st_rows.append({"target": r["target"], "climate_key": r["climate_key"], "group": g,
+                            "share_final": float(r[g]), "share_2t7": float(old[g]),
+                            "difference": float(r[g]) - float(old[g])})
+    return pd.DataFrame(rank_rows), pd.DataFrame(grp_rows), pd.DataFrame(st_rows)
 
 
 def stage_shap(dev: bool, log=print):
     d = out_dir(dev)
     tpath = d / "shap_timing.json"
     if not tpath.exists():
-        raise SystemExit("run `explain.py --stage shap --probe` first (H2 runtime guard)")
+        raise SystemExit("run `explain.py --stage shap --probe` first (runtime guard)")
     timing = json.loads(tpath.read_text(encoding="utf-8"))
     s = shap_settings(dev, bool(timing["fallback"]))
     fm = final_models(dev)
-    df, heat = load(dev)
-    frames, infos = {"overall": [], "per_climate": []}, []
+    df = load(dev)
+    frames, infos = [], []
     for name in OBJECTS:
-        for view in ("overall", "per_climate"):
-            fr, info = explain_object(fm, name, view, df, heat, s)
-            frames[view].append(fr)
-            infos.append(info)
-            log(f"  shap {name:12s} {view:11s} {info['n_rows']:4d} rows {info['seconds']:8.1f} s "
-                f"(additivity gap {info['additivity_max_rel_gap']:.1e})")
-    overall = pd.concat(frames["overall"], ignore_index=True)
-    per_c = pd.concat(frames["per_climate"], ignore_index=True)
-    overall.to_csv(d / "shap_overall.csv.gz", index=False)
-    per_c.to_csv(d / "shap_by_climate.csv.gz", index=False)
-    players_o = FE.DESIGN_INPUTS + [CLIMATE_PLAYER]
-    imp = pd.concat([importance(overall, players_o, ["target"]).assign(view="overall"),
-                     importance(per_c, FE.DESIGN_INPUTS, ["target"]).assign(view="per_climate")], ignore_index=True)
-    imp.to_csv(d / "shap_importance.csv", index=False)
-    shares = pd.concat([group_shares(overall, players_o, ["target"]).assign(view="overall", climate_key="all"),
-                        group_shares(per_c, FE.DESIGN_INPUTS, ["target", "climate_key"]).assign(view="per_climate")],
-                       ignore_index=True)
+        fr, info = explain_object(fm, name, df, s)
+        frames.append(fr)
+        infos.append(info)
+        log(f"  shap {name:8s} {info['n_rows']:5d} rows {info['seconds']:8.1f} s "
+            f"(additivity gap {info['additivity_max_rel_gap']:.1e})")
+    frame = pd.concat(frames, ignore_index=True)
+    frame.to_csv(d / "shap_values.csv.gz", index=False)
+    importance(frame, ["target"]).to_csv(d / "shap_importance.csv", index=False)
+    importance(frame, ["target", "climate_key"]).to_csv(d / "shap_importance_by_station.csv", index=False)
+    shares = pd.concat([group_shares(frame, ["target"], True).assign(climate_key="all"),
+                        group_shares(frame, ["target", "climate_key"], False)], ignore_index=True)
     shares.to_csv(d / "shap_group_share.csv", index=False)
-    ranks, groups_cmp = compare_2_8(overall, per_c)
-    ranks.to_csv(d / "shap_vs_2p8.csv", index=False)
-    groups_cmp.to_csv(d / "shap_groups_vs_2p8.csv", index=False)
-    p5 = phase5_timing(fm, df, heat, dev)
-    timing["phase5"] = p5
+    ranks, groups_cmp, station_cmp = compare_2t7(frame)
+    ranks.to_csv(d / "shap_vs_2t7_inputs.csv", index=False)
+    groups_cmp.to_csv(d / "shap_vs_2t7_groups.csv", index=False)
+    station_cmp.to_csv(d / "shap_vs_2t7_stations.csv", index=False)
     timing["runs"] = infos
     tpath.write_text(json.dumps(timing, indent=2, default=_json_default), encoding="utf-8")
-    record_stage(d, "shap", {"settings": s, "fallback": bool(timing["fallback"]), "runs": infos, "phase5": p5,
-                             "spearman_vs_2_8": ranks.set_index("target")["spearman_21_design_inputs"].to_dict()}, dev)
+    record_stage(d, "shap", {"settings": s, "fallback": bool(timing["fallback"]), "runs": infos,
+                             "spearman_vs_2t7": ranks.set_index("target")["spearman_23_design_inputs"].to_dict(),
+                             "top1_same_as_2t7": ranks.set_index("target")["top1_same"].to_dict(),
+                             "max_abs_station_share_difference": float(station_cmp["difference"].abs().max())
+                             if len(station_cmp) else None}, dev)
     for _, r in ranks.iterrows():
-        log(f"  vs 2.8 {r['target']:28s} Spearman {r['spearman_21_design_inputs']:.2f}, top-5 overlap {r['top5_overlap']}")
-    log(f"  one design, all 10 targets (Phase 5): {p5['seconds_per_design_median']:.1f} s")
+        log(f"  vs 2T.7 {r['target']:22s} Spearman {r['spearman_23_design_inputs']:.2f}, "
+            f"top-{TOP_K} overlap {r['top_overlap']}, same top input: {r['top1_same']}")
     return ranks
 
 
-# ── 6. adjudication of sweep reversals by EnergyPlus (H6; config explain_3_6_adjudication) ───────
+# ── 5. re-check of the 2T.7 largest-error runs (3T6-D6) ─────────────────────────────────────────
 
-ADJ = CONFIG.get("explain_3_6_adjudication", {})
-ADJ_SAMPLES = SIM_ROOT / "sampling" / "samples_sweep_check.csv"
-ADJ_ID = ("run_id", "batch", "design_set", "design_id", "climate_key")      # = sampler.ID_COLUMNS
-
-
-def adjudication_pairs(dev: bool) -> list[tuple[str, str]]:
-    """(input, target) pairs flagged by the sweeps (share reversing > 1 %)."""
-    s = pd.read_csv(out_dir(dev) / "sweep_summary.csv")
-    return [(r.input, r.target) for r in s.itertuples() if bool(r.warn)]
-
-
-def adjudication_designs(dev: bool) -> pd.DataFrame:
-    """Per flagged pair: `designs_per_pair` random reversing designs (seed) x the 5 grid points,
-    as Phase 2 rows (rounded by sampling.transform, VT = SHGC), plus surrogate bookkeeping columns."""
-    from runner.oat import _fmt
-    from sampling.transform import load_design_space
-    space = load_design_space()
-    sw = pd.read_csv(out_dir(dev) / "sweeps.csv.gz")
-    df, _ = load(dev)
-    by_run = df.set_index("run_id")
-    rng = np.random.default_rng(int(ADJ["seed"]))
-    points = [int(k) for k in ADJ["grid_points"]]
-    batch = str(ADJ["batch"])
-    rows = []
-    for inp, t in adjudication_pairs(dev):
-        rev = sw[(sw["input"] == inp) & (sw["target"] == t) & sw["reverses"].astype(bool)].sort_values("run_id")
-        n = min(int(ADJ["designs_per_pair"]), len(rev))
-        pick = rev.iloc[np.sort(rng.choice(len(rev), size=n, replace=False))]
-        grid = sweep_grid(inp)
-        for src, c in zip(pick["run_id"], pick["climate_key"]):
-            base = {k: float(by_run.loc[src, k]) for k in space.sampled_names}
-            for k in points:
-                vals = dict(base)
-                vals[inp] = float(grid[k])
-                params = space.from_values(vals)
-                rid = f"{batch}_{inp}_{src}_p{k:02d}"
-                rows.append({"run_id": rid, "batch": batch, "design_set": batch,
-                             "design_id": f"{inp}_{src}_p{k:02d}", "climate_key": c,
-                             **{p: _fmt(space, p, params[p]) for p in space.idf_names},
-                             "_input": inp, "_target": t, "_source_run": src, "_point": k})
-    return pd.DataFrame(rows)
+def recheck_table() -> pd.DataFrame:
+    """One row per 2T.7 worst (run, target): random-forest error then vs deployed grouped OOF error now."""
+    src = pd.read_csv(SIM_ROOT / _R["source"].split("simulation/", 1)[1])
+    src = src[src["target"].isin(TARGETS)].copy()
+    rmse = deployed_rmse()
+    parts = []
+    for t, g in src.groupby("target", sort=False):
+        oof = saved_oof(t).set_index("run_id")
+        miss = sorted(set(g["run_id"]) - set(oof.index))
+        if miss:
+            raise RuntimeError(f"recheck {t}: saved predictions lack {miss}")
+        y_new = oof.loc[g["run_id"], "y"].to_numpy()
+        if not np.allclose(y_new, g["y"].to_numpy(dtype=float), rtol=1e-6, atol=1e-3):
+            raise AssertionError(f"recheck {t}: EnergyPlus values differ from the 2T.7 file (other dataset?)")
+        yhat = oof.loc[g["run_id"], "yhat"].to_numpy()
+        parts.append(pd.DataFrame({
+            "run_id": g["run_id"].to_numpy(), "climate_key": g["climate_key"].to_numpy(), "target": t,
+            "y": g["y"].to_numpy(dtype=float), "yhat_2t7": g["yhat"].to_numpy(dtype=float),
+            "abs_err_2t7": g["abs_err"].to_numpy(dtype=float), "yhat_final": yhat, "abs_err_final": np.abs(yhat - y_new),
+            "rmse_final": rmse[t], "n_floors": g["sim_n_floors"].to_numpy(),
+            "unmet_cool_h": g["unmet_cool_h"].to_numpy(dtype=float),
+            "parser_warnings": g["parser_warnings"].fillna("").astype(str).to_numpy()}))
+    tab = pd.concat(parts, ignore_index=True)
+    tab["error_ratio_final_vs_2t7"] = tab["abs_err_final"] / tab["abs_err_2t7"]
+    tab["still_wrong"] = tab["abs_err_final"] > RECHECK_X * tab["rmse_final"]
+    tab["likely_cause"] = np.where(tab["still_wrong"] & (tab["unmet_cool_h"] > 0),
+                                   "cooling set-point not met in EnergyPlus (unmet hours)",
+                                   np.where(tab["still_wrong"], "to inspect", ""))
+    return tab
 
 
-def stage_adjudicate_build(dev: bool, log=print) -> Path:
-    if not ADJ:
-        raise SystemExit("config.yaml has no explain_3_6_adjudication block")
-    from sampling.transform import load_design_space
-    rows = adjudication_designs(dev)
-    if rows.empty:
-        log("adjudicate: no flagged pairs - nothing to simulate")
-        return ADJ_SAMPLES
-    names = load_design_space().idf_names
-    path = ADJ_SAMPLES if not dev else out_dir(dev) / "samples_sweep_check_dev.csv"
-    rows[list(ADJ_ID) + names].to_csv(path, index=False, lineterminator="\n")
-    rows.to_csv(out_dir(dev) / "adjudication_designs.csv", index=False)
-    record_stage(out_dir(dev), "adjudicate_build", {"samples": str(path), "n_runs": len(rows),
-                                                     "pairs": adjudication_pairs(dev)}, dev)
-    log(f"adjudicate: wrote {len(rows)} EnergyPlus runs to {path}")
-    for (inp, t), g in rows.groupby(["_input", "_target"]):
-        log(f"  {inp:10s} -> {t:28s} {g['_source_run'].nunique()} designs x {g['_point'].nunique()} points "
-            f"({', '.join(f'{k}: {v}' for k, v in g.drop_duplicates('_source_run')['climate_key'].value_counts().items())})")
-    return path
+def recheck_summary(tab: pd.DataFrame) -> dict:
+    by_t = tab.groupby("target").agg(n=("run_id", "size"), median_err_2t7=("abs_err_2t7", "median"),
+                                     median_err_final=("abs_err_final", "median"),
+                                     max_err_final=("abs_err_final", "max"), rmse_final=("rmse_final", "first"),
+                                     n_still_wrong=("still_wrong", "sum"))
+    return {"n_rows": int(len(tab)), "n_runs": int(tab["run_id"].nunique()),
+            "n_still_wrong": int(tab["still_wrong"].sum()),
+            "median_error_reduction": float(1.0 - tab["error_ratio_final_vs_2t7"].median()),
+            "by_target": by_t.reset_index().to_dict("records"),
+            "still_wrong": tab.loc[tab["still_wrong"], ["run_id", "target", "y", "yhat_final", "abs_err_final",
+                                                        "rmse_final", "likely_cause"]].to_dict("records")}
 
 
-def wilson(k: int, n: int, z: float = 1.959964) -> tuple[float, float]:
-    if n == 0:
-        return float("nan"), float("nan")
-    p = k / n
-    den = 1 + z * z / n
-    mid = (p + z * z / (2 * n)) / den
-    half = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / den
-    return float(mid - half), float(mid + half)
-
-
-def adjudicate_table(rows: pd.DataFrame, ep: pd.DataFrame, fm: FinalModels, rmse: dict) -> pd.DataFrame:
-    """One row per adjudicated design: EnergyPlus and surrogate values at the 5 points, reversal sizes,
-    verdict (confirmed_by_energyplus | model_error)."""
-    rows = rows.merge(ep, on="run_id", how="left", validate="one_to_one")
-    if rows["_ep"].isna().any():
-        missing = rows.loc[rows["_ep"].isna(), "run_id"].tolist()
-        raise SystemExit(f"{len(missing)} adjudication runs have no EnergyPlus result, e.g. {missing[:3]}")
-    designs = rows[FE.DESIGN_INPUTS].astype(float)
-    rows["_sur"] = np.nan
-    for t, g in rows.groupby("_target"):
-        rows.loc[g.index, "_sur"] = fm.predict_designs(designs.loc[g.index], g["climate_key"], [t])[t].to_numpy()
-    out = []
-    for (inp, t, src), g in rows.sort_values("_point").groupby(["_input", "_target", "_source_run"], sort=False):
-        direction = next(e[2] for e in EXPECTATIONS if e[0] == inp and e[1] == t)
-        e = g["_ep"].to_numpy(dtype=float)[None, :]
-        s = g["_sur"].to_numpy(dtype=float)[None, :]
-        ep_rev, sur_rev = float(reversal_size(e, direction)[0]), float(reversal_size(s, direction)[0])
-        out.append({"input": inp, "target": t, "source_run": src, "climate_key": g["climate_key"].iloc[0],
-                    "rmse": rmse[t], **{f"ep_p{k:02d}": v for k, v in zip(g["_point"], e[0])},
-                    **{f"sur_p{k:02d}": v for k, v in zip(g["_point"], s[0])},
-                    "ep_net_change": float(e[0, -1] - e[0, 0]), "sur_net_change": float(s[0, -1] - s[0, 0]),
-                    "ep_reversal": ep_rev, "sur_reversal": sur_rev,
-                    "mae_5pt": float(np.mean(np.abs(e - s))),
-                    "verdict": "confirmed_by_energyplus" if ep_rev > rmse[t] else "model_error"})
-    return pd.DataFrame(out)
-
-
-def adjudication_summary(tab: pd.DataFrame, pooled: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
-    rows = []
-    for (inp, t), g in tab.groupby(["input", "target"], sort=False):
-        k, n = int((g["verdict"] == "confirmed_by_energyplus").sum()), len(g)
-        share = float(pooled.loc[(pooled["input"] == inp) & (pooled["target"] == t), "share_reversing"].iloc[0])
-        lo, hi = wilson(k, n)
-        adj = share * (1 - k / n)
-        rows.append({"input": inp, "target": t, "observed_share": share, "n_adjudicated": n, "n_confirmed": k,
-                     "confirmed_share": k / n, "confirmed_lo95": lo, "confirmed_hi95": hi,
-                     "adjusted_share": adj, "adjusted_share_hi": share * (1 - lo), "warn": adj > MAX_REVERSING,
-                     "median_mae_5pt": float(g["mae_5pt"].median()),
-                     "ep_net_negative": int((g["ep_net_change"] < 0).sum()),
-                     "sur_net_negative": int((g["sur_net_change"] < 0).sum())})
-    s = pd.DataFrame(rows)
-    other = pooled[~pooled.set_index(["input", "target"]).index.isin(s.set_index(["input", "target"]).index)]
-    warn = bool(s["warn"].any()) or bool(other["warn"].any())
-    return s, {"status": "WARN" if warn else "OK", "rule": ADJ["s6_after_adjudication"],
-               "flagged_after": s.loc[s["warn"], ["input", "target", "adjusted_share"]].to_dict("records")}
-
-
-def stage_adjudicate_score(dev: bool, log=print):
-    from runner.output_parser import TARGETS as SOURCES
+def stage_recheck(dev: bool, log=print) -> dict:
+    tab = recheck_table()
+    res = recheck_summary(tab)
     d = out_dir(dev)
-    rows = pd.read_csv(d / "adjudication_designs.csv")
-    batch_dir = SIM_ROOT / "outputs" / str(ADJ["batch"])
-    res = pd.read_csv(batch_dir / "results.csv")
-    eps = []
-    for t, g in rows.groupby("_target"):
-        eps.append(res[["run_id", SOURCES[t]]].rename(columns={SOURCES[t]: "_ep"})
-                   .loc[lambda x: x["run_id"].isin(g["run_id"])])
-    ep = pd.concat(eps, ignore_index=True)
+    tab.to_csv(d / "recheck_hardest.csv", index=False)
+    record_stage(d, "recheck", res, dev)
+    log(f"recheck: {res['n_runs']} runs ({res['n_rows']} run-target rows); median error "
+        f"{res['median_error_reduction']:.0%} lower than the 2T.7 random forest; still > {RECHECK_X:g}x RMSE: "
+        f"{res['n_still_wrong']}")
+    for r in res["by_target"]:
+        log(f"  {r['target']:22s} median error {r['median_err_2t7']:.1f} -> {r['median_err_final']:.1f} "
+            f"(model RMSE {r['rmse_final']:.2f}); still wrong {int(r['n_still_wrong'])}")
+    return res
+
+
+# ── 6. explanation speed for the tool (3T6-D7) ──────────────────────────────────────────────────
+
+def stage_timing(dev: bool, log=print) -> dict:
     fm = final_models(dev)
-    _, heat = load(dev)
-    tab = adjudicate_table(rows, ep, fm, pick_rmse(heat))
-    pooled = pd.read_csv(d / "sweep_summary.csv")
-    summ, res6 = adjudication_summary(tab, pooled)
-    tab.to_csv(d / "adjudication_table.csv", index=False)
-    summ.to_csv(d / "adjudication_summary.csv", index=False)
-    record_stage(d, "adjudicate", {"S6_after_adjudication": res6["status"], **res6,
-                                   "summary": summ.to_dict("records")}, dev)
-    for r in summ.itertuples():
-        log(f"  {r.input:10s} -> {r.target:28s} confirmed by EnergyPlus {r.n_confirmed}/{r.n_adjudicated} "
-            f"(95 % {r.confirmed_lo95:.2f}-{r.confirmed_hi95:.2f}); adjusted share {r.adjusted_share:.2%} "
-            f"(observed {r.observed_share:.2%})")
-    log(f"  -> S6 after adjudication: {res6['status']}")
-    return res6
+    df = load(dev)
+    n_designs = DEV_TIMING["designs"] if dev else int(_T["designs"])
+    n_bg = DEV_TIMING["background"] if dev else int(_T["background"])
+    max_evals = DEV_SHAP["max_evals"] if dev else MAX_EVALS
+    rng = np.random.default_rng(SHAP_SEED + 99)
+    rows = df.iloc[np.sort(rng.choice(len(df), size=min(n_designs, len(df)), replace=False))]
+    times = []
+    for _, r in rows.iterrows():
+        c = str(r["climate_key"])
+        bg = sample_background(df[df["climate_key"].astype(str) == c], n_bg, SHAP_SEED)
+        t0 = time.perf_counter()
+        for name in OBJECTS:
+            f = StationModel(fm, name, c)
+            permutation_shap(f, f.encode(r.to_frame().T), f.encode(bg), max_evals)
+        times.append(time.perf_counter() - t0)
+    res = {"designs": len(times), "background": n_bg, "max_evals": max_evals, "view": _T["view"],
+           "seconds_per_design_median": float(np.median(times)), "seconds_per_design_max": float(np.max(times))}
+    record_stage(out_dir(dev), "timing", res, dev)
+    log(f"timing: one design, 4 targets, climate fixed: median {res['seconds_per_design_median']:.2f} s "
+        f"(max {res['seconds_per_design_max']:.2f} s, {len(times)} designs)")
+    return res
 
 
 # ── report ──────────────────────────────────────────────────────────────────────────────────────
@@ -1141,71 +973,95 @@ def stage_adjudicate_score(dev: bool, log=print):
 def write_report(dev: bool) -> Path:
     d = out_dir(dev)
     st = read_result(dev)
-    L = [f"# Sub-task 3.6 - interpretability and physics consistency{' (DEV - not results)' if dev else ''}", ""]
+    L = [f"# 3T.6 - final models, physics checks and explanations{' (DEV - NOT results)' if dev else ''}", "",
+         "Plan: `claude/Phase3T.6_Execution_Plan.md` (decisions 3T6-D1...D7). Config block `explain_3t6`.", ""]
     if "fit" in st:
         f = st["fit"]
-        L += ["## Final models (H1)", "", f"Fitted on {f['n_rows']} training rows; files in `{f['models_dir']}`.", "",
-              "| Object | SHA-256 (first 12) | Fit s |", "|---|---|---|"]
+        L += ["## Final models (3T6-D1)", "", f"Fitted once on {f['n_rows']} training runs; files in "
+              f"`{f['models_dir']}` (reload identical: {f['reload_identical']}).", ""]
+        pc = f["pipeline_check"]
+        if "skipped" in pc:
+            L += [f"Pipeline check: skipped ({pc['skipped']}).", ""]
+        else:
+            L += ["Pipeline check (grouped fold 0 refitted with the final-fit code vs the saved test predictions):", "",
+                  "| Target | Saved file | Max relative difference | OK |", "|---|---|---|---|"]
+            L += [f"| {t} | {r['source']} | {r['max_rel_diff']:.1e} | {'yes' if r['ok'] else 'NO'} |" for t, r in pc.items()]
+            L += [""]
+        L += ["| Model | SHA-256 (first 12) | Fit s |", "|---|---|---|"]
         L += [f"| {k} | {v['sha256'][:12]} | {v['fit_s']} |" for k, v in f["objects"].items()]
-        L += ["", "GPR heating features: " + ", ".join(f.get("gpr_selected_features") or []), ""]
+        L += ["", "| Target | In-sample RMSE |", "|---|---|"]
+        L += [f"| {t} | {r['in_sample_rmse']:.3f} |" for t, r in f["in_sample"].items()]
+        L += [""]
     if (d / "oat_summary.json").exists():
         r = json.loads((d / "oat_summary.json").read_text(encoding="utf-8"))
-        L += ["## OAT test (gate S5)", "",
-              f"**S5 {r['status']}** - {r['n_pairs_informative']} informative (parameter, bound) pairs "
-              f"({r['n_dropped_duplicate_pairs']} duplicate of base dropped); {r['n_counted']} counted deltas "
-              f"(|EnergyPlus change| > {OAT_REL:.0%} of base); sign-correct {r['share_sign_correct']:.1%} "
-              f"(needs >= {MIN_SIGN_SHARE:.0%}); strong set {r['n_strong_sign_correct']}/{r['n_counted_strong']}; "
-              f"R2 of surrogate vs EnergyPlus change {r['r2_delta']:.3f}.", "",
+        L += ["## Edge test against EnergyPlus one-at-a-time runs (gate S5)", "",
+              f"**S5 {r['status']}** - {r['n_pairs_informative']} informative (input, bound) pairs "
+              f"({r['n_dropped_duplicate_pairs']} duplicate of base dropped) x 2 stations x 4 targets; "
+              f"{r['n_counted']} counted changes (EnergyPlus change > {OAT_REL:.0%} of base); same direction "
+              f"{r['share_sign_correct']:.1%} (needs >= {MIN_SIGN_SHARE:.0%}); main levers "
+              f"{r['n_strong_sign_correct']}/{r['n_counted_strong']}; R2 of model change vs EnergyPlus change "
+              f"{r['r2_change']:.3f}; median model/EnergyPlus change ratio {r['median_ratio']:.2f}.", "",
               "| Target | Correct / counted |", "|---|---|"]
         L += [f"| {t} | {v['correct']} / {v['counted']} |" for t, v in r["by_target"].items()]
-        for key, title in (("strong_misses", "Strong-set misses"), ("other_misses", "Other misses"),
-                           ("zero_responses", "Zero responses (surrogate does not move)")):
+        for key, title in (("strong_misses", "Main-lever misses"), ("other_misses", "Other misses"),
+                           ("zero_responses", "No model response to a counted change")):
             L += ["", f"{title}: {len(r[key])}"]
             L += [f"- {m['parameter']} {m.get('bound', '')} / {m['climate_key']} / {m['target']}: EnergyPlus "
-                  f"{m['d_ep']:+.3f}" + (f", surrogate {m['d_sur']:+.3f}" if "d_sur" in m else "") for m in r[key]]
+                  f"{m['d_ep']:+.3f}" + (f", model {m['d_model']:+.3f}" if "d_model" in m else "") for m in r[key]]
         L += [""]
     if (d / "sweep_summary.csv").exists():
         s = pd.read_csv(d / "sweep_summary.csv")
-        L += ["## Monotonic sweeps (gate S6)", "", f"**S6 {st.get('sweeps', {}).get('S6', '?')}** "
-              f"(WARN if more than {MAX_REVERSING:.0%} of designs reverse by more than the CV RMSE).", "",
-              "| Input | Target | Expected | Share reversing | Largest reversal | CV RMSE |", "|---|---|---|---|---|---|"]
-        L += [f"| {r.input} | {r.target} | {r.direction} | {r.share_reversing:.2%} | {r.max_reversal:.3f} | {r.rmse:.3f} |"
-              for r in s.itertuples()]
+        L += ["## Sweeps (gate S6)", "", f"**S6 {st.get('sweeps', {}).get('S6', '?')}** (WARN if more than "
+              f"{MAX_REVERSING:.0%} of designs at the judged stations move against physics by more than the model's "
+              "grouped-CV RMSE). Window ratio is judged at the 6 warm stations only (3T6-D3).", "",
+              "| Input | Target | Expected | Judged at | Designs | Share reversing | Largest reversal | CV RMSE |",
+              "|---|---|---|---|---|---|---|---|"]
+        L += [f"| {r.input} | {r.target} | {r.direction} | {r.judged_at} | {r.n} | {r.share_reversing:.2%} | "
+              f"{r.max_reversal:.3f} | {r.rmse:.3f} |" for r in s.itertuples()]
+        ps = pd.read_csv(d / "sweep_per_station.csv")
+        rep = ps[~ps["judged"]]
+        if len(rep):
+            L += ["", "Reported only (cool stations, window ratio):", "",
+                  "| Input | Station | Share reversing | Share with net decrease |", "|---|---|---|---|"]
+            L += [f"| {r.input} | {r.climate_key} | {r.share_reversing:.1%} | {r.share_net_wrong:.1%} |"
+                  for r in rep.itertuples()]
         L += [""]
-    if (d / "adjudication_summary.csv").exists():
-        a = pd.read_csv(d / "adjudication_summary.csv")
-        L += ["### Adjudication by EnergyPlus (H6)", "",
-              f"**S6 after adjudication: {st.get('adjudicate', {}).get('S6_after_adjudication', '?')}** - "
-              "flagged designs re-simulated at 5 points (min, 25 %, 50 %, 75 %, max); a reversal is confirmed when "
-              "EnergyPlus reverses by more than the same CV RMSE; adjusted share = observed share x share not confirmed.",
-              "", "| Input | Target | Observed share | Confirmed by EnergyPlus | 95 % interval | Adjusted share | "
-              "EnergyPlus net decrease | Median 5-point MAE |", "|---|---|---|---|---|---|---|---|"]
-        L += [f"| {r.input} | {r.target} | {r.observed_share:.2%} | {r.n_confirmed}/{r.n_adjudicated} | "
-              f"{r.confirmed_lo95:.2f}-{r.confirmed_hi95:.2f} | {r.adjusted_share:.2%} | {r.ep_net_negative}/{r.n_adjudicated} | "
-              f"{r.median_mae_5pt:.2f} |" for r in a.itertuples()]
-        L += [""]
-    if "zones" in st:
-        L += ["## Zone-sum consistency (report)", "", "| Source | Rows | Median abs gap | 95th pct |", "|---|---|---|---|"]
-        L += [f"| {r['source']} | {int(r['n'])} | {r['median_abs_gap']:.3%} | {r['p95_abs_gap']:.3%} |"
-              for r in st["zones"]["overall"]]
-        L += [""]
-    if (d / "shap_vs_2p8.csv").exists():
-        r = pd.read_csv(d / "shap_vs_2p8.csv")
-        sh = pd.read_csv(d / "shap_group_share.csv")
-        L += ["## SHAP in user inputs", "", "Overall view: share of mean |SHAP| per group (climate = one block).", "",
-              "| Target | " + " | ".join(c for c in sh.columns if c not in ("target", "view", "climate_key")) + " |",
-              "|---|" + "---|" * (len(sh.columns) - 3)]
-        for _, x in sh[sh["view"] == "overall"].iterrows():
-            L.append(f"| {x['target']} | " + " | ".join(f"{x[c]:.1%}" if pd.notna(x[c]) else "-"
-                                                    for c in sh.columns if c not in ("target", "view", "climate_key")) + " |")
-        L += ["", "Comparison with the 2.8 RF SHAP (21 design inputs):", "",
-              "| Target | Spearman | Top-5 overlap | Top 5 (3.6) | Top 5 (2.8) |", "|---|---|---|---|---|"]
-        L += [f"| {x.target} | {x.spearman_21_design_inputs:.2f} | {x.top5_overlap} | {x.top5_3_6} | {x.top5_2_8} |"
-              for x in r.itertuples()]
+    if (d / "shap_vs_2t7_inputs.csv").exists():
+        r = pd.read_csv(d / "shap_vs_2t7_inputs.csv")
+        g = pd.read_csv(d / "shap_vs_2t7_groups.csv")
+        L += ["## SHAP in user inputs (3T6-D4)", "", "Share of mean |SHAP| per group, final models vs the 2T.7 "
+              "random forest (climate = the whole station as one block):", "",
+              "| Target | Group | Final | 2T.7 | Difference |", "|---|---|---|---|---|"]
+        L += [f"| {x.target} | {x.group} | {x.share_final:.1%} | {x.share_2t7:.1%} | {x.difference:+.1%} |"
+              for x in g.itertuples()]
+        L += ["", "Ranking of the 23 design inputs vs 2T.7:", "",
+              f"| Target | Spearman | Top-{TOP_K} overlap | Same top input | Top {TOP_K} (final) | Top {TOP_K} (2T.7) |",
+              "|---|---|---|---|---|---|"]
+        L += [f"| {x.target} | {x.spearman_23_design_inputs:.2f} | {x.top_overlap} | {'yes' if x.top1_same else 'no'} | "
+              f"{x.top_final} | {x.top_2t7} |" for x in r.itertuples()]
         if "shap" in st:
-            p5 = st["shap"]["phase5"]
-            L += ["", f"Explaining one design (all 10 targets, per-climate view, {p5['background']} background rows): "
-                      f"median {p5['seconds_per_design_median']:.1f} s."]
+            L += ["", f"Largest per-station design-group share difference vs 2T.7: "
+                      f"{st['shap']['max_abs_station_share_difference']:.1%}. Settings: {st['shap']['settings']}."]
+        L += [""]
+    if "recheck" in st:
+        rc = st["recheck"]
+        L += ["## Largest-error runs of 2T.7, re-checked (3T6-D6)", "",
+              f"{rc['n_runs']} runs ({rc['n_rows']} run-target rows); median error {rc['median_error_reduction']:.0%} "
+              f"lower than the 2T.7 random forest; still wrong by more than {RECHECK_X:g}x the model RMSE: "
+              f"{rc['n_still_wrong']}.", "",
+              "| Target | Rows | Median error 2T.7 | Median error final | Largest final | Model RMSE | Still wrong |",
+              "|---|---|---|---|---|---|---|"]
+        L += [f"| {x['target']} | {x['n']} | {x['median_err_2t7']:.2f} | {x['median_err_final']:.2f} | "
+              f"{x['max_err_final']:.2f} | {x['rmse_final']:.2f} | {int(x['n_still_wrong'])} |" for x in rc["by_target"]]
+        L += [f"- {x['run_id']} / {x['target']}: EnergyPlus {x['y']:.1f}, model {x['yhat_final']:.1f} "
+              f"({x['likely_cause']})" for x in rc["still_wrong"]]
+        L += [""]
+    if "timing" in st:
+        t = st["timing"]
+        L += ["## Explanation speed for the tool (3T6-D7)", "",
+              f"One design, 4 targets, climate fixed, {t['background']} background rows, {t['max_evals']} evaluations: "
+              f"median {t['seconds_per_design_median']:.2f} s (max {t['seconds_per_design_max']:.2f} s, "
+              f"{t['designs']} designs).", ""]
     path = d / "explain_report.md"
     path.write_text("\n".join(L) + "\n", encoding="utf-8")
     return path
@@ -1213,39 +1069,47 @@ def write_report(dev: bool) -> Path:
 
 # ── CLI ─────────────────────────────────────────────────────────────────────────────────────────
 
+STAGES = ("fit", "oat", "sweeps", "shap", "recheck", "timing", "figures", "report", "all")
+
+
+def run_stage(stage: str, dev: bool, probe: bool, log=print):
+    if stage == "fit":
+        stage_fit(dev, log)
+    elif stage == "oat":
+        stage_oat(dev, log)
+    elif stage == "sweeps":
+        stage_sweeps(dev, log)
+    elif stage == "shap":
+        stage_shap_probe(dev, log) if probe else stage_shap(dev, log)
+    elif stage == "recheck":
+        stage_recheck(dev, log)
+    elif stage == "timing":
+        stage_timing(dev, log)
+    elif stage == "figures":
+        from surrogate import explain_figures
+        for p in explain_figures.make_all(out_dir(dev)):
+            log(f"  wrote {p.name}")
+    if stage != "figures":
+        write_report(dev)
+
+
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="Sub-task 3.6: final models, physics checks, SHAP")
-    ap.add_argument("--stage", required=True,
-                    choices=["fit", "oat", "sweeps", "zones", "shap", "adjudicate", "figures", "report"])
-    ap.add_argument("--dev", action="store_true", help="small data and models -> outputs/explain_dev, models_dev")
-    ap.add_argument("--probe", action="store_true", help="with --stage shap: timing probe only (H2 guard)")
-    ap.add_argument("--build", action="store_true", help="with --stage adjudicate: write the EnergyPlus sample file")
-    ap.add_argument("--score", action="store_true", help="with --stage adjudicate: compare after the EnergyPlus run")
+    ap = argparse.ArgumentParser(description="3T.6: final models, physics checks, SHAP explanations")
+    ap.add_argument("--stage", required=True, choices=STAGES)
+    ap.add_argument("--dev", action="store_true", help="25 %% of designs, small models -> *_dev folders (not results)")
+    ap.add_argument("--probe", action="store_true", help="with --stage shap: timing probe only (runtime guard)")
     a = ap.parse_args(argv)
     if a.dev:
         print("[DEV] small data and models; numbers are NOT results", flush=True)
     t0 = time.time()
     log = lambda m: print(m, flush=True)  # noqa: E731
-    if a.stage == "fit":
-        stage_fit(a.dev, log)
-    elif a.stage == "oat":
-        stage_oat(a.dev, log)
-    elif a.stage == "sweeps":
-        stage_sweeps(a.dev, log)
-    elif a.stage == "zones":
-        stage_zones(a.dev, log)
-    elif a.stage == "shap":
-        stage_shap_probe(a.dev, log) if a.probe else stage_shap(a.dev, log)
-    elif a.stage == "adjudicate":
-        if a.build == a.score:
-            raise SystemExit("--stage adjudicate needs exactly one of --build / --score")
-        stage_adjudicate_build(a.dev, log) if a.build else stage_adjudicate_score(a.dev, log)
-    elif a.stage == "figures":
-        from surrogate import explain_figures
-        for p in explain_figures.make_all(out_dir(a.dev)):
-            log(f"  wrote {p.name}")
-    if a.stage in ("oat", "sweeps", "zones", "shap", "adjudicate", "report") and not a.probe and not a.build:
-        write_report(a.dev)
+    if a.stage == "all":
+        for s, p in (("fit", False), ("oat", False), ("sweeps", False), ("shap", True), ("shap", False),
+                     ("recheck", False), ("timing", False), ("figures", False), ("report", False)):
+            log(f"\n=== {s}{' --probe' if p else ''} ===")
+            run_stage(s, a.dev, p, log)
+    else:
+        run_stage(a.stage, a.dev, a.probe, log)
     log(f"done in {time.time() - t0:.0f} s")
     return 0
 
