@@ -1,0 +1,13 @@
+input,target,direction,judged_at,n,n_reversing,share_reversing,max_reversal,rmse,share_net_wrong,warn
+glazing_shgc,cooling_total_kwh_m2,up,all,2000,0,0.0,0.0,1.7780162425928374,0.0,False
+glazing_shgc,eui_kwh_m2,up,all,2000,0,0.0,0.5445491959865905,1.7935658379672115,0.0005,False
+glazing_shgc,peak_cooling_w_m2,up,all,2000,0,0.0,1.3046493530273438,2.7012520770508166,0.0,False
+roof_solar_absorptance,cooling_total_kwh_m2,up,all,2000,0,0.0,0.0,1.7780162425928374,0.0,False
+roof_solar_absorptance,eui_kwh_m2,up,all,2000,0,0.0,0.0,1.7935658379672115,0.0,False
+wall_solar_absorptance,cooling_total_kwh_m2,up,all,2000,0,0.0,0.42145580413451,1.7780162425928374,0.0015,False
+wall_solar_absorptance,eui_kwh_m2,up,all,2000,0,0.0,0.6224748146598529,1.7935658379672115,0.0015,False
+vt_shgc_ratio,lighting_kwh_m2,down,all,2000,0,0.0,0.14220742829557942,0.15754964897313045,0.0005,False
+wwr_north,cooling_total_kwh_m2,up,warm,1200,2,0.0016666666666666668,5.255741675023444,1.7780162425928374,0.015,False
+wwr_east,cooling_total_kwh_m2,up,warm,1200,3,0.0025,2.00347258981958,1.7780162425928374,0.029166666666666667,False
+wwr_south,cooling_total_kwh_m2,up,warm,1200,4,0.0033333333333333335,4.6166418460448995,1.7780162425928374,0.02,False
+wwr_west,cooling_total_kwh_m2,up,warm,1200,6,0.005,3.1909794877788045,1.7780162425928374,0.02,False

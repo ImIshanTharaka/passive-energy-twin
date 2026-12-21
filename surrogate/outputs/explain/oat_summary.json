@@ -1,0 +1,37 @@
+{
+  "status": "PASS",
+  "strong_all_sign_correct": true,
+  "share_ok": true,
+  "n_pairs_informative": 45,
+  "n_dropped_duplicate_pairs": 1,
+  "n_changes": 360,
+  "n_counted": 160,
+  "n_counted_strong": 64,
+  "n_strong_sign_correct": 64,
+  "share_sign_correct": 1.0,
+  "threshold_share": 0.9,
+  "r2_change": 0.9867423088411322,
+  "median_abs_err_rel_base": 0.005575064194729692,
+  "median_ratio": 1.0261588070562113,
+  "strong_misses": [],
+  "other_misses": [],
+  "zero_responses": [],
+  "by_target": {
+    "cooling_total_kwh_m2": {
+      "correct": 53,
+      "counted": 53
+    },
+    "eui_kwh_m2": {
+      "correct": 45,
+      "counted": 45
+    },
+    "lighting_kwh_m2": {
+      "correct": 12,
+      "counted": 12
+    },
+    "peak_cooling_w_m2": {
+      "correct": 50,
+      "counted": 50
+    }
+  }
+}

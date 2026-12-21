@@ -1,0 +1,44 @@
+{
+  "fallback": false,
+  "projected_hours_total": 0.13288309895950887,
+  "projection": [
+    {
+      "model": "network",
+      "n_rows": 20,
+      "seconds": 5.22,
+      "seconds_per_row": 0.260980199999176,
+      "additivity_max_rel_gap": 2.873474215451793e-15,
+      "projected_hours": 0.0724944999997711
+    },
+    {
+      "model": "peak",
+      "n_rows": 20,
+      "seconds": 4.35,
+      "seconds_per_row": 0.21739895625505595,
+      "additivity_max_rel_gap": 1.6283357731530927e-16,
+      "projected_hours": 0.06038859895973777
+    }
+  ],
+  "rule": "fallback if the full run would take more than 2.0 h",
+  "settings_used": {
+    "rows_per_station": 100,
+    "background": 100,
+    "max_evals": 500
+  },
+  "runs": [
+    {
+      "model": "network",
+      "n_rows": 1000,
+      "seconds": 141.36,
+      "seconds_per_row": 0.14136183233279734,
+      "additivity_max_rel_gap": 2.8854571261972702e-15
+    },
+    {
+      "model": "peak",
+      "n_rows": 1000,
+      "seconds": 243.89,
+      "seconds_per_row": 0.24389474070793948,
+      "additivity_max_rel_gap": 3.73883910360556e-16
+    }
+  ]
+}

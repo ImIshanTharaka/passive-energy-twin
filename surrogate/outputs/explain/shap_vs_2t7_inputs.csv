@@ -1,0 +1,5 @@
+target,spearman_23_design_inputs,top_final,top_2t7,top_overlap,top1_same
+cooling_total_kwh_m2,0.9476284584980237,"roof_solar_absorptance, glazing_shgc, floor_area, n_floors, floor_height","roof_solar_absorptance, glazing_shgc, floor_area, n_floors, floor_height",5,True
+eui_kwh_m2,0.9357707509881423,"roof_solar_absorptance, glazing_shgc, floor_area, n_floors, floor_height","roof_solar_absorptance, glazing_shgc, floor_area, n_floors, roof_u_value",4,True
+lighting_kwh_m2,0.8280632411067194,"floor_area, glazing_shgc, aspect_ratio, vt_shgc_ratio, floor_height","floor_area, aspect_ratio, vt_shgc_ratio, glazing_shgc, floor_height",5,True
+peak_cooling_w_m2,0.9555335968379446,"roof_solar_absorptance, n_floors, glazing_shgc, floor_area, roof_u_value","roof_solar_absorptance, n_floors, roof_u_value, glazing_shgc, floor_area",5,True
