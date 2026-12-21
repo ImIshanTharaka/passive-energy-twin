@@ -375,3 +375,65 @@ explain_3t6:
     background: 50
     designs: 20
     statistic: median
+
+# ── Added 21 Dec 2026 (3T.7, claude/Phase3T.7_Execution_Plan.md Rev 1.1, decisions 3T7-D1..D7 approved by
+# Ishan 21 Dec 2026), BEFORE any 3T.7 run and before the holdout is read. Nothing above this line was changed.
+# The gate marks S3, S4, S7, S8 are read from block `gate` (fixed 11 Dec 2026); this block only fixes how they
+# are applied (per-station S4, range type per batch, the Badulla rule 3T5-D7, timing protocol).
+final_test_3t7:
+  write_once:                                          # 3T7-D1
+    lock_file: RUN_STARTED                             # written BEFORE the holdout is read; never removed by code
+    result_file: final_test_result.json
+    clean_tree_paths: [surrogate, simulation]
+  inputs:                                              # loaded, hash-checked, never refitted or re-tuned
+    models_dir: surrogate/outputs/models               # 3T.6 final models (manifest.json, SHA-256)
+    models_manifest_sha256: 6b6067f90cc8304a36c3adf04a730d6bc849634c5e0cff305f3ffea5869098d5   # 3T.6 manifest.json (it holds each model file's SHA-256)
+    ranges: {file: surrogate/outputs/uncertainty/quantiles.json,
+             sha256: 654247c6c0946a677825f79cbe9888d060317be9c7d4fafdaab17a9b654d4a1a}
+    cv_reference: grouped_oof_of_the_deployed_models   # uncertainty.errors_frame(t, "grouped"), same metric code
+  targets: [cooling_total_kwh_m2, eui_kwh_m2, peak_cooling_w_m2, lighting_kwh_m2]   # 3T7-D2: deployed set only
+  holdout:                                             # 2T.4 design: one file, three batches
+    batches:
+      holdout_id:   {rows: 200, per_station: 20,  stations: training, range_type: standard, domain: training}
+      holdout_ood:  {rows: 300, per_station: 100, stations: held_out, range_type: new_site, domain: new_site}
+      holdout_both: {rows: 60,  per_station: 20,  stations: held_out, range_type: new_site, domain: new_site}
+    held_out_stations: [badulla, kurunegala, mannar]
+  s3:                                                  # 3T7-D3, marks from gate.S3
+    batch: holdout_id
+    judged_targets: primary                            # cooling, EUI, peak cooling (FAIL-level)
+    flag_targets: {lighting_kwh_m2: 0.85}              # design skill, flag only (= gate.S2 mark)
+  s4:                                                  # 3T7-D4, marks from gate.S4
+    batches: [holdout_ood, holdout_both]               # 120 rows per held-out station
+    judged: per_station                                # each held-out station must meet the marks
+    mape_targets: {cooling_total_kwh_m2: cooling_eui, eui_kwh_m2: cooling_eui, peak_cooling_w_m2: peak}
+    spearman_targets: primary
+    reported: [bias_pct, mae, rmse, r2, top_hit, per_batch, loco_comparison]
+  s7:                                                  # 3T7-D5, band from gate.S7
+    batch: holdout_id
+    range_type: standard
+    targets: all_deployed
+    above_band_label: conservative                     # expected (ranges from fold models; Study 2 plan, 20 Dec)
+  new_site_ranges: {batches: [holdout_ood, holdout_both], by: station, judged: false}
+  badulla_rule:                                        # 3T5-D7 (Ishan, 20 Dec 2026), applied by the code
+    station: badulla
+    targets: [cooling_total_kwh_m2, eui_kwh_m2]        # triggered if EITHER coverage is below the mark
+    batches: [holdout_ood, holdout_both]
+    range_type: new_site
+    coverage_min: 0.85
+    caution_if_triggered:
+      applies_to: new sites with ac_cool_dh25 below Kandy's
+      ac_cool_dh25_threshold: 5711.85                  # Kandy (domain_stations.csv)
+      note: "true value may be about 10 % higher than the prediction"
+      new_model: false
+  timing:                                              # 3T7-D6, gate S8; never reads the holdout; re-runnable
+    path: [domain_check, engineer, network, peak, ranges]
+    warmup_calls: 3
+    single_calls: 500
+    batch_sizes: [10000, 100000]
+    batch_repeats: 5
+    batch_size_for_gate: 100000
+    energyplus_s_per_run: {single: 16.1, campaign_throughput: 2.2}   # 2T.6 campaign report, batch main
+  dev:                                                 # code check only: training rows pose as the holdout
+    seed: 7
+    pose_new_sites: [kandy, colombo, jaffna]           # training stations posing as held-out stations
+    timing: {warmup_calls: 2, single_calls: 20, batch_sizes: [1000, 5000], batch_repeats: 2, batch_size_for_gate: 5000}

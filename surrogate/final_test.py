@@ -1,37 +1,34 @@
 """
-final_test.py - Sub-task 3.7: the final holdout test (gates S3, S4, S7) - scored ONCE.
+final_test.py - Phase 3T.7: the final holdout test (gates S3, S4, S7) - scored ONCE.
 
-Plan: claude/Phase3.7_Execution_Plan.md (decisions I1-I6, agreed 17 Nov 2026). Every setting is read
-from config.yaml block `final_test_3_7` (appended 17 Nov 2026, before any 3.7 run).
+Plan: claude/Phase3T.7_Execution_Plan.md (decisions 3T7-D1..D7, approved by Ishan 21 Dec 2026). Every setting is
+read from config.yaml block `final_test_3t7` (appended 21 Dec 2026, before any 3T.7 run); the pass marks come
+from block `gate` (fixed 11 Dec 2026). Study 1 version at tag study1-final.
 
 In plain words
-    1. intervals  Fit the interval "difficulty" models for all 10 targets from the training
-                  out-of-fold rows only (I2) and save them next to the final models. They must
-                  reproduce the 3.5 quantiles exactly. Never reads the holdout.
-    2. score      Load the 3.6 final models (SHA-256 checked, no refit), predict the 400 holdout rows
-                  once - 300 designs in the 10 training climates + 100 designs in London - for the
-                  primary picks and the all-MLP alternative (I3), and evaluate:
-                      S3  in-distribution holdout vs grouped CV (primary targets, FAIL)
-                      S4  London: bias, MAPE, ranking (WARN, report)
-                      S7  90 % interval coverage on the 300 in-distribution rows (WARN)
-    3. figures    Parity plots, CV vs holdout, coverage (reads the saved tables only).
-    4. report     Gate table S0-S8 and the Phase 4 go/no-go (reads final_test + timing results).
+    The two deployed models saved in 3T.6 (neural network: cooling, EUI, lighting; XGBoost: peak cooling) predict
+    the 560 sealed holdout runs once. Nothing is refitted, re-tuned or re-calibrated. Three exam parts:
+        holdout_id    200 new designs at the 10 training stations         -> S3 (FAIL-level), S7 (WARN)
+        holdout_ood   300 = the 100 anchor designs at 3 new stations       -> S4 (WARN), new-site ranges
+        holdout_both  60 new designs at the 3 new stations (the tool's real use)
+    S4 is judged per held-out station (Badulla, Kurunegala, Mannar; 120 rows each). The Badulla rule (3T5-D7) is
+    applied by the code. Speed (S8) is measured by timing.py, which never reads the holdout.
 
-    ./venv/bin/python surrogate/final_test.py --stage intervals [--dev]
-    ./venv/bin/python surrogate/final_test.py --stage score --dev        # training rows pose as holdout
+    ./venv/bin/python surrogate/final_test.py --stage score --dev        # code check: training rows pose as holdout
     ./venv/bin/python surrogate/final_test.py --stage score --confirm    # THE run: once only
-    ./venv/bin/python surrogate/final_test.py --stage figures | report [--dev]
+    ./venv/bin/python surrogate/final_test.py --stage figures [--dev]
+    ./venv/bin/python surrogate/final_test.py --stage report [--dev]     # gate table S0-S8 + Phase 4 decision
 
-Write-once (I1): `score --confirm` refuses to start unless the git tree is clean under surrogate/ and
-simulation/ and outputs/final_test/ holds neither RUN_STARTED nor the result file. RUN_STARTED is
-written BEFORE the holdout is read and no code ever removes it: if a run crashes after that point,
-the holdout has been seen, and any re-run is a deliberate, documented decision (move the folder to
-_archive/ by hand and record why in the plan). Result files are made read-only.
+Write-once (3T7-D1): `score --confirm` refuses unless the git tree is clean under surrogate/ and simulation/, no
+RUN_STARTED or result file exists in outputs/final_test/, the model manifest and the range file match the hashes
+in config.yaml, and the models load (each file checked against manifest.json). RUN_STARTED is written BEFORE the
+holdout is read and no code removes it: after a crash past that point the holdout has been seen, and any re-run
+is a deliberate, recorded decision (move the folder to _archive/ by hand and record why in the plan). Result
+files are made read-only.
 
-Dev (`--dev`): 30 training designs per climate pose as the in-distribution holdout and the training
-climate San Francisco poses as London (its indices go through the EPW path a new site takes). The
-models were fitted on these rows, so the numbers are optimistic and are never results; output goes
-to outputs/final_test_dev/ (overwritten freely).
+Dev (`--dev`): 20 training designs per station pose as holdout_id; Kandy, Colombo and Jaffna pose as the 3 new
+stations (100 + 20 rows each). The models were fitted on these rows, so the numbers are optimistic and are never
+results; output goes to outputs/final_test_dev/ (overwritten freely).
 """
 
 from __future__ import annotations
@@ -40,7 +37,7 @@ import argparse
 import hashlib
 import json
 import os
-import pickle
+import platform
 import subprocess
 import sys
 import time
@@ -50,38 +47,51 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from surrogate import climate_indices as CI
 from surrogate import explain as X
 from surrogate import features as FE
 from surrogate import metrics as M
 from surrogate import uncertainty as U
-from surrogate.config import ALL_TARGETS, CONFIG, CONFIG_PATH, PRIMARY_TARGETS, SECONDARY_TARGETS
+from surrogate.config import CONFIG, CONFIG_PATH, DATASET_SHA256, PRIMARY_TARGETS
 from surrogate.paths import OUT, PROJECT_ROOT
 
-# ── Settings: config.yaml block final_test_3_7 (frozen 17 Nov 2026, before any 3.7 run) ─────────
+# ── settings: config.yaml block final_test_3t7 (appended 21 Dec 2026, before any 3T.7 run) ───────────
 
-CFG = CONFIG["final_test_3_7"]
+CFG = CONFIG["final_test_3t7"]
 GATE = CONFIG["gate"]
-_W, _H, _I, _V = CFG["write_once"], CFG["holdout"], CFG["intervals"], CFG["variants"]
-_S3, _S4, _S7, _DEV = CFG["s3"], CFG["s4"], CFG["s7"], CFG["dev"]
+_W, _IN, _H = CFG["write_once"], CFG["inputs"], CFG["holdout"]
+_S3, _S4, _S7, _BR, _DEV = CFG["s3"], CFG["s4"], CFG["s7"], CFG["badulla_rule"], CFG["dev"]
 
-HEAT, COOL, EUI = X.HEAT, X.COOL, X.EUI
-HEATING_TARGETS = tuple(CONFIG["targets"]["heating"])
-LEVELS = U.LEVELS
-LEVEL = float(_S7["level"])
-TAG = U.level_tag(LEVEL)
-BAND = tuple(float(v) for v in _S7["coverage_band"])
-LONDON = _H["london"]["climate_key"]
+TARGETS: list[str] = list(CFG["targets"])
+JUDGED_PRIMARY: list[str] = [t for t in PRIMARY_TARGETS if t in TARGETS]
+BATCHES: dict[str, dict] = {k: dict(v) for k, v in _H["batches"].items()}
+BATCH_ORDER = ("holdout_id", "holdout_ood", "holdout_both")
+HELD_OUT: list[str] = list(_H["held_out_stations"])
+NEW_SITE_BATCHES: list[str] = list(_S4["batches"])
 LOCK, RESULT = _W["lock_file"], _W["result_file"]
-VARIANTS = ("primary", "all_mlp")
-ALT_FORMS = {t: (v["object"], v["form"]) for t, v in _V["all_mlp"].items() if t != "others"}
-Q_TOL = 1e-9
-EPS = 1e-12                                                 # float tolerance on the inclusive limits
-SHORT_T = U.SHORT_T
+S3_SKILL_MIN = float(GATE["S3"]["design_skill_min"])
+S3_MAX_DROP = float(GATE["S3"]["pooled_r2_max_drop"])
+S3_FLAG: dict[str, float] = {t: float(v) for t, v in _S3["flag_targets"].items()}
+S4_MAPE = {"cooling_eui": float(GATE["S4"]["cooling_eui_mape_max_pct"]), "peak": float(GATE["S4"]["peak_mape_max_pct"])}
+S4_MAPE_MAX: dict[str, float] = {t: S4_MAPE[k] for t, k in _S4["mape_targets"].items()}
+S4_RHO_MIN = float(GATE["S4"]["spearman_min"])
+S7_BAND = (float(GATE["S7"]["coverage_min"]), float(GATE["S7"]["coverage_max"]))
+SHORT = U.SHORT
+UNIT = U.UNIT
+BATCH_LABEL = {"holdout_id": "new designs, known stations", "holdout_ood": "known designs, new stations",
+               "holdout_both": "new designs, new stations"}
+
+if sorted(TARGETS) != sorted(X.TARGETS) or sorted(TARGETS) != sorted(U.TARGETS):
+    raise RuntimeError("final_test_3t7.targets must equal the deployed set of 3T.5/3T.6")
+if tuple(BATCHES) != BATCH_ORDER:
+    raise RuntimeError(f"holdout batches {tuple(BATCHES)} differ from {BATCH_ORDER}")
+if _S4["judged"] != "per_station" or _S4["spearman_targets"] != "primary" or _S7["targets"] != "all_deployed":
+    raise RuntimeError("final_test_3t7: unsupported s4/s7 setting")
+if sorted(S4_MAPE_MAX) != sorted(JUDGED_PRIMARY) or _S3["judged_targets"] != "primary":
+    raise RuntimeError("final_test_3t7: S3/S4 must judge the 3 primary targets")
 
 
 class FinalTestRefused(RuntimeError):
-    """The write-once rules (I1) do not allow this run."""
+    """The write-once rules (3T7-D1) do not allow this run."""
 
 
 # ── paths, hashes, bookkeeping ──────────────────────────────────────────────────────────────────
@@ -90,16 +100,45 @@ def out_dir(dev: bool) -> Path:
     return OUT / ("final_test_dev" if dev else "final_test")
 
 
-def intervals_dir(dev: bool) -> Path:
-    return X.models_dir(dev)
-
-
 def sha256(path: Path) -> str:
-    return X.sha256(path)
+    return X.sha256(Path(path))
 
 
 def md5_text(path: Path) -> str:
     return hashlib.md5(Path(path).read_bytes()).hexdigest()
+
+
+def _json_default(o):
+    if isinstance(o, (np.integer,)):
+        return int(o)
+    if isinstance(o, (np.floating,)):
+        return None if not np.isfinite(o) else float(o)
+    if isinstance(o, (np.bool_,)):
+        return bool(o)
+    if isinstance(o, Path):
+        return str(o)
+    raise TypeError(type(o))
+
+
+def _clean(o):
+    """JSON-safe copy (NaN -> None)."""
+    if isinstance(o, dict):
+        return {str(k): _clean(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_clean(v) for v in o]
+    if isinstance(o, float) and not np.isfinite(o):
+        return None
+    if isinstance(o, np.floating):
+        return None if not np.isfinite(o) else float(o)
+    if isinstance(o, np.integer):
+        return int(o)
+    if isinstance(o, np.bool_):
+        return bool(o)
+    return o
+
+
+def write_json(path: Path, obj) -> None:
+    path.write_text(json.dumps(_clean(obj), indent=2, default=_json_default), encoding="utf-8")
 
 
 def git_state(paths=tuple(_W["clean_tree_paths"])) -> dict:
@@ -116,13 +155,13 @@ def git_state(paths=tuple(_W["clean_tree_paths"])) -> dict:
 
 
 def check_write_once(d: Path, git: dict) -> None:
-    """I1 preconditions for the official run (pure apart from the folder listing)."""
+    """3T7-D1 preconditions for the official run (pure apart from the folder listing)."""
     if (d / RESULT).exists():
         raise FinalTestRefused(f"{d / RESULT} exists: the holdout has been scored. It is scored once only.")
     if (d / LOCK).exists():
         raise FinalTestRefused(f"{d / LOCK} exists: an earlier run started (the holdout may have been read). "
                                "A re-run is a deliberate decision: move the folder to _archive/ by hand and "
-                               "record why in claude/Phase3.7_Execution_Plan.md.")
+                               "record why in claude/Phase3T.7_Execution_Plan.md.")
     if git.get("commit") is None:
         raise FinalTestRefused(f"git state unknown ({git.get('error')}): the run must be tied to a commit")
     if git["modified_tracked"]:
@@ -133,7 +172,7 @@ def write_lock(d: Path, info: dict) -> None:
     d.mkdir(parents=True, exist_ok=True)
     fd = os.open(d / LOCK, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o444)
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
-        json.dump(info, fh, indent=2, default=str)
+        json.dump(_clean(info), fh, indent=2, default=_json_default)
 
 
 def make_read_only(d: Path) -> None:
@@ -143,578 +182,543 @@ def make_read_only(d: Path) -> None:
 
 
 def environment() -> dict:
-    from surrogate import benchmark as B
-    return B.environment()
+    import sklearn
+    import xgboost
+    from surrogate.mlp import _torch
+    return {"python": platform.python_version(), "platform": platform.platform(), "numpy": np.__version__,
+            "pandas": pd.__version__, "sklearn": sklearn.__version__, "xgboost": xgboost.__version__,
+            "torch": _torch().__version__}
 
 
-# ── 1. interval models (I2) ─────────────────────────────────────────────────────────────────────
+# ── inputs: models, ranges, domain, CV reference (all from training files) ─────────────────────────
 
-def fit_intervals(log=print) -> dict:
-    """{target: {"standard": Conformal, "new_site": Conformal}} from the training OOF rows (same calls
-    as uncertainty.final_quantiles). Stops if any quantile differs from selection.json."""
-    sel = json.loads((OUT / "uncertainty" / "selection.json").read_text(encoding="utf-8"))["selection"]
-    df, Xm, heat = U.load(dev=False)                      # full training rows (the calibration set)
-    out = {}
-    for t in ALL_TARGETS:
-        method = sel[t]["deployed_method"]
-        if method != "lgbm":
-            raise NotImplementedError(f"{t}: deployed method {method!r} (3.7 expects scaled conformal)")
-        out[t] = {}
-        for typ, (scheme, inner) in _I["calibration"].items():
-            f = M.scored_rows(U.pick_oof(t, scheme, dev=False), t, heat)
-            conf = U.Conformal(scale="lgbm").fit(Xm.loc[f["run_id"]], f["yhat"], f["y"], groups=f[inner].to_numpy())
-            ref = sel[t]["final_quantiles"][typ]
-            for lev in LEVELS:
-                q, qr = conf.quantile(lev), float(ref[U.level_tag(lev)])
-                if abs(q - qr) > Q_TOL:
-                    raise AssertionError(f"{t} {typ} q{U.level_tag(lev)} = {q} differs from selection.json {qr}")
-            if conf.n_ != int(ref["n"]):
-                raise AssertionError(f"{t} {typ}: {conf.n_} calibration rows, selection.json {ref['n']}")
-            out[t][typ] = conf
-        log(f"  {SHORT_T[t]:10s} standard q90 {out[t]['standard'].quantile(LEVEL):.4f} | "
-            f"new-site q90 {out[t]['new_site'].quantile(LEVEL):.4f}  (= selection.json)")
-    return out
+def models_dir() -> Path:
+    return PROJECT_ROOT / _IN["models_dir"]
 
 
-def stage_intervals(dev: bool, log=print) -> dict:
-    t0 = time.perf_counter()
-    iv = fit_intervals(log)
-    d = intervals_dir(dev)
-    path = d / _I["store"]["file"]
-    with open(path, "wb") as fh:
-        pickle.dump(iv, fh, protocol=pickle.HIGHEST_PROTOCOL)
-    back = load_intervals(dev, check_hash=False, objects_only=True)
-    probe = U.load(dev=False)[1].iloc[:50]
-    for t in ALL_TARGETS:                                  # round trip: identical widths
-        for typ in iv[t]:
-            a = iv[t][typ].width_scale(probe, np.ones(len(probe)))
-            b = back[t][typ].width_scale(probe, np.ones(len(probe)))
-            if not np.array_equal(a, b):
-                raise AssertionError(f"saved -> loaded interval model differs ({t} {typ})")
-    manifest = {"created_utc": datetime.now(timezone.utc).isoformat(), "official": not dev,
-                "dataset_sha256_training": CONFIG["dataset_sha256"]["training"],
-                "config_block": "final_test_3_7.intervals", "file": path.name, "sha256": sha256(path),
-                "bytes": path.stat().st_size, "fit_s": round(time.perf_counter() - t0, 1),
-                "quantiles": {t: {typ: {U.level_tag(v): iv[t][typ].quantile(v) for v in LEVELS} | {"n": iv[t][typ].n_}
-                                  for typ in iv[t]} for t in ALL_TARGETS},
-                "reproduces": "outputs/uncertainty/selection.json final_quantiles (|dq| <= 1e-9)",
-                "environment": environment()}
-    (d / _I["store"]["manifest"]).write_text(json.dumps(manifest, indent=2, default=float), encoding="utf-8")
-    log(f"  saved {path.relative_to(OUT.parent)} ({manifest['bytes'] / 1e6:.1f} MB, sha256 {manifest['sha256'][:12]}…)"
-        f" in {manifest['fit_s']:.0f} s")
-    return manifest
+def ranges_path() -> Path:
+    return PROJECT_ROOT / _IN["ranges"]["file"]
 
 
-def load_intervals(dev: bool, check_hash: bool = True, objects_only: bool = False):
-    d = intervals_dir(dev)
-    path = d / _I["store"]["file"]
-    if not path.exists():
-        raise SystemExit(f"no interval models in {d}: run `final_test.py --stage intervals{' --dev' if dev else ''}`")
-    manifest = None
-    if check_hash:
-        manifest = json.loads((d / _I["store"]["manifest"]).read_text(encoding="utf-8"))
-        if sha256(path) != manifest["sha256"]:
-            raise RuntimeError(f"{path.name}: SHA-256 differs from {_I['store']['manifest']}")
-    with open(path, "rb") as fh:
-        iv = pickle.load(fh)
-    return iv if objects_only else (iv, manifest)
+def check_input_hashes() -> dict:
+    """The 3T.6 model manifest and the 3T.5 range file must be the ones named in config.yaml."""
+    man, rng = models_dir() / "manifest.json", ranges_path()
+    got = {"models_manifest": sha256(man), "ranges": sha256(rng)}
+    want = {"models_manifest": _IN["models_manifest_sha256"], "ranges": _IN["ranges"]["sha256"]}
+    bad = [k for k in got if got[k] != want[k]]
+    if bad:
+        raise FinalTestRefused(f"{', '.join(bad)} differ from config.yaml final_test_3t7.inputs "
+                               "(changed after the plan was fixed?)")
+    return got
 
 
-# ── model inputs for any climate (London included) ──────────────────────────────────────────────
-
-def index_table_with(extra: dict[str, dict] | None = None) -> pd.DataFrame:
-    """Training index table plus extra sites {key: 7 indices} (London in the official run)."""
-    tab = X.index_table().copy()
-    for k, v in (extra or {}).items():
-        if k in tab.index:
-            raise ValueError(f"{k!r} is already a training climate")
-        tab.loc[k] = [float(v[c]) for c in CI.INDEX_COLUMNS]
-    return tab[CI.INDEX_COLUMNS]
+def load_ranges() -> U.DeployedRanges:
+    R = U.DeployedRanges.load(ranges_path())
+    if sorted(R.models) != sorted(TARGETS) or any(sorted(v) != ["new_site", "standard"] for v in R.models.values()):
+        raise AssertionError("quantiles.json does not hold standard + new_site ranges for the 4 deployed targets")
+    return R
 
 
-def matrices_with(raw: pd.DataFrame, table: pd.DataFrame) -> dict[str, pd.DataFrame]:
-    """As explain.matrices, but the climate indices come from `table` (so a new site works)."""
-    raw = raw.reset_index(drop=True)
-    cg = FE.engineer(raw)[FE.feature_set("C-G")]
-    keys = raw["climate_key"].astype(str).to_numpy()
-    missing = sorted(set(keys) - set(table.index))
-    if missing:
-        raise KeyError(f"no climate indices for {missing}")
-    idx = table.loc[keys, CI.INDEX_COLUMNS].reset_index(drop=True)
-    return {"C-G": cg, "C-G+I": pd.concat([cg, idx], axis=1)}
-
-
-def _primary_chunk(fm: X.FinalModels, Xc: dict) -> pd.DataFrame:
-    names = list(dict.fromkeys(X.TARGET_OBJECT.values()))
-    return pd.concat([fm._predict_chunk(n, Xc) for n in names], axis=1)[ALL_TARGETS]
-
-
-def _all_mlp_chunk(fm: X.FinalModels, Xc: dict) -> pd.DataFrame:
-    """The all-MLP alternative (I3): only the two MLP objects are evaluated."""
-    if any(obj != "mlp_physics" for obj, _ in ALT_FORMS.values()):
-        raise ValueError("all_mlp variant: only mlp_physics forms are defined")
-    forms = fm.objects["mlp_physics"].predict_forms(Xc["C-G+I"])
-    parts = {}
-    for t in ALL_TARGETS:
-        if t in ALT_FORMS:
-            parts[t] = forms[(t, ALT_FORMS[t][1])].to_numpy()
-        elif X.TARGET_OBJECT[t] == "mlp_physics":
-            parts[t] = forms[(t, "direct")].to_numpy()
-    cg = fm._predict_chunk("mlp_cg", Xc)
-    for t in cg.columns:
-        parts[t] = cg[t].to_numpy()
-    missing = set(ALL_TARGETS) - set(parts)
-    if missing:
-        raise AssertionError(f"all_mlp variant misses {sorted(missing)}")
-    return pd.DataFrame(parts)[ALL_TARGETS]
-
-
-VARIANT_CHUNK = {"primary": _primary_chunk, "all_mlp": _all_mlp_chunk}
-
-
-def predict_variant(fm: X.FinalModels, raw: pd.DataFrame, table: pd.DataFrame, variant: str) -> pd.DataFrame:
-    """10 targets of one variant for raw rows (climate_key + 28 inputs), original units, chunked."""
-    f = VARIANT_CHUNK[variant]
-    parts = [f(fm, matrices_with(raw.iloc[i:i + X.CHUNK], table)) for i in range(0, len(raw), X.CHUNK)]
-    out = pd.concat(parts, ignore_index=True)
+def predict(fm: X.FinalModels, raw: pd.DataFrame) -> pd.DataFrame:
+    """4 deployed targets for raw rows (climate_key optional + the 27 inputs); features engineered once per chunk
+    and shared by both models (= FinalModels.predict, checked in test_final_test). Index kept."""
+    parts = []
+    for i in range(0, len(raw), X.CHUNK):
+        Xm = X.model_matrix(raw.iloc[i:i + X.CHUNK])
+        parts.append(pd.concat([fm._predict_chunk(n, Xm) for n in X.OBJECTS], axis=1))
+    out = pd.concat(parts, ignore_index=True)[TARGETS] if parts else pd.DataFrame(columns=TARGETS)
     out.index = raw.index
     return out
 
 
-def predict_variants(fm: X.FinalModels, raw: pd.DataFrame, table: pd.DataFrame) -> dict[str, pd.DataFrame]:
-    """{"primary": 10 targets, "all_mlp": 10 targets}."""
-    return {v: predict_variant(fm, raw, table, v) for v in VARIANTS}
+class ToolPath:
+    """What the web tool and the optimiser run for a design (3T7-D6): domain check -> features -> both models ->
+    90 % ranges. Returns (predictions, ranges, domain flags)."""
+
+    def __init__(self, fm: X.FinalModels, dom: U.DomainChecker, R: U.DeployedRanges):
+        self.fm, self.dom, self.R = fm, dom, R
+
+    def __call__(self, raw: pd.DataFrame):
+        flags = self.dom.check(raw[FE.DESIGN_INPUTS], raw[FE.CLIMATE_INPUTS])
+        pred = predict(self.fm, raw)
+        return pred, self.R.ranges(pred, flags["range_type"]), flags
 
 
-# ── reference: grouped CV of the same models (I4) ──────────────────────────────────────────────
+def cv_long() -> pd.DataFrame:
+    """Grouped out-of-fold predictions of the deployed models (3T.3 / 3T.5 files), 4 targets, long form."""
+    return pd.concat([U.errors_frame(t, "grouped", dev=False).assign(target=t) for t in TARGETS], ignore_index=True)
 
-def cv_reference(heat: list[str]) -> dict[str, pd.DataFrame]:
-    """{variant: summary per target} from the grouped-CV OOF rows (same metric code as the holdout)."""
-    prim = pd.concat([U.pick_oof(t, "grouped", dev=False).assign(target=t) for t in ALL_TARGETS], ignore_index=True)
-    alt = [prim[~prim["target"].isin(ALT_FORMS)]]
-    for t in ALT_FORMS:
-        g = U._grid_rows("grouped", t, {"model": "mlp", "feature_set": "C-G+I", "form": ALT_FORMS[t][1]})
-        if len(g) != 3000:
-            raise AssertionError(f"all_mlp CV reference {t}: {len(g)} rows")
-        alt.append(g[["run_id", "design_id", "climate_key", "fold", "y", "yhat"]].assign(target=t))
-    alt = pd.concat(alt, ignore_index=True)
-    return {"primary": M.summarise(prim, heat)[0], "all_mlp": M.summarise(alt, heat)[0]}
+
+def loco_long() -> pd.DataFrame:
+    return pd.concat([U.errors_frame(t, "loco", dev=False).assign(target=t) for t in TARGETS], ignore_index=True)
+
+
+def site_metrics(g: pd.DataFrame) -> dict:
+    y, yh = g["y"].to_numpy(float), g["yhat"].to_numpy(float)
+    reg = M.regression_metrics(y, yh)
+    return {"n": int(len(g)), "mean_y": float(y.mean()), "bias_pct": M.bias_pct(y, yh), "mape_pct": M.mape_pct(y, yh),
+            "mae": reg["mae"], "rmse": reg["rmse"], "r2": reg["r2"], "spearman": M.spearman(y, yh),
+            "top_hit": M.top_hit_rate(y, yh)}
+
+
+def per_station(lf: pd.DataFrame, by=("target", "climate_key")) -> pd.DataFrame:
+    rows = []
+    for key, g in lf.groupby(list(by), sort=False):
+        key = key if isinstance(key, tuple) else (key,)
+        r = dict(zip(by, key), **site_metrics(g))
+        if "covered" in g.columns:
+            r["coverage"] = float(g["covered"].mean())
+            r["range_type"] = ",".join(sorted(set(g["range_type"])))
+        rows.append(r)
+    return pd.DataFrame(rows)
+
+
+def cv_reference() -> tuple[pd.DataFrame, pd.DataFrame]:
+    """(summary per target, LOCO per training station) of the deployed models - same metric code as the holdout."""
+    summ, _ = M.summarise(cv_long())
+    loco = per_station(loco_long())
+    loco["subset"] = loco["climate_key"].map(M.loco_subset)
+    return summ.set_index("target"), loco
+
+
+def preflight(log=print) -> dict:
+    """Everything that does not need the holdout, done BEFORE the lock (official) - any failure here leaves the
+    holdout unread."""
+    hashes = check_input_hashes()
+    fm = X.FinalModels.load(models_dir())            # each model file checked against manifest.json
+    R = load_ranges()
+    dom = U.DomainChecker.from_training()
+    cv_summary, loco = cv_reference()
+    log(f"preflight: models {', '.join(X.OBJECTS)} loaded (hashes ok); ranges {hashes['ranges'][:12]}…; "
+        f"CV reference {len(cv_summary)} targets; LOCO reference {loco['climate_key'].nunique()} stations")
+    return {"fm": fm, "R": R, "dom": dom, "cv_summary": cv_summary, "loco": loco, "hashes": hashes}
 
 
 # ── holdout data ────────────────────────────────────────────────────────────────────────────────
 
 def load_holdout() -> tuple[pd.DataFrame, str]:
-    """The 400 holdout rows via the verified Phase 2 loader. Called only by the confirmed official run."""
+    """The 560 holdout rows via the verified 2T.7 loader. Called only by the confirmed official run, after the lock."""
     from eda import eda_lib as L
     df, _, sha = L.load_split("holdout")
-    if sha != CONFIG["dataset_sha256"]["holdout"]:
-        raise RuntimeError(f"holdout sha256 {sha[:12]}… differs from config.yaml")
+    if sha != DATASET_SHA256["holdout"]:
+        raise RuntimeError(f"holdout sha256 {sha[:12]}… differs from config.yaml dataset_revision")
     return df, sha
 
 
-def check_holdout_shape(df: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """(in-distribution 300 rows, London 100 rows) with the counts the protocol fixes."""
-    ind = df[df["design_set"] == _H["in_distribution"]["design_set"]]
-    lon = df[df["design_set"] == _H["london"]["design_set"]]
-    if len(ind) != _H["in_distribution"]["rows"] or len(lon) != _H["london"]["rows"] or len(ind) + len(lon) != len(df):
-        raise AssertionError(f"holdout rows: {len(ind)} in-distribution, {len(lon)} London, {len(df)} total")
-    per = ind.groupby("climate_key").size()
-    if (per != _H["in_distribution"]["per_climate"]).any() or set(per.index) != set(X.climate_table().index):
-        raise AssertionError(f"in-distribution rows per climate: {per.to_dict()}")
-    if set(lon["climate_key"]) != {LONDON}:
-        raise AssertionError(f"London rows have climates {sorted(set(lon['climate_key']))}")
-    if ind["design_id"].duplicated().any() or lon["design_id"].duplicated().any():
-        raise AssertionError("duplicate design in a holdout part")
-    return ind.reset_index(drop=True), lon.reset_index(drop=True)
+def split_batches(df: pd.DataFrame, held_out: list[str], training_stations: list[str]) -> dict[str, pd.DataFrame]:
+    """{batch: rows} with the counts the protocol fixes (2T.4 design, config final_test_3t7.holdout)."""
+    out = {}
+    have = set(df["batch"].astype(str))
+    if have != set(BATCH_ORDER):
+        raise AssertionError(f"holdout batches {sorted(have)}")
+    for b, spec in BATCHES.items():
+        g = df[df["batch"].astype(str) == b].reset_index(drop=True)
+        stations = training_stations if spec["stations"] == "training" else held_out
+        per = g.groupby("climate_key").size()
+        if len(g) != int(spec["rows"]) or set(per.index.astype(str)) != set(stations) \
+                or (per != int(spec["per_station"])).any():
+            raise AssertionError(f"{b}: {len(g)} rows, per station {per.to_dict()}")
+        if g.groupby("climate_key")["design_id"].apply(lambda s: s.duplicated().any()).any():
+            raise AssertionError(f"{b}: a design appears twice at one station")
+        out[b] = g
+    if set(out["holdout_both"]["design_id"]) & set(out["holdout_ood"]["design_id"]):
+        raise AssertionError("holdout_both shares designs with holdout_ood")
+    return out
 
 
-def check_training_climate_inputs(ind: pd.DataFrame) -> float:
-    """The in-distribution rows carry exactly the training climates' 7 climate inputs."""
-    tab = X.climate_table().loc[ind["climate_key"].to_numpy(), FE.CLIMATE_INPUTS].to_numpy(float)
-    gap = float(np.max(np.abs(ind[FE.CLIMATE_INPUTS].to_numpy(float) - tab)))
-    if gap > 1e-9:
-        raise AssertionError(f"in-distribution climate inputs differ from the training climates by {gap}")
-    return gap
-
-
-def site_climate(rows: pd.DataFrame, key: str) -> pd.Series:
-    """The 7 climate inputs of one site (constant within the site)."""
-    g = rows[rows["climate_key"] == key][FE.CLIMATE_INPUTS]
-    if (g.nunique() > 1).any():
-        raise AssertionError(f"{key}: climate inputs vary within the site")
-    return g.iloc[0].astype(float)
-
-
-def dev_holdout(log=print) -> tuple[pd.DataFrame, pd.DataFrame, dict, str]:
-    """Training rows posing as the holdout (code check). Returns (ind, new_site, indices, site_key)."""
+def dev_batches(log=print) -> tuple[dict[str, pd.DataFrame], list[str]]:
+    """Training rows posing as the 3 batches (code check only)."""
     from surrogate import cv
-    from climate.climate_features import load_climate_registry
-    from climate.epw_parser import parse_epw
-    from surrogate.paths import EPW_DIR
     df, _ = cv.load_training()
     rng = np.random.default_rng(int(_DEV["seed"]))
-    site = _DEV["new_site_climate"]
+    pose = list(_DEV["pose_new_sites"])
     parts = []
     for c, g in df.groupby("climate_key"):
-        pick = rng.choice(np.sort(g["design_id"].astype(str).unique()), int(_DEV["in_distribution_per_climate"]),
-                          replace=False)
-        parts.append(g[g["design_id"].astype(str).isin(pick)])
-    ind = pd.concat(parts, ignore_index=True)
-    g = df[df["climate_key"] == site]
-    lon = g.loc[np.sort(rng.choice(g.index.to_numpy(), _H["london"]["rows"], replace=False))].reset_index(drop=True)
-    registry = load_climate_registry(check_files=False)
-    indices = CI.indices_from_epw(parse_epw(EPW_DIR / registry[site].epw_filename))   # the new-site path
-    ref = X.index_table().loc[site, CI.INDEX_COLUMNS]
-    if not np.allclose([indices[c] for c in CI.INDEX_COLUMNS], ref.to_numpy(float), rtol=0, atol=1e-9):
-        raise AssertionError("EPW path indices differ from the training table")
-    log(f"  DEV: {len(ind)} training rows pose as the in-distribution holdout; {len(lon)} {site} rows pose as London")
-    return ind, lon, indices, site
+        idx = rng.choice(g.index.to_numpy(), int(BATCHES["holdout_id"]["per_station"]), replace=False)
+        parts.append(df.loc[np.sort(idx)])
+    hid = pd.concat(parts).assign(batch="holdout_id")
+    ood, both = [], []
+    n_ood, n_both = int(BATCHES["holdout_ood"]["per_station"]), int(BATCHES["holdout_both"]["per_station"])
+    for c in pose:
+        idx = rng.permutation(df.index[df["climate_key"] == c].to_numpy())
+        ood.append(df.loc[np.sort(idx[:n_ood])])
+        both.append(df.loc[np.sort(idx[n_ood:n_ood + n_both])])
+    out = {"holdout_id": hid.reset_index(drop=True),
+           "holdout_ood": pd.concat(ood).assign(batch="holdout_ood").reset_index(drop=True),
+           "holdout_both": pd.concat(both).assign(batch="holdout_both").reset_index(drop=True)}
+    log(f"  DEV: training rows pose as the holdout - {', '.join(f'{b} {len(g)}' for b, g in out.items())}; "
+        f"{', '.join(pose)} pose as the new stations")
+    return out, pose
 
 
 # ── scoring ─────────────────────────────────────────────────────────────────────────────────────
 
-def long_frame(rows: pd.DataFrame, pred: pd.DataFrame, targets=ALL_TARGETS) -> pd.DataFrame:
+def long_frame(rows: pd.DataFrame, pred: pd.DataFrame, rng: pd.DataFrame, batch: str, range_type: str) -> pd.DataFrame:
     parts = []
-    for t in targets:
-        parts.append(pd.DataFrame({"run_id": rows["run_id"].to_numpy(), "design_id": rows["design_id"].to_numpy(),
-                                   "climate_key": rows["climate_key"].to_numpy(), "target": t,
-                                   "y": rows[t].to_numpy(float), "yhat": pred[t].to_numpy(float)}))
+    for t in TARGETS:
+        y = rows[t].to_numpy(float)
+        lo, hi = rng[f"{t}_lo"].to_numpy(float), rng[f"{t}_hi"].to_numpy(float)
+        parts.append(pd.DataFrame({"run_id": rows["run_id"].to_numpy(), "design_id": rows["design_id"].astype(str).to_numpy(),
+                                   "climate_key": rows["climate_key"].astype(str).to_numpy(), "batch": batch,
+                                   "target": t, "y": y, "yhat": pred[t].to_numpy(float), "range_type": range_type,
+                                   "lo": lo, "hi": hi, "covered": (y >= lo) & (y <= hi)}))
     return pd.concat(parts, ignore_index=True)
 
 
-def add_intervals(lf: pd.DataFrame, Xm: pd.DataFrame, iv: dict, typ: str) -> pd.DataFrame:
-    """lo_/hi_ per level for each row of a long frame (Xm: C-G+I rows in the order of `rows`)."""
-    out = []
-    for t, g in lf.groupby("target", sort=False):
-        conf = iv[t][typ]
-        g = g.copy()
-        if len(g) != len(Xm) or not np.array_equal(g["run_id"].to_numpy(), lf["run_id"].iloc[:len(Xm)].to_numpy()):
-            raise AssertionError(f"{t}: interval rows not aligned with the model inputs")
-        Xt = Xm.reset_index(drop=True)                     # long_frame keeps the row order within each target
-        yh = g["yhat"].to_numpy(float)
-        w = conf.width_scale(Xt, yh)
-        g["width_scale"] = w
-        for lev in LEVELS:
-            lo, hi = conf.interval(Xt, yh, level=lev)
-            tag = U.level_tag(lev)
-            g[f"lo_{tag}"], g[f"hi_{tag}"] = lo, hi
-        g["interval"] = typ
-        out.append(g)
-    return pd.concat(out, ignore_index=True)
+def score_batches(fm: X.FinalModels, R: U.DeployedRanges, dom: U.DomainChecker,
+                  batches: dict[str, pd.DataFrame]) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """(long predictions with ranges, domain table). Range type per batch is fixed by the plan (3T7-D5)."""
+    lfs, doms = [], []
+    for b, rows in batches.items():
+        raw = rows[["climate_key", *FE.RAW_INPUTS]]
+        pred = predict(fm, raw)
+        rt = BATCHES[b]["range_type"]
+        lfs.append(long_frame(rows, pred, R.ranges(pred, rt), b, rt))
+        flags = dom.check(rows[FE.DESIGN_INPUTS], rows[FE.CLIMATE_INPUTS])
+        doms.append(flags.assign(batch=b, climate_key=rows["climate_key"].astype(str).to_numpy(),
+                                 run_id=rows["run_id"].to_numpy(), expected_level=BATCHES[b]["domain"]))
+    return pd.concat(lfs, ignore_index=True), pd.concat(doms, ignore_index=True)
 
 
-def london_metrics(lf: pd.DataFrame) -> pd.DataFrame:
-    """One row per target for one site (I5)."""
+def domain_summary(dt: pd.DataFrame) -> pd.DataFrame:
+    g = dt.groupby(["batch", "climate_key", "expected_level", "climate_level"], sort=False)
+    out = g.agg(n=("run_id", "size"), designs_outside=("design_in_domain", lambda s: int((~s).sum()))).reset_index()
+    out["as_expected"] = out["climate_level"] == out["expected_level"]
+    return out
+
+
+def batch_summary(lf: pd.DataFrame) -> pd.DataFrame:
     rows = []
-    for t, g in lf.groupby("target", sort=False):
-        y, yh = g["y"].to_numpy(float), g["yhat"].to_numpy(float)
-        reg = M.regression_metrics(y, yh)
-        corrected = yh - yh.mean() + y.mean()
-        from eda import eda_lib as L
-        rows.append({"target": t, "n": len(g), "mean_y": float(y.mean()), "median_y": float(np.median(y)),
-                     "bias_pct": M.bias_pct(y, yh), "mape_pct": M.mape_pct(y, yh), "mae": reg["mae"],
-                     "rmse": reg["rmse"], "r2": reg["r2"], "r2_bias_removed": L.r2(y, corrected),
-                     "spearman": M.spearman(y, yh), "top_hit": M.top_hit_rate(y, yh)})
+    for b, g in lf.groupby("batch", sort=False):
+        summ, _ = M.summarise(g[["run_id", "climate_key", "target", "y", "yhat"]])
+        cov = g.groupby("target")["covered"].mean()
+        s = summ.set_index("target")
+        for t in TARGETS:
+            gt = g[g.target == t]
+            rows.append({"batch": b, "target": t, "n": int(len(gt)), "design_skill": float(s.at[t, "design_skill"]),
+                         "r2": float(s.at[t, "r2"]), "mae": float(s.at[t, "mae"]), "rmse": float(s.at[t, "rmse"]),
+                         "bias_pct": M.bias_pct(gt["y"], gt["yhat"]), "mape_pct": M.mape_pct(gt["y"], gt["yhat"]),
+                         "spearman_median": float(s.at[t, "spearman_median"]), "coverage": float(cov[t]),
+                         "range_type": BATCHES[b]["range_type"]})
     return pd.DataFrame(rows)
 
 
-def coverage(iv_frame: pd.DataFrame, heat: list[str], by_climate: bool = False) -> pd.DataFrame:
-    f = iv_frame[~iv_frame["target"].isin(HEATING_TARGETS) | iv_frame["climate_key"].isin(heat)]
-    by = ["target", "climate_key"] if by_climate else ["target"]
-    return U.coverage_table(f, by=by)
-
-
-# ── gate rules (pure; tested on hand-made tables) ───────────────────────────────────────────────
-
-def evaluate_s3(hold: pd.DataFrame, cv: pd.DataFrame) -> dict:
-    """hold, cv: summaries (target, r2, design_skill). FAIL if any primary target misses a rule."""
-    h, c = hold.set_index("target"), cv.set_index("target")
-    rows, fail = {}, False
-    for t in ALL_TARGETS:
-        skill, r2, r2_cv = float(h.loc[t, "design_skill"]), float(h.loc[t, "r2"]), float(c.loc[t, "r2"])
-        if t in PRIMARY_TARGETS:
-            ok = skill >= float(_S3["design_skill_min"]) and (r2_cv - r2) <= float(_S3["pooled_r2_max_drop"]) + EPS
-            fail |= not ok
-            status = "PASS" if ok else "FAIL"
+def evaluate_s3(lf: pd.DataFrame, cv_summary: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
+    """3T7-D3: holdout_id vs grouped CV of the same models. FAIL-level on the primary targets; lighting flag only."""
+    g = lf[lf.batch == _S3["batch"]]
+    summ, _ = M.summarise(g[["run_id", "climate_key", "target", "y", "yhat"]])
+    s = summ.set_index("target")
+    rows = []
+    for t in TARGETS:
+        skill, r2 = float(s.at[t, "design_skill"]), float(s.at[t, "r2"])
+        cv_skill, cv_r2 = float(cv_summary.at[t, "design_skill"]), float(cv_summary.at[t, "r2"])
+        drop = cv_r2 - r2
+        if t in JUDGED_PRIMARY:
+            ok = skill >= S3_SKILL_MIN and drop <= S3_MAX_DROP
+            role, mark = "judged", f"skill ≥ {S3_SKILL_MIN} and R² drop ≤ {S3_MAX_DROP}"
         else:
-            status = "ok" if skill >= float(_S3["secondary_report"]["design_skill_min"]) else "flag"
-        rows[t] = {"design_skill": skill, "design_skill_cv": float(c.loc[t, "design_skill"]), "r2": r2,
-                   "r2_cv": r2_cv, "r2_drop": r2_cv - r2, "status": status}
-    return {"status": "FAIL" if fail else "PASS", "severity": GATE["S3"]["severity"], "targets": rows}
+            ok = skill >= S3_FLAG[t]
+            role, mark = "flag", f"skill ≥ {S3_FLAG[t]}"
+        rows.append({"target": t, "role": role, "holdout_design_skill": skill, "cv_design_skill": cv_skill,
+                     "skill_change": skill - cv_skill, "holdout_r2": r2, "cv_r2": cv_r2, "r2_drop": drop,
+                     "within_r2_min": float(s.at[t, "within_r2_min"]), "worst_station": s.at[t, "worst_station"],
+                     "mark": mark, "ok": bool(ok)})
+    tab = pd.DataFrame(rows)
+    judged = tab[tab.role == "judged"]
+    status = "PASS" if judged["ok"].all() else "FAIL"
+    flags = tab[(tab.role == "flag") & ~tab.ok]["target"].tolist()
+    return tab, {"status": status, "severity": GATE["S3"]["severity"], "failed": judged[~judged.ok]["target"].tolist(),
+                 "flags": flags}
 
 
-def evaluate_s4(lon: pd.DataFrame) -> dict:
-    """lon: london_metrics of the primary variant. WARN if a MAPE or Spearman rule is missed."""
-    m = lon.set_index("target")
-    rows, warn = {}, False
-    for t in PRIMARY_TARGETS:
-        mape, rho = float(m.loc[t, "mape_pct"]), float(m.loc[t, "spearman"])
-        lim = float(_S4["mape_max_pct"][t])
-        ok_m, ok_r = mape <= lim, rho >= float(_S4["spearman_min"])
-        warn |= not (ok_m and ok_r)
-        rows[t] = {"mape_pct": mape, "mape_max_pct": lim, "spearman": rho, "bias_pct": float(m.loc[t, "bias_pct"]),
-                   "status": "PASS" if ok_m and ok_r else "WARN"}
-    return {"status": "WARN" if warn else "PASS", "severity": GATE["S4"]["severity"], "targets": rows}
+def evaluate_s4(lf: pd.DataFrame, held_out: list[str]) -> tuple[pd.DataFrame, dict]:
+    """3T7-D4: each held-out station on its 120 rows (holdout_ood + holdout_both)."""
+    g = lf[lf.batch.isin(NEW_SITE_BATCHES)]
+    rows = []
+    for st in held_out:
+        for t in TARGETS:
+            gt = g[(g.climate_key == st) & (g.target == t)]
+            m = site_metrics(gt)
+            judged = t in JUDGED_PRIMARY
+            mape_ok = (m["mape_pct"] <= S4_MAPE_MAX[t]) if judged else None
+            rho_ok = (m["spearman"] >= S4_RHO_MIN) if judged else None
+            rows.append({"station": st, "target": t, "role": "judged" if judged else "reported", **m,
+                         "mape_max": S4_MAPE_MAX.get(t), "spearman_min": S4_RHO_MIN if judged else None,
+                         "mape_ok": mape_ok, "spearman_ok": rho_ok,
+                         "ok": (bool(mape_ok and rho_ok) if judged else None),
+                         "coverage_new_site": float(gt["covered"].mean())})
+    tab = pd.DataFrame(rows)
+    j = tab[tab.role == "judged"]
+    misses = [f"{r.station}/{SHORT[r.target]}" for r in j.itertuples() if not r.ok]
+    return tab, {"status": "PASS" if not misses else "WARN", "severity": GATE["S4"]["severity"], "misses": misses}
 
 
-def evaluate_s7(cov: pd.DataFrame) -> dict:
-    """cov: coverage per target (standard intervals, in-distribution, scored rows)."""
-    c = cov.set_index("target")
-    rows, warn = {}, False
-    for t in ALL_TARGETS:
-        v = float(c.loc[t, f"coverage_{TAG}"])
-        ok = BAND[0] <= v <= BAND[1]
-        warn |= not ok
-        rows[t] = {"coverage": v, "n": int(c.loc[t, "n"]), "mean_width": float(c.loc[t, f"mean_width_{TAG}"]),
-                   "status": "PASS" if ok else "WARN"}
-    return {"status": "WARN" if warn else "PASS", "severity": GATE["S7"]["severity"], "targets": rows}
+def evaluate_s7(lf: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
+    """3T7-D5: known-station ranges on holdout_id, 4 targets, band from gate.S7."""
+    g = lf[lf.batch == _S7["batch"]]
+    if set(g["range_type"]) != {_S7["range_type"]}:
+        raise AssertionError("S7 must be read on the known-station ranges")
+    rows = []
+    lo, hi = S7_BAND
+    for t in TARGETS:
+        gt = g[g.target == t]
+        c = float(gt["covered"].mean())
+        verdict = "in band" if lo <= c <= hi else ("too narrow" if c < lo else _S7["above_band_label"])
+        per = gt.groupby("climate_key")["covered"].mean()
+        rows.append({"target": t, "n": int(len(gt)), "coverage": c, "verdict": verdict,
+                     "station_min": float(per.min()), "station_min_at": str(per.idxmin()),
+                     "mean_width": float((gt["hi"] - gt["lo"]).mean())})
+    tab = pd.DataFrame(rows)
+    out = tab[tab.verdict != "in band"]
+    return tab, {"status": "PASS" if out.empty else "WARN", "severity": GATE["S7"]["severity"],
+                 "outside_band": {r.target: r.verdict for r in out.itertuples()}}
 
 
-def phase4_decision(statuses: dict[str, str]) -> str:
-    """NO-GO on any FAIL, REVIEW on any WARN, else GO (master plan §6). Pending checks block a decision."""
-    vals = [str(v).upper() for v in statuses.values()]
-    if any(v.startswith("PENDING") for v in vals):
-        return "PENDING"
-    if any(v.startswith("FAIL") for v in vals):
+def badulla_rule(lf: pd.DataFrame, station: str) -> dict:
+    """3T5-D7, applied as written: triggered if new-site coverage at Badulla < 0.85 for cooling OR EUI."""
+    g = lf[lf.batch.isin(_BR["batches"]) & (lf.climate_key == station)]
+    if set(g["range_type"]) != {_BR["range_type"]}:
+        raise AssertionError("Badulla rule must be read on the new-site ranges")
+    cov = {t: float(g[g.target == t]["covered"].mean()) for t in _BR["targets"]}
+    n = {t: int((g.target == t).sum()) for t in _BR["targets"]}
+    trig = [t for t, c in cov.items() if c < float(_BR["coverage_min"])]
+    res = {"station": station, "coverage": cov, "n": n, "coverage_min": float(_BR["coverage_min"]),
+           "triggered": bool(trig), "triggered_by": trig}
+    if trig:
+        res["action_for_3T8"] = dict(_BR["caution_if_triggered"])
+    else:
+        res["action_for_3T8"] = "none; the Diyatalawa miss (3T.5) stays a stated limitation"
+    return res
+
+
+def gate_decision(statuses: dict[str, str]) -> str:
+    """NO-GO on any FAIL, REVIEW on any WARN, else GO (gate G-E rule, 3T1-D6)."""
+    vals = set(statuses.values())
+    if "FAIL" in vals:
         return "NO-GO"
-    if any(v.startswith("WARN") for v in vals):
+    if "PENDING" in vals:
+        return "INCOMPLETE"
+    if "WARN" in vals:
         return "REVIEW"
     return "GO"
 
 
-# ── stage score ─────────────────────────────────────────────────────────────────────────────────
-
 def stage_score(dev: bool, confirm: bool, log=print) -> dict:
     if not dev and not confirm:
-        raise FinalTestRefused("the official run needs --confirm (it reads the holdout once); use --dev to check code")
+        raise FinalTestRefused("the official run needs --confirm (it reads the holdout, once only); use --dev to "
+                               "check the code")
     if dev and confirm:
         raise FinalTestRefused("--dev and --confirm together make no sense")
     d = out_dir(dev)
     git = git_state()
     if not dev:
         check_write_once(d, git)
-    d.mkdir(parents=True, exist_ok=True)
     t_start = time.perf_counter()
-
-    # everything that does not need the holdout first (a crash here costs nothing)
-    log("1. models, interval models, CV reference (no holdout)")
-    fm = X.final_models(dev=False)                        # SHA-256 checked against manifest.json
-    iv, iv_manifest = load_intervals(dev)
-    _, _, heat = U.load(dev=False)
-    heat = list(heat)
-    cv_ref = cv_reference(heat)
-    for t in PRIMARY_TARGETS:
-        r = cv_ref["primary"].set_index("target").loc[t]
-        log(f"   CV reference {SHORT_T[t]:8s} design skill {r['design_skill']:.3f}, pooled R² {r['r2']:.3f}")
-    dom = U.DomainChecker.from_training()
-    info = {"started_utc": datetime.now(timezone.utc).isoformat(), "git": git,
-            "config_md5": md5_text(CONFIG_PATH), "dataset_sha256_training": CONFIG["dataset_sha256"]["training"],
-            "models": {k: v["sha256"] for k, v in fm.manifest["objects"].items()},
-            "intervals_sha256": iv_manifest["sha256"], "environment": environment()}
-
-    log("2. holdout rows")
+    ctx = preflight(log)
+    fm, R, dom = ctx["fm"], ctx["R"], ctx["dom"]
+    training_stations = sorted(dom.stations.index.astype(str))
+    info = {"started_utc": datetime.now(timezone.utc).isoformat(), "dev": dev, "git": git,
+            "config_md5": md5_text(CONFIG_PATH), "inputs": ctx["hashes"],
+            "models": {k: v["sha256"] for k, v in fm.manifest["objects"].items()}}
     if dev:
-        ind, lon, site_idx, site = dev_holdout(log)
-        hold_sha = None
+        d.mkdir(parents=True, exist_ok=True)
+        batches, held_out = dev_batches(log)
+        holdout_sha = "dev (training rows)"
     else:
-        site = LONDON
-        site_idx = CI.indices_for_key(LONDON, allow_holdout=True)       # computed only here
-        write_lock(d, info)                                             # the holdout is read after this line
-        log(f"   {LOCK} written - reading the holdout (once)")
-        hold, hold_sha = load_holdout()
-        ind, lon = check_holdout_shape(hold)
-    info["dataset_sha256_holdout"] = hold_sha
-    check_training_climate_inputs(ind)
-    table = index_table_with({} if dev else {LONDON: site_idx})
-    lon_raw = lon[["climate_key", *FE.RAW_INPUTS]]
-    ind_raw = ind[["climate_key", *FE.RAW_INPUTS]]
+        write_lock(d, info)                                   # BEFORE the holdout is read
+        log(f"  {LOCK} written; reading the holdout now (once)")
+        df, holdout_sha = load_holdout()
+        held_out = HELD_OUT
+        batches = split_batches(df, held_out, training_stations)
+    lf, dt = score_batches(fm, R, dom, batches)
+    dsum = domain_summary(dt)
+    bsum = batch_summary(lf)
+    s3_tab, s3 = evaluate_s3(lf, ctx["cv_summary"])
+    s4_tab, s4 = evaluate_s4(lf, held_out)
+    s7_tab, s7 = evaluate_s7(lf)
+    station_tab = per_station(lf, by=("batch", "target", "climate_key"))
+    br = badulla_rule(lf, held_out[0] if dev else _BR["station"])
+    loco = ctx["loco"]
+    elapsed = time.perf_counter() - t_start
 
-    log(f"3. predict ({len(ind)} in-distribution + {len(lon)} {'London' if not dev else site + ' (as London)'})")
-    t0 = time.perf_counter()
-    p_ind = predict_variants(fm, ind_raw, table)
-    p_lon = predict_variants(fm, lon_raw, table)
-    predict_s = time.perf_counter() - t0
-    X_ind = matrices_with(ind_raw, table)["C-G+I"]
-    X_lon = matrices_with(lon_raw, table)["C-G+I"]
+    # tables
+    lf.to_csv(d / "predictions.csv.gz", index=False)
+    dsum.to_csv(d / "domain_summary.csv", index=False)
+    bsum.to_csv(d / "batch_summary.csv", index=False)
+    s3_tab.to_csv(d / "s3_new_designs.csv", index=False)
+    s4_tab.to_csv(d / "s4_new_stations.csv", index=False)
+    s7_tab.to_csv(d / "s7_coverage.csv", index=False)
+    station_tab.to_csv(d / "per_station.csv", index=False)
+    loco.to_csv(d / "loco_reference.csv", index=False)
+    ctx["cv_summary"].reset_index().to_csv(d / "cv_reference.csv", index=False)
 
-    log("4. score")
-    site_clim = {**site_climate(lon, lon["climate_key"].iloc[0]).to_dict(), **site_idx}
-    dom_lon = dom.check(lon[FE.DESIGN_INPUTS], climate=site_clim, climate_key=None if dev else LONDON,
-                        allow_holdout=not dev)
-    dom_ind = dom.check(ind[FE.DESIGN_INPUTS + FE.CLIMATE_INPUTS])
-    summaries, per_climate, lon_tables, frames = {}, {}, {}, []
-    for v in VARIANTS:
-        lf_i = long_frame(ind, p_ind[v]).assign(variant=v, part="in_distribution")
-        lf_l = long_frame(lon, p_lon[v]).assign(variant=v, part="london")
-        s, pc = M.summarise(lf_i, heat)
-        summaries[v], per_climate[v] = s, pc.assign(variant=v)
-        lon_tables[v] = london_metrics(lf_l).assign(variant=v)
-        frames += [lf_i, lf_l]
-    preds = pd.concat(frames, ignore_index=True)
-
-    lf_i = long_frame(ind, p_ind["primary"])
-    lf_l = long_frame(lon, p_lon["primary"])
-    iv_ind = add_intervals(lf_i, X_ind, iv, "standard").assign(part="in_distribution")
-    iv_lon = pd.concat([add_intervals(lf_l, X_lon, iv, "new_site"),
-                        add_intervals(lf_l, X_lon, iv, "standard")], ignore_index=True).assign(part="london")
-    cov_ind = coverage(iv_ind, heat)
-    cov_ind_pc = coverage(iv_ind, heat, by_climate=True)
-    cov_lon = pd.concat([U.coverage_table(g, by=["target"]).assign(interval=typ)
-                         for typ, g in iv_lon.groupby("interval")], ignore_index=True)
-
-    s3 = evaluate_s3(summaries["primary"], cv_ref["primary"])
-    s4 = evaluate_s4(lon_tables["primary"])
-    s7 = evaluate_s7(cov_ind)
-    alt_s3 = evaluate_s3(summaries["all_mlp"], cv_ref["all_mlp"])        # reported only (I3)
-
-    log("5. write")
-    tables = {
-        "holdout_summary.csv": pd.concat([summaries[v].assign(variant=v) for v in VARIANTS], ignore_index=True),
-        "cv_reference.csv": pd.concat([cv_ref[v].assign(variant=v) for v in VARIANTS], ignore_index=True),
-        "holdout_per_climate.csv": pd.concat(per_climate.values(), ignore_index=True),
-        "london_metrics.csv": pd.concat(lon_tables.values(), ignore_index=True),
-        "coverage_in_distribution.csv": cov_ind,
-        "coverage_in_distribution_per_climate.csv": cov_ind_pc,
-        "coverage_london.csv": cov_lon,
-        "domain_check.csv": pd.concat([dom_ind.assign(part="in_distribution", run_id=ind["run_id"].to_numpy()),
-                                       dom_lon.assign(part="london", run_id=lon["run_id"].to_numpy())],
-                                      ignore_index=True),
-    }
-    for name, tab in tables.items():
-        tab.to_csv(d / name, index=False)
-    preds.to_csv(d / "predictions.csv.gz", index=False)
-    pd.concat([iv_ind, iv_lon], ignore_index=True).to_csv(d / "intervals.csv.gz", index=False)
-
-    lon_heat = lon_tables["primary"].set_index("target").loc[HEAT]
-    result = {**info, "official": not dev, "dev": dev, "finished_utc": datetime.now(timezone.utc).isoformat(),
-              "runtime_s": round(time.perf_counter() - t_start, 1), "predict_s": round(predict_s, 2),
-              "heating_climates": heat, "new_site": site, "new_site_indices": site_idx,
-              "new_site_domain": {"climate_level": str(dom_lon["climate_level"].iloc[0]),
-                                  "climate_distance": float(dom_lon["climate_distance"].iloc[0]),
-                                  "nearest_climate": str(dom_lon["nearest_climate"].iloc[0]),
-                                  "climate_out_of_range": str(dom_lon["climate_out_of_range"].iloc[0])},
-              "designs_outside_bounds": int((~pd.concat([dom_ind, dom_lon])["design_in_domain"]).sum()),
-              "new_site_median_heating": float(lon_heat["median_y"]),
-              "gate": {"S3": s3, "S4": s4, "S7": s7},
-              "all_mlp_reported_only": {"s3_rules": alt_s3,
-                                        "london": lon_tables["all_mlp"].set_index("target")
-                                        .loc[list(ALT_FORMS)].to_dict(orient="index")}}
-    (d / RESULT).write_text(json.dumps(result, indent=2, default=X._json_default), encoding="utf-8")
-    write_report(d, dev)
+    result = {**info, "finished_utc": datetime.now(timezone.utc).isoformat(), "official": not dev,
+              "holdout_sha256": holdout_sha, "held_out_stations": held_out, "environment": environment(),
+              "seconds": round(elapsed, 2), "rows": {b: int(len(g)) for b, g in batches.items()},
+              "domain": {"all_as_expected": bool(dsum["as_expected"].all()),
+                         "designs_outside": int(dsum["designs_outside"].sum())},
+              "s3": s3, "s4": s4, "s7": s7, "badulla_rule": br}
+    write_json(d / RESULT, result)
     if not dev:
         make_read_only(d)
-    log(f"   S3 {s3['status']} | S4 {s4['status']} | S7 {s7['status']}   ({result['runtime_s']:.0f} s)")
+    log(f"S3 {s3['status']}: " + ", ".join(f"{SHORT[r.target]} {r.holdout_design_skill:.3f} (CV {r.cv_design_skill:.3f}, "
+                                          f"R² drop {r.r2_drop:+.3f})" for r in s3_tab.itertuples()))
+    log(f"S4 {s4['status']}: " + ", ".join(f"{r.station}/{SHORT[r.target]} MAPE {r.mape_pct:.1f} % ρ {r.spearman:.3f}"
+                                          for r in s4_tab.itertuples() if r.role == "judged"))
+    log(f"S7 {s7['status']}: " + ", ".join(f"{SHORT[r.target]} {r.coverage:.2f} ({r.verdict})" for r in s7_tab.itertuples()))
+    log(f"Badulla rule: coverage " + ", ".join(f"{SHORT[t]} {c:.2f}" for t, c in br["coverage"].items())
+        + f" -> {'TRIGGERED' if br['triggered'] else 'not triggered'}")
+    log(f"domain: all rows at the expected level: {result['domain']['all_as_expected']}; "
+        f"designs outside the design space: {result['domain']['designs_outside']}")
+    log(f"done in {elapsed:.1f} s -> {d}")
     return result
 
 
 # ── report ──────────────────────────────────────────────────────────────────────────────────────
 
 def _fmt(v, nd=3):
-    return "—" if v is None or (isinstance(v, float) and not np.isfinite(v)) else f"{v:.{nd}f}"
+    if v is None or (isinstance(v, float) and not np.isfinite(v)):
+        return "—"
+    return f"{v:.{nd}f}"
 
 
-def gate_statuses(dev: bool) -> dict[str, str]:
-    st = {k: str(v) for k, v in CFG["prior_gate"].items()}
-    res_path = out_dir(dev) / RESULT
-    if res_path.exists():
-        g = json.loads(res_path.read_text(encoding="utf-8"))["gate"]
-        st.update({k: g[k]["status"] for k in ("S3", "S4", "S7")})
-    else:
-        st.update({k: "PENDING" for k in ("S3", "S4", "S7")})
-    tpath = OUT / ("timing_dev" if dev else "timing") / "timing_result.json"
-    st["S8"] = json.loads(tpath.read_text(encoding="utf-8"))["s8"]["status"] if tpath.exists() else "PENDING"
-    order = ["S0", "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8"]
-    return {k: st[k] for k in order}
+EARLIER = [("S0", "2T.7 forest reproduced through the surrogate code", "PASS", "3T.1 / schema 3 revision (Δ 0.000000)"),
+           ("S1", "Primary targets, design skill ≥ 0.90 (practice tests)", "PASS", "3T.3–3T.4: 0.994 / 0.993 / 0.972"),
+           ("S1c", "Cooler stations, lowest within-station R² ≥ 0.80", "PASS", "3T.3: 0.94–0.98"),
+           ("S2", "Secondary targets, design skill ≥ 0.85", "PASS", "3T.3/3T.5: lighting 0.983"),
+           ("S5", "One-at-a-time directions vs EnergyPlus", "PASS", "3T.6: 160/160, main levers 64/64"),
+           ("S6", "Sweeps: wrong-way moves ≤ 1 % of designs", "PASS", "3T.6: ≤ 0.50 % (judged cases)")]
 
 
-def write_report(d: Path, dev: bool) -> Path:
-    r = json.loads((d / RESULT).read_text(encoding="utf-8"))
-    hs = pd.read_csv(d / "holdout_summary.csv")
-    cvr = pd.read_csv(d / "cv_reference.csv")
-    lm = pd.read_csv(d / "london_metrics.csv")
-    cl = pd.read_csv(d / "coverage_london.csv")
-    L = [f"# Final holdout test (Sub-task 3.7){' — DEV (training rows posing as the holdout; not a result)' if dev else ''}",
-         "", f"Run {r['finished_utc']} · commit `{(r['git'] or {}).get('commit')}` · config MD5 `{r['config_md5']}` · "
-         f"holdout sha256 `{r.get('dataset_sha256_holdout')}` · runtime {r['runtime_s']} s", "",
-         "All errors in original units. Heating targets scored over the heating climates only.", "",
-         "## In-distribution holdout (300 designs, 10 training climates) vs grouped CV", "",
-         "| Variant | Target | Holdout design skill | CV design skill | Holdout pooled R² | CV pooled R² | Drop | MAE | RMSE | Status |",
-         "|---|---|---|---|---|---|---|---|---|---|"]
-    for v, key in (("primary", "S3"), ("all_mlp", None)):
-        rules = r["gate"]["S3"] if key else r["all_mlp_reported_only"]["s3_rules"]
-        for t in ALL_TARGETS:
-            h = hs[(hs["variant"] == v) & (hs["target"] == t)].iloc[0]
-            c = cvr[(cvr["variant"] == v) & (cvr["target"] == t)].iloc[0]
-            s = rules["targets"][t]["status"] + ("" if key else " (report)")
-            L.append(f"| {v} | {SHORT_T[t]} | {h['design_skill']:.3f} | {c['design_skill']:.3f} | {h['r2']:.4f} | "
-                     f"{c['r2']:.4f} | {c['r2'] - h['r2']:+.4f} | {h['mae']:.3f} | {h['rmse']:.3f} | {s} |")
-    L += ["", f"**S3 {r['gate']['S3']['status']}** (primary targets: holdout design skill ≥ {_S3['design_skill_min']} "
-          f"and pooled R² ≤ {_S3['pooled_r2_max_drop']} below CV).", "",
-          f"## {'London' if not dev else r['new_site'] + ' (posing as London)'} (100 designs, unseen climate)", "",
-          f"Climate level `{r['new_site_domain']['climate_level']}`, distance {r['new_site_domain']['climate_distance']:.3f} "
-          f"(nearest {r['new_site_domain']['nearest_climate']}); median heating {r['new_site_median_heating']:.2f} kWh/m².", "",
-          "| Variant | Target | Bias % | MAPE % | MAE | RMSE | R² | R² bias removed | Spearman | Top-10 % hit |",
-          "|---|---|---|---|---|---|---|---|---|---|"]
-    for _, x in lm.iterrows():
-        L.append(f"| {x['variant']} | {SHORT_T[x['target']]} | {x['bias_pct']:+.1f} | {x['mape_pct']:.1f} | {x['mae']:.3f} | "
-                 f"{x['rmse']:.3f} | {x['r2']:.3f} | {x['r2_bias_removed']:.3f} | {x['spearman']:.3f} | {x['top_hit']:.2f} |")
-    L += ["", f"**S4 {r['gate']['S4']['status']}** (MAPE ≤ 10 % cooling/EUI, ≤ 25 % heating; Spearman ≥ 0.90; primary variant).",
-          "", "## 90 % intervals", "", "| Target | In-distribution coverage (standard) | Mean width | "
-          "London coverage (new-site) | London coverage (standard, for comparison) | Status |", "|---|---|---|---|---|---|"]
-    for t in ALL_TARGETS:
-        s7 = r["gate"]["S7"]["targets"][t]
-        ln = cl[(cl["target"] == t) & (cl["interval"] == "new_site")].iloc[0]
-        ls = cl[(cl["target"] == t) & (cl["interval"] == "standard")].iloc[0]
-        L.append(f"| {SHORT_T[t]} | {s7['coverage']:.3f} (n {s7['n']}) | {s7['mean_width']:.3f} | "
-                 f"{ln[f'coverage_{TAG}']:.3f} | {ls[f'coverage_{TAG}']:.3f} | {s7['status']} |")
-    L += ["", f"**S7 {r['gate']['S7']['status']}** (in-distribution coverage {BAND[0]}–{BAND[1]}, all 10 targets).", "",
-          "## Gate and Phase 4 decision", "", "| Check | Status |", "|---|---|"]
-    st = gate_statuses(dev)
-    L += [f"| {k} | {v} |" for k, v in st.items()]
-    L += ["", f"**Phase 4: {phase4_decision(st)}** (NO-GO on any FAIL, REVIEW on any WARN, else GO).", ""]
-    path = d / "final_test_report.md"
-    if path.exists() and not os.access(path, os.W_OK):
-        path = d / "final_test_report_gate.md"            # the official report is read-only; gate update beside it
-    path.write_text("\n".join(L), encoding="utf-8")
-    return path
+def gate_statuses(dev: bool) -> tuple[dict[str, str], dict, dict | None]:
+    res = json.loads((out_dir(dev) / RESULT).read_text(encoding="utf-8"))
+    from surrogate import timing as T
+    tp = T.out_dir(dev) / "timing_result.json"
+    tim = json.loads(tp.read_text(encoding="utf-8")) if tp.exists() else None
+    st = {k: s for k, _, s, _ in EARLIER}
+    st.update({"S3": res["s3"]["status"], "S4": res["s4"]["status"], "S7": res["s7"]["status"],
+               "S8": tim["s8"]["status"] if tim else "PENDING"})
+    return st, res, tim
 
 
-def stage_report(dev: bool, log=print):
+def write_report(dev: bool) -> Path:
     d = out_dir(dev)
-    if not (d / RESULT).exists():
-        raise SystemExit(f"no {RESULT} in {d}")
-    p = write_report(d, dev)
-    st = gate_statuses(dev)
-    log("  " + " | ".join(f"{k} {v}" for k, v in st.items()))
-    log(f"  Phase 4: {phase4_decision(st)}  -> {p.relative_to(OUT.parent)}")
+    st, res, tim = gate_statuses(dev)
+    s3 = pd.read_csv(d / "s3_new_designs.csv")
+    s4 = pd.read_csv(d / "s4_new_stations.csv")
+    s7 = pd.read_csv(d / "s7_coverage.csv")
+    bs = pd.read_csv(d / "batch_summary.csv")
+    loco = pd.read_csv(d / "loco_reference.csv")
+    ds = pd.read_csv(d / "domain_summary.csv")
+    dec = gate_decision(st)
+    L = [f"# Final holdout test and speed (3T.7){' — DEV (code check only, numbers not meaningful)' if dev else ''}", "",
+         f"Scored {res['finished_utc']} · commit `{(res['git'] or {}).get('commit')}` · config MD5 `{res['config_md5'][:8]}…` · "
+         f"holdout `{str(res['holdout_sha256'])[:12]}…` · {res['seconds']} s · rows "
+         + ", ".join(f"{b} {n}" for b, n in res["rows"].items()), "",
+         f"## Gate G-E: **{dec}**", "",
+         "| Check | What | Status | Evidence |", "|---|---|---|---|"]
+    for k, what, s, ev in EARLIER:
+        L.append(f"| {k} | {what} | {s} | {ev} |")
+    s3j = s3[s3.role == "judged"]
+    L.append(f"| S3 | New designs at known stations: skill ≥ {S3_SKILL_MIN}, R² drop ≤ {S3_MAX_DROP} | **{st['S3']}** | "
+             + ", ".join(f"{SHORT[r.target]} {r.holdout_design_skill:.3f}" for r in s3j.itertuples()) + " |")
+    L.append(f"| S4 | Each new station: MAPE ≤ 10 % (cooling, EUI) / 15 % (peak), ranking ρ ≥ {S4_RHO_MIN} | **{st['S4']}** | "
+             + ("misses: " + ", ".join(res["s4"]["misses"]) if res["s4"]["misses"] else "all met") + " |")
+    L.append(f"| S7 | 90 % known-station ranges on new designs: coverage {S7_BAND[0]}–{S7_BAND[1]} | **{st['S7']}** | "
+             + ", ".join(f"{SHORT[r.target]} {r.coverage:.2f}" for r in s7.itertuples()) + " |")
+    if tim:
+        s8 = tim["s8"]
+        L.append(f"| S8 | Speed: one design ≤ 50 ms, batch ≥ 10,000 designs/s | **{st['S8']}** | "
+                 f"{s8['single_median_ms']:.1f} ms; {s8['batch_designs_per_s']:,.0f} designs/s |")
+    else:
+        L.append("| S8 | Speed | PENDING | run timing.py |")
+    L += ["", "Rule: NO-GO on any FAIL, REVIEW on any WARN, else GO. Responses fixed before the run (3T7-D7): "
+          "S3 FAIL → stop and report to the supervisor; S4 WARN → report, new-site range and climate note in the tool; "
+          "S7 outside the band → report, ranges not re-tuned (above the band = conservative, expected); S8 FAIL → speed "
+          "up in 3T.8 and re-time.", "",
+          "## S3 — new designs at known stations vs practice tests (grouped CV of the same models)", "",
+          "| Target | Role | Exam design skill | Practice design skill | Exam R² | Practice R² | R² drop | Lowest station R² | OK |",
+          "|---|---|---|---|---|---|---|---|---|"]
+    for r in s3.itertuples():
+        L.append(f"| {SHORT[r.target]} | {r.role} | {r.holdout_design_skill:.3f} | {r.cv_design_skill:.3f} | {r.holdout_r2:.4f} | "
+                 f"{r.cv_r2:.4f} | {r.r2_drop:+.4f} | {r.within_r2_min:.3f} ({r.worst_station}) | {'yes' if r.ok else 'NO'} |")
+    L += ["", "## S4 — new stations (each judged on its 120 designs)", "",
+          "| Station | Target | Bias % | MAPE % (mark) | ρ (mark) | MAE | R² | Top-10 % hit | New-site range coverage | OK |",
+          "|---|---|---|---|---|---|---|---|---|---|"]
+    for r in s4.itertuples():
+        mark = f" (≤ {r.mape_max:.0f})" if r.role == "judged" else ""
+        rmk = f" (≥ {S4_RHO_MIN})" if r.role == "judged" else ""
+        ok = "—" if r.role != "judged" else ("yes" if r.ok else "NO")
+        L.append(f"| {r.station} | {SHORT[r.target]} | {r.bias_pct:+.1f} | {r.mape_pct:.1f}{mark} | {r.spearman:.3f}{rmk} | "
+                 f"{r.mae:.2f} | {r.r2:.3f} | {r.top_hit:.2f} | {r.coverage_new_site:.2f} | {ok} |")
+    li = loco[loco.subset == "interpolation"]
+    L += ["", "Same models, each training station left out in turn (3T.3/3T.4, 9 interpolation stations), for comparison:", "",
+          "| Target | Median |bias| % | MAPE % range | Lowest ρ |", "|---|---|---|---|"]
+    for t in TARGETS:
+        g = li[li.target == t]
+        L.append(f"| {SHORT[t]} | {g['bias_pct'].abs().median():.1f} | {g['mape_pct'].min():.1f}–{g['mape_pct'].max():.1f} | "
+                 f"{g['spearman'].min():.3f} |")
+    L += ["", "## S7 — 90 % ranges", "", "| Target | Coverage | Verdict | Lowest station | Mean width |", "|---|---|---|---|---|"]
+    for r in s7.itertuples():
+        L.append(f"| {SHORT[r.target]} | {r.coverage:.3f} | {r.verdict} | {r.station_min:.2f} ({r.station_min_at}) | "
+                 f"{r.mean_width:.2f} {UNIT[r.target]} |")
+    br = res["badulla_rule"]
+    L += ["", f"**Badulla rule (3T5-D7):** new-site range coverage at {br['station']} — "
+          + ", ".join(f"{SHORT[t]} {c:.2f}" for t, c in br["coverage"].items())
+          + f" (mark {br['coverage_min']}) → **{'TRIGGERED' if br['triggered'] else 'not triggered'}**. "
+          + (f"Action for 3T.8: caution for {br['action_for_3T8']['applies_to']} "
+             f"(ac_cool_dh25 < {br['action_for_3T8']['ac_cool_dh25_threshold']}): new-site range + note "
+             f"\"{br['action_for_3T8']['note']}\"; no new model." if br["triggered"] else f"Action: {br['action_for_3T8']}."),
+          "", "## All three exam parts", "",
+          "| Exam part | Target | Design skill | R² | MAE | Bias % | MAPE % | Median ρ | Range coverage (type) |",
+          "|---|---|---|---|---|---|---|---|---|"]
+    for r in bs.itertuples():
+        L.append(f"| {BATCH_LABEL[r.batch]} | {SHORT[r.target]} | {_fmt(r.design_skill)} | {_fmt(r.r2, 4)} | {_fmt(r.mae, 2)} | "
+                 f"{r.bias_pct:+.1f} | {_fmt(r.mape_pct, 1)} | {_fmt(r.spearman_median)} | {r.coverage:.2f} ({r.range_type}) |")
+    L += ["", "## Domain check", "", f"All rows at the expected level: **{res['domain']['all_as_expected']}**; designs "
+          f"outside the design space: {res['domain']['designs_outside']}.", "",
+          "| Exam part | Station | Expected | Found | Rows |", "|---|---|---|---|---|"]
+    for r in ds.itertuples():
+        L.append(f"| {BATCH_LABEL[r.batch]} | {r.climate_key} | {r.expected_level} | {r.climate_level} | {r.n} |")
+    if tim:
+        sp = tim["speedup"]
+        L += ["", "## Speed (timing.py)", "",
+              f"One design through the full tool path (domain check → features → both models → ranges): median "
+              f"{tim['s8']['single_median_ms']:.1f} ms (p95 {tim['single']['p95_ms']:.1f} ms). Batch of "
+              f"{tim['s8']['batch_size']:,}: {tim['s8']['batch_designs_per_s']:,.0f} designs/s. Model load "
+              f"{tim['load_s']['models']:.2f} s. About {sp['single_vs_energyplus_run']:,.0f}× faster than one EnergyPlus "
+              f"run for one design; {sp['batch_vs_campaign_throughput']:,.0f}× the parallel campaign throughput in batch."]
+    p = d / "final_test_report.md"
+    if p.exists():
+        p.chmod(0o644)
+    p.write_text("\n".join(L) + "\n", encoding="utf-8")
+    return p
 
 
-# ── CLI ─────────────────────────────────────────────────────────────────────────────────────────
+def stage_report(dev: bool, log=print) -> Path:
+    p = write_report(dev)
+    st, _, _ = gate_statuses(dev)
+    log(f"report: {p}  gate G-E {gate_decision(st)} ({', '.join(f'{k} {v}' for k, v in st.items())})")
+    return p
+
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="Sub-task 3.7 final holdout test")
-    ap.add_argument("--stage", required=True, choices=["intervals", "score", "figures", "report"])
+    ap = argparse.ArgumentParser(description="3T.7 final holdout test (gates S3, S4, S7) - once only")
+    ap.add_argument("--stage", required=True, choices=["score", "figures", "report"])
     ap.add_argument("--dev", action="store_true", help="code check: training rows pose as the holdout")
     ap.add_argument("--confirm", action="store_true", help="official scoring of the holdout (once only)")
     a = ap.parse_args(argv)
-    if a.confirm and a.stage != "score":
-        ap.error("--confirm applies to --stage score only")
-    print(f"final_test.py --stage {a.stage}{' --dev' if a.dev else ''}{' --confirm' if a.confirm else ''}")
-    t0 = time.time()
     try:
-        if a.stage == "intervals":
-            stage_intervals(a.dev)
-        elif a.stage == "score":
+        if a.stage == "score":
             stage_score(a.dev, a.confirm)
         elif a.stage == "figures":
-            from surrogate import final_figures
-            final_figures.make_all(out_dir(a.dev), a.dev)
+            from surrogate import final_figures as FF
+            FF.make_all(a.dev)
         else:
             stage_report(a.dev)
     except FinalTestRefused as e:
         print(f"REFUSED: {e}")
         return 2
-    print(f"done in {time.time() - t0:.0f} s")
     return 0
 
 

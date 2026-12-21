@@ -1,23 +1,24 @@
 """
-timing.py - Sub-task 3.7: speed of the final surrogates on the Mac (gate S8). Never reads the holdout.
+timing.py - Phase 3T.7: speed of the deployed surrogate on the Mac (gate S8). Never reads the holdout.
 
-Plan: claude/Phase3.7_Execution_Plan.md decision I6; settings in config.yaml `final_test_3_7.timing`.
+Plan: claude/Phase3T.7_Execution_Plan.md decision 3T7-D6; settings in config.yaml `final_test_3t7.timing`, marks in
+`gate.S8` (fixed 11 Dec 2026). Study 1 version at tag study1-final.
 
 In plain words
-    How long does the surrogate take for ONE design (the web tool, Phase 5) and how many designs per
-    second can it do in a batch (the optimiser, Phase 4)? The timed path is the full one a user
-    triggers: the 28 raw inputs -> feature engineering -> all four fitted models -> all 10 outputs.
-    Compared with EnergyPlus (16.7 s per run; 2.3 s per run in the parallel campaign).
+    How long does the surrogate take for ONE design (the web tool, Phase 5), and how many designs per second in a
+    batch (the optimiser, Phase 4)? The timed path is the full one the tool runs (final_test.ToolPath):
+        23 design inputs + 4 climate numbers -> domain check -> feature engineering -> neural network + XGBoost
+        -> 4 predictions with their 90 % ranges.
+    Compared with EnergyPlus (2T.6 campaign: 16.1 s per run; 2.2 s per run throughput in parallel).
 
-    load      model load time (unpickling + SHA-256 check), cold
-    single    3 warm-up calls, then 500 calls, one design per call (different training designs)
-              -> median and 95th percentile in ms; with and without the 90 % intervals
-    batch     10,000 and 100,000 designs (training rows resampled), 5 repeats each -> median
-    variants  primary picks (gate) and the all-MLP alternative (report, for the 3.8 decision)
-    S8        FAIL unless median single < 50 ms AND 100,000-design batch >= 10,000 designs/s (primary)
+    load      model load time (unpickling + SHA-256 checks), cold
+    single    warm-up calls, then 500 calls, one training design per call -> median and 95th percentile (ms)
+    batch     10,000 and 100,000 training designs (resampled), 5 repeats each -> median designs per second
+    parts     where the time goes: domain check, features, each model, ranges (one design and 10,000 designs)
+    S8        FAIL unless median single <= 50 ms AND the 100,000-design batch >= 10,000 designs/s
 
-    caffeinate -i ./venv/bin/python surrogate/timing.py          # official (Mac, on power, apps closed)
-    ./venv/bin/python surrogate/timing.py --dev                  # quick code check (fewer calls)
+    caffeinate -i ./venv/bin/python surrogate/timing.py          # official (Mac on power, other apps closed)
+    ./venv/bin/python surrogate/timing.py --dev                  # quick code check (fewer, smaller calls)
 
 Writes outputs/timing/timing_result.json and timing_report.md (re-runnable: speed is not a holdout result).
 """
@@ -39,61 +40,39 @@ import pandas as pd
 from surrogate import explain as X
 from surrogate import features as FE
 from surrogate import final_test as FT
-from surrogate.config import ALL_TARGETS, CONFIG, CONFIG_PATH
+from surrogate import uncertainty as U
+from surrogate.config import CONFIG, CONFIG_PATH
 from surrogate.paths import OUT
 
-CFG = CONFIG["final_test_3_7"]["timing"]
+CFG = FT.CFG["timing"]
 S8 = CONFIG["gate"]["S8"]
-SEED = int(CFG["seed"])
-DEV = {"single_calls": 40, "batch_sizes": [2000, 10000], "batch_repeats": 2}
+SEED = 42
 
 
 def out_dir(dev: bool) -> Path:
-    d = OUT / ("timing_dev" if dev else "timing")
-    d.mkdir(parents=True, exist_ok=True)
-    return d
+    return OUT / ("timing_dev" if dev else "timing")
 
 
 def settings(dev: bool) -> dict:
-    s = {"warmup_calls": int(CFG["warmup_calls"]), "single_calls": int(CFG["single_calls"]),
-         "batch_sizes": [int(v) for v in CFG["batch_sizes"]], "batch_repeats": int(CFG["batch_repeats"])}
-    return {**s, **DEV} if dev else s
-
-
-class Timed:
-    """The deployable prediction path for one variant: raw inputs (climate_key + 28) -> 10 outputs."""
-
-    def __init__(self, fm: X.FinalModels, iv: dict, variant: str):
-        self.fm, self.iv, self.variant = fm, iv, variant
-        self.table = FT.index_table_with()
-
-    def predict(self, raw: pd.DataFrame) -> pd.DataFrame:
-        # Features are engineered once per chunk and shared by the fitted objects (FinalModels.predict
-        # re-engineers them per object: same numbers, checked in test_final_test, but ~4x the feature time).
-        return FT.predict_variant(self.fm, raw, self.table, self.variant)
-
-    def predict_with_intervals(self, raw: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
-        pred = self.predict(raw)
-        Xm = FT.matrices_with(raw, self.table)["C-G+I"]
-        bounds = {t: self.iv[t]["standard"].interval(Xm, pred[t].to_numpy(float)) for t in ALL_TARGETS}
-        return pred, bounds
+    keys = ("warmup_calls", "single_calls", "batch_sizes", "batch_repeats", "batch_size_for_gate")
+    src = FT._DEV["timing"] if dev else CFG
+    return {k: src[k] for k in keys}
 
 
 def design_pool() -> pd.DataFrame:
+    """Training designs at their stations: climate_key + 27 raw inputs (the holdout is never used)."""
     from surrogate import cv
     df, _ = cv.load_training()
     return df[["climate_key", *FE.RAW_INPUTS]].reset_index(drop=True)
 
 
 def time_single(fn, pool: pd.DataFrame, calls: int, warmup: int) -> dict:
-    rng = np.random.default_rng(SEED)
-    order = rng.permutation(len(pool))
+    order = np.random.default_rng(SEED).permutation(len(pool))
     for i in range(warmup):
         fn(pool.iloc[[order[i]]])
     ms = []
     for k in range(calls):
-        i = order[(warmup + k) % len(pool)]
-        row = pool.iloc[[i]]
+        row = pool.iloc[[order[(warmup + k) % len(pool)]]]
         t0 = time.perf_counter()
         fn(row)
         ms.append(1e3 * (time.perf_counter() - t0))
@@ -102,9 +81,13 @@ def time_single(fn, pool: pd.DataFrame, calls: int, warmup: int) -> dict:
             "mean_ms": float(ms.mean()), "max_ms": float(ms.max())}
 
 
-def time_batch(fn, pool: pd.DataFrame, size: int, repeats: int) -> dict:
+def make_batch(pool: pd.DataFrame, size: int) -> pd.DataFrame:
     rng = np.random.default_rng(SEED + size)
-    batch = pool.iloc[rng.integers(0, len(pool), size)].reset_index(drop=True)
+    return pool.iloc[rng.integers(0, len(pool), size)].reset_index(drop=True)
+
+
+def time_batch(fn, pool: pd.DataFrame, size: int, repeats: int) -> dict:
+    batch = make_batch(pool, size)
     fn(batch.iloc[:min(size, 100)])                       # warm-up
     secs = []
     for _ in range(repeats):
@@ -119,12 +102,13 @@ def time_batch(fn, pool: pd.DataFrame, size: int, repeats: int) -> dict:
             "us_per_design": 1e6 * med / size, "all_s": [float(s) for s in secs]}
 
 
-def evaluate_s8(single_median_ms: float, batch_per_s: float) -> dict:
-    ok_s = single_median_ms < float(S8["single_design_ms_max"])
+def evaluate_s8(single_median_ms: float, batch_per_s: float, batch_size: int) -> dict:
+    ok_s = single_median_ms <= float(S8["single_design_ms_max"])
     ok_b = batch_per_s >= float(S8["batch_designs_per_s_min"])
     return {"status": "PASS" if ok_s and ok_b else "FAIL", "severity": S8["severity"],
             "single_median_ms": single_median_ms, "single_max_ms": float(S8["single_design_ms_max"]),
-            "batch_designs_per_s": batch_per_s, "batch_min_per_s": float(S8["batch_designs_per_s_min"])}
+            "batch_size": batch_size, "batch_designs_per_s": batch_per_s,
+            "batch_min_per_s": float(S8["batch_designs_per_s_min"])}
 
 
 def machine() -> dict:
@@ -141,101 +125,98 @@ def machine() -> dict:
     return info
 
 
+def parts(tool: FT.ToolPath, rows: pd.DataFrame, repeats: int) -> dict:
+    """Median seconds of each step of the tool path on `rows` (features computed once, as in predict())."""
+    steps = {
+        "domain_check": lambda: tool.dom.check(rows[FE.DESIGN_INPUTS], rows[FE.CLIMATE_INPUTS]),
+        "features": lambda: X.model_matrix(rows),
+    }
+    Xm = X.model_matrix(rows)
+    for n in X.OBJECTS:
+        steps[f"model_{n}"] = (lambda n=n: tool.fm._predict_chunk(n, Xm))
+    pred = FT.predict(tool.fm, rows)
+    steps["ranges"] = lambda: tool.R.ranges(pred, "standard")
+    out = {}
+    for k, f in steps.items():
+        f()
+        ts = []
+        for _ in range(repeats):
+            t0 = time.perf_counter()
+            f()
+            ts.append(time.perf_counter() - t0)
+        out[k] = float(np.median(ts))
+    return out
+
+
 def run(dev: bool, log=print) -> dict:
     s = settings(dev)
     t0 = time.perf_counter()
-    fm = X.final_models(dev=False)
+    fm = X.FinalModels.load(FT.models_dir())
     load_models_s = time.perf_counter() - t0
     t0 = time.perf_counter()
-    iv, _ = FT.load_intervals(dev)
-    load_iv_s = time.perf_counter() - t0
-    log(f"load: models {load_models_s:.2f} s, interval models {load_iv_s:.2f} s")
-    if FT.index_table_with().shape[0] != 10:
-        raise AssertionError("timing uses the 10 training climates only")
-    m = machine()
-    if m["torch_threads"] != int(CFG["torch_threads"]):
-        raise AssertionError(f"torch threads {m['torch_threads']} != {CFG['torch_threads']}")
+    R = FT.load_ranges()
+    dom = U.DomainChecker.from_training()
+    load_other_s = time.perf_counter() - t0
+    log(f"load: models {load_models_s:.2f} s, ranges + domain check {load_other_s:.2f} s")
+    tool = FT.ToolPath(fm, dom, R)
     pool = design_pool()
-    res = {"variants": {}}
-    for v in CFG["variants"]:
-        tm = Timed(fm, iv, v)
-        r = {"single": time_single(tm.predict, pool, s["single_calls"], s["warmup_calls"]),
-             "single_with_intervals": time_single(tm.predict_with_intervals, pool, s["single_calls"],
-                                                  s["warmup_calls"]),
-             "batch": [time_batch(tm.predict, pool, n, s["batch_repeats"]) for n in s["batch_sizes"]]}
-        r["batch_with_intervals"] = [time_batch(tm.predict_with_intervals, pool, s["batch_sizes"][0],
-                                                s["batch_repeats"])]
-        res["variants"][v] = r
-        b = r["batch"][-1]
-        log(f"{v:8s} single median {r['single']['median_ms']:.1f} ms (p95 {r['single']['p95_ms']:.1f}) | "
-            f"with intervals {r['single_with_intervals']['median_ms']:.1f} ms | batch {b['designs']:,}: "
-            f"{b['designs_per_s']:,.0f} designs/s")
-    # where the time goes (primary): features once, then each fitted object on ready-made features
-    table = FT.index_table_with()
-    n_small = max(20, s["single_calls"] // 5)
-    t_feat = time_single(lambda r: FT.matrices_with(r, table), pool, n_small, s["warmup_calls"])
-    per_obj, per_obj_batch = {}, {}
-    big = pool.iloc[np.random.default_rng(SEED).integers(0, len(pool), s["batch_sizes"][0])].reset_index(drop=True)
-    Xbig = FT.matrices_with(big, table)
-    for name in fm.objects:
-        per_obj[name] = time_single(lambda r, n=name: fm._predict_chunk(n, FT.matrices_with(r, table)), pool,
-                                    n_small, s["warmup_calls"])["median_ms"] - t_feat["median_ms"]
-        t0 = time.perf_counter()
-        fm._predict_chunk(name, Xbig)
-        per_obj_batch[name] = time.perf_counter() - t0
-    prim = res["variants"]["primary"]
-    gate_batch = next(b for b in prim["batch"] if b["designs"] == (int(CFG["s8"]["batch_size_for_gate"])
-                                                                  if not dev else s["batch_sizes"][-1]))
-    s8 = evaluate_s8(prim["single"]["median_ms"], gate_batch["designs_per_s"])
+    single = time_single(tool, pool, s["single_calls"], s["warmup_calls"])
+    batches = [time_batch(tool, pool, n, s["batch_repeats"]) for n in s["batch_sizes"]]
+    one = pool.iloc[[0]]
+    big = make_batch(pool, s["batch_sizes"][0])
+    split_single = parts(tool, one, max(5, s["single_calls"] // 10))
+    split_batch = parts(tool, big, max(2, s["batch_repeats"]))
+    gate_batch = next(b for b in batches if b["designs"] == int(s["batch_size_for_gate"]))
+    s8 = evaluate_s8(single["median_ms"], gate_batch["designs_per_s"], gate_batch["designs"])
     ep = CFG["energyplus_s_per_run"]
-    speedup = {"single_vs_energyplus_run": float(ep["single"]) / (prim["single"]["median_ms"] / 1e3),
+    speedup = {"single_vs_energyplus_run": float(ep["single"]) / (single["median_ms"] / 1e3),
                "batch_vs_campaign_throughput": float(ep["campaign_throughput"]) * gate_batch["designs_per_s"],
                "energyplus_s_per_run": ep}
     result = {"official": not dev, "dev": dev, "created_utc": datetime.now(timezone.utc).isoformat(),
-              "config_md5": FT.md5_text(CONFIG_PATH), "git": FT.git_state(), "settings": s, "machine": m,
-              "environment": FT.environment(), "load_s": {"models": load_models_s, "intervals": load_iv_s},
-              "single_ms_per_object_primary": per_obj, "single_ms_feature_engineering": t_feat["median_ms"],
-              "batch_s_per_object_primary": {"designs": s["batch_sizes"][0], **per_obj_batch},
-              **res, "speedup": speedup, "s8": s8}
+              "config_md5": FT.md5_text(CONFIG_PATH), "git": FT.git_state(), "settings": s, "machine": machine(),
+              "environment": FT.environment(), "path": list(CFG["path"]),
+              "load_s": {"models": load_models_s, "ranges_and_domain": load_other_s},
+              "single": single, "batch": batches,
+              "parts_single_s": split_single, "parts_batch_s": {"designs": s["batch_sizes"][0], **split_batch},
+              "speedup": speedup, "s8": s8}
     d = out_dir(dev)
-    (d / "timing_result.json").write_text(json.dumps(result, indent=2, default=float), encoding="utf-8")
+    d.mkdir(parents=True, exist_ok=True)
+    FT.write_json(d / "timing_result.json", result)
     write_report(d, result)
-    log(f"S8 {s8['status']}: single {s8['single_median_ms']:.1f} ms (< {s8['single_max_ms']:.0f}), batch "
-        f"{s8['batch_designs_per_s']:,.0f} designs/s (>= {s8['batch_min_per_s']:,.0f}) | speed-up vs EnergyPlus "
+    log(f"single median {single['median_ms']:.1f} ms (p95 {single['p95_ms']:.1f}) | "
+        + " | ".join(f"batch {b['designs']:,}: {b['designs_per_s']:,.0f} designs/s" for b in batches))
+    log(f"S8 {s8['status']}: single {s8['single_median_ms']:.1f} ms (≤ {s8['single_max_ms']:.0f}), batch "
+        f"{s8['batch_designs_per_s']:,.0f} designs/s (≥ {s8['batch_min_per_s']:,.0f}) | speed-up vs EnergyPlus "
         f"{speedup['single_vs_energyplus_run']:,.0f}x single, {speedup['batch_vs_campaign_throughput']:,.0f}x batch")
     return result
 
 
 def write_report(d: Path, r: dict) -> Path:
-    L = [f"# Surrogate speed (Sub-task 3.7){' — DEV (code check only)' if r['dev'] else ''}", "",
-         f"{r['created_utc']} · {r['machine'].get('cpu_brand') or r['machine']['processor']} · "
-         f"{r['machine']['cpu_count']} cores · torch threads {r['machine']['torch_threads']} · "
-         f"commit `{(r['git'] or {}).get('commit')}`", "",
-         f"Model load: {r['load_s']['models']:.2f} s (+ interval models {r['load_s']['intervals']:.2f} s).", "",
-         "| Variant | One design, median (ms) | p95 (ms) | With 90 % intervals, median (ms) | "
-         + " | ".join(f"Batch {b['designs']:,} (designs/s)" for b in r["variants"]["primary"]["batch"]) + " |",
-         "|---|---|---|---|" + "---|" * len(r["variants"]["primary"]["batch"])]
-    for v, x in r["variants"].items():
-        L.append(f"| {v} | {x['single']['median_ms']:.1f} | {x['single']['p95_ms']:.1f} | "
-                 f"{x['single_with_intervals']['median_ms']:.1f} | "
-                 + " | ".join(f"{b['designs_per_s']:,.0f}" for b in x["batch"]) + " |")
-    L += ["", "Single-design time per fitted object (primary, median ms): "
-          + ", ".join(f"{k} {v:.1f}" for k, v in r["single_ms_per_object_primary"].items())
-          + f"; feature engineering alone {r['single_ms_feature_engineering']:.1f} ms.", "",
-          f"Batch of {r['batch_s_per_object_primary']['designs']:,} designs, seconds per fitted object (features ready): "
-          + ", ".join(f"{k} {v:.2f}" for k, v in r["batch_s_per_object_primary"].items() if k != "designs") + ".", "",
-          f"Speed-up vs EnergyPlus: {r['speedup']['single_vs_energyplus_run']:,.0f}× for one design "
-          f"(16.7 s per run); {r['speedup']['batch_vs_campaign_throughput']:,.0f}× in batch "
-          f"(2.3 s per run in the parallel campaign).", "",
-          f"**S8 {r['s8']['status']}** (one design < {r['s8']['single_max_ms']:.0f} ms and batch ≥ "
-          f"{r['s8']['batch_min_per_s']:,.0f} designs/s, primary picks).", ""]
+    m = r["machine"]
+    L = [f"# Surrogate speed (3T.7){' — DEV (code check only)' if r['dev'] else ''}", "",
+         f"{r['created_utc']} · {m.get('cpu_brand') or m['processor']} · {m['cpu_count']} cores · torch threads "
+         f"{m['torch_threads']} · commit `{(r['git'] or {}).get('commit')}`", "",
+         "Timed path (what the tool runs): " + " → ".join(r["path"]) + ".", "",
+         f"Model load {r['load_s']['models']:.2f} s; ranges and domain check {r['load_s']['ranges_and_domain']:.2f} s.", "",
+         "| One design, median (ms) | p95 (ms) | " + " | ".join(f"Batch {b['designs']:,} (designs/s)" for b in r["batch"]) + " |",
+         "|---|---|" + "---|" * len(r["batch"]),
+         f"| {r['single']['median_ms']:.1f} | {r['single']['p95_ms']:.1f} | "
+         + " | ".join(f"{b['designs_per_s']:,.0f}" for b in r["batch"]) + " |", "",
+         "Where the time goes (median seconds): one design — "
+         + ", ".join(f"{k} {1e3 * v:.1f} ms" for k, v in r["parts_single_s"].items())
+         + f"; {r['parts_batch_s']['designs']:,} designs — "
+         + ", ".join(f"{k} {v:.3f} s" for k, v in r["parts_batch_s"].items() if k != "designs") + ".", "",
+         f"Speed-up vs EnergyPlus: {r['speedup']['single_vs_energyplus_run']:,.0f}× for one design (16.1 s per run); "
+         f"{r['speedup']['batch_vs_campaign_throughput']:,.0f}× in batch (2.2 s per run in the parallel campaign).", "",
+         f"**S8 {r['s8']['status']}** (one design ≤ {r['s8']['single_max_ms']:.0f} ms and batch of "
+         f"{r['s8']['batch_size']:,} ≥ {r['s8']['batch_min_per_s']:,.0f} designs/s).", ""]
     p = d / "timing_report.md"
     p.write_text("\n".join(L), encoding="utf-8")
     return p
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="Sub-task 3.7 surrogate timing (gate S8)")
+    ap = argparse.ArgumentParser(description="3T.7 surrogate timing (gate S8); never reads the holdout")
     ap.add_argument("--dev", action="store_true")
     a = ap.parse_args(argv)
     t0 = time.time()
