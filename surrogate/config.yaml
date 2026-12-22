@@ -437,3 +437,43 @@ final_test_3t7:
     seed: 7
     pose_new_sites: [kandy, colombo, jaffna]           # training stations posing as held-out stations
     timing: {warmup_calls: 2, single_calls: 20, batch_sizes: [1000, 5000], batch_repeats: 2, batch_size_for_gate: 5000}
+
+# ── Added 22 Dec 2026 (3T.8, claude/Phase3T.8_Execution_Plan.md Rev 1.1, decisions 3T8-D1..D6 approved by
+# Ishan 22 Dec 2026), BEFORE the official registry build. Nothing above this line was changed.
+# Packaging only: no model is fitted or chosen. The packaged files must be the ones tested in 3T.7 (hashes in
+# final_test_3t7.inputs); speed limits are those of gate S8; the timing protocol is final_test_3t7.timing.
+registry_3t8:
+  targets: [cooling_total_kwh_m2, eui_kwh_m2, peak_cooling_w_m2, lighting_kwh_m2]   # 3T8-D1, order of the API
+  objects: [network, peak]
+  range_level: 0.90                                    # the only level calibrated (3T.5) and tested (3T.7)
+  registry_file: surrogate/outputs/models/registry.json
+  sites:                                               # 3T8-D2: 13 stations by name; any other site from its EPW
+    source: surrogate/outputs/uncertainty/domain_stations.csv   # 3T.5 table; the holdout is not read
+    expected_level: {training: training, held-out: new_site}
+  strict_default: true                                 # 3T8-D3: refuse designs outside design_space.yaml
+  country_code: LKA                                    # 3T8-D3: other EPW country codes are warned, not refused
+  predict_chunk_rows: 10000                            # = explain_3t6.final_models (same matrices as tested)
+  readable_names:                                      # used in the "outside" message
+    ac_enth_excess: outdoor heat and moisture during office hours
+    ac_cool_dh25: outdoor temperature above 25 °C during office hours
+    ac_ghi: sunshine during office hours
+    ac_mean_wind: wind speed during office hours
+  messages:                                            # 3T8-D4: shown to the user as written (Phase 5)
+    version: 1
+    known_station: >-
+      This site is one of the 10 Sri Lankan weather stations the model was trained on. Each range shows where the
+      full EnergyPlus result is expected to fall about 9 times out of 10.
+    new_site: >-
+      The model was not trained on this site, but its climate is similar to the training stations. The ranges for
+      cooling, total energy use and peak cooling are wider than for a training station.
+    outside: >-
+      This site's climate is outside the range the model was tested for ({inputs}). The ranges may be too narrow.
+      Use the results to compare designs, and confirm the chosen design with an EnergyPlus simulation.
+    peak_note: >-
+      Peak cooling is less certain at a new site: at one inland test site it was over-predicted by about 8 %. The
+      ranking of designs stayed reliable.
+    foreign: >-
+      This weather file is not from Sri Lanka. The model was built and tested for Sri Lankan sites only.
+    design_refused: "{input} = {value} is outside the allowed range {min} to {max}."
+    design_refused_integer: "{input} = {value} is not allowed: it must be a whole number from {min} to {max}."
+  dev: {single_calls: 20, batch_sizes: [1000, 5000], batch_repeats: 2}   # code check only, never a result
