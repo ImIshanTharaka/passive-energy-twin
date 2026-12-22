@@ -1,0 +1,75 @@
+{
+  "started_utc": "2026-12-21T13:08:08.244233+00:00",
+  "dev": false,
+  "git": {
+    "commit": "6245cdf9876b0c9a0549b4a6d7a188d6f63586d6",
+    "modified_tracked": []
+  },
+  "config_md5": "75b3fdf98413b5fa2e030b50ecc57ed2",
+  "inputs": {
+    "models_manifest": "6b6067f90cc8304a36c3adf04a730d6bc849634c5e0cff305f3ffea5869098d5",
+    "ranges": "654247c6c0946a677825f79cbe9888d060317be9c7d4fafdaab17a9b654d4a1a"
+  },
+  "models": {
+    "network": "f1ad8ad7d499ee7cd0db65ae263bc46d3917ced3a4a457adfdc230443691af5c",
+    "peak": "4fde6853fdf98aa97d5ec114f4eefa27053bb688b43ce312fb5340008b6de3ac"
+  },
+  "finished_utc": "2026-12-21T13:08:08.380853+00:00",
+  "official": true,
+  "holdout_sha256": "ea9b2e1df9430ce231c93303a076493cd819c8e93be2618257215591b2cdf30a",
+  "held_out_stations": [
+    "badulla",
+    "kurunegala",
+    "mannar"
+  ],
+  "environment": {
+    "python": "3.13.9",
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "numpy": "2.5.3",
+    "pandas": "3.0.6",
+    "sklearn": "1.9.1",
+    "xgboost": "3.4.1",
+    "torch": "2.15.0"
+  },
+  "seconds": 0.79,
+  "rows": {
+    "holdout_id": 200,
+    "holdout_ood": 300,
+    "holdout_both": 60
+  },
+  "domain": {
+    "all_as_expected": true,
+    "designs_outside": 0
+  },
+  "s3": {
+    "status": "PASS",
+    "severity": "FAIL",
+    "failed": [],
+    "flags": []
+  },
+  "s4": {
+    "status": "PASS",
+    "severity": "WARN",
+    "misses": []
+  },
+  "s7": {
+    "status": "PASS",
+    "severity": "WARN",
+    "outside_band": {}
+  },
+  "badulla_rule": {
+    "station": "badulla",
+    "coverage": {
+      "cooling_total_kwh_m2": 1.0,
+      "eui_kwh_m2": 1.0
+    },
+    "n": {
+      "cooling_total_kwh_m2": 120,
+      "eui_kwh_m2": 120
+    },
+    "coverage_min": 0.85,
+    "triggered": false,
+    "triggered_by": [],
+    "action_for_3T8": "none; the Diyatalawa miss (3T.5) stays a stated limitation"
+  }
+}

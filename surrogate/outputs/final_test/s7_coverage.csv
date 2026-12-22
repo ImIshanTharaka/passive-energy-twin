@@ -1,0 +1,5 @@
+target,n,coverage,verdict,station_min,station_min_at,mean_width
+cooling_total_kwh_m2,200,0.925,in band,0.8,hambantota,5.487220251686499
+eui_kwh_m2,200,0.925,in band,0.75,hambantota,5.594849970543066
+peak_cooling_w_m2,200,0.92,in band,0.85,batticaloa,7.84331508789063
+lighting_kwh_m2,200,0.92,in band,0.85,kandy,0.4716117580879384

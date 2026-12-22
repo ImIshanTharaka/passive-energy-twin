@@ -1,0 +1,117 @@
+{
+  "official": true,
+  "dev": false,
+  "created_utc": "2026-12-21T13:08:06.658467+00:00",
+  "config_md5": "75b3fdf98413b5fa2e030b50ecc57ed2",
+  "git": {
+    "commit": "6245cdf9876b0c9a0549b4a6d7a188d6f63586d6",
+    "modified_tracked": []
+  },
+  "settings": {
+    "warmup_calls": 3,
+    "single_calls": 500,
+    "batch_sizes": [
+      10000,
+      100000
+    ],
+    "batch_repeats": 5,
+    "batch_size_for_gate": 100000
+  },
+  "machine": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "processor": "arm",
+    "machine": "arm64",
+    "cpu_count": 10,
+    "cpu_brand": "Apple M4",
+    "torch_threads": 1
+  },
+  "environment": {
+    "python": "3.13.9",
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "numpy": "2.5.3",
+    "pandas": "3.0.6",
+    "sklearn": "1.9.1",
+    "xgboost": "3.4.1",
+    "torch": "2.15.0"
+  },
+  "path": [
+    "domain_check",
+    "engineer",
+    "network",
+    "peak",
+    "ranges"
+  ],
+  "load_s": {
+    "models": 0.4535307919140905,
+    "ranges_and_domain": 0.014889540849253535
+  },
+  "single": {
+    "calls": 500,
+    "median_ms": 8.250124985352159,
+    "p95_ms": 8.538287575356662,
+    "mean_ms": 8.24709998909384,
+    "max_ms": 8.95350007340312
+  },
+  "batch": [
+    {
+      "designs": 10000,
+      "repeats": 5,
+      "median_s": 0.1528020838741213,
+      "designs_per_s": 65444.13365617462,
+      "us_per_design": 15.28020838741213,
+      "all_s": [
+        0.15562262502498925,
+        0.1527131248731166,
+        0.1518916671629995,
+        0.1528020838741213,
+        0.15463920799084008
+      ]
+    },
+    {
+      "designs": 100000,
+      "repeats": 5,
+      "median_s": 1.4190717090386897,
+      "designs_per_s": 70468.60237087116,
+      "us_per_design": 14.190717090386897,
+      "all_s": [
+        1.4240903749596328,
+        1.4208530830219388,
+        1.4106748749036342,
+        1.4190717090386897,
+        1.4144295831210911
+      ]
+    }
+  ],
+  "parts_single_s": {
+    "domain_check": 0.004775853944011033,
+    "features": 0.0013370414962992072,
+    "model_network": 0.00017002085223793983,
+    "model_peak": 0.0010843543568626046,
+    "ranges": 0.0009052290115505457
+  },
+  "parts_batch_s": {
+    "designs": 10000,
+    "domain_check": 0.10078454203903675,
+    "features": 0.0031001251190900803,
+    "model_network": 0.015246625058352947,
+    "model_peak": 0.026488790987059474,
+    "ranges": 0.0030249590054154396
+  },
+  "speedup": {
+    "single_vs_energyplus_run": 1951.4855870165668,
+    "batch_vs_campaign_throughput": 155030.92521591656,
+    "energyplus_s_per_run": {
+      "single": 16.1,
+      "campaign_throughput": 2.2
+    }
+  },
+  "s8": {
+    "status": "PASS",
+    "severity": "FAIL",
+    "single_median_ms": 8.250124985352159,
+    "single_max_ms": 50.0,
+    "batch_size": 100000,
+    "batch_designs_per_s": 70468.60237087116,
+    "batch_min_per_s": 10000.0
+  }
+}

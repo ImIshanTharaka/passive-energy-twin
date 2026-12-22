@@ -1,0 +1,17 @@
+batch,climate_key,expected_level,climate_level,n,designs_outside,as_expected
+holdout_id,batticaloa,training,training,20,0,True
+holdout_id,colombo,training,training,20,0,True
+holdout_id,diyatalawa,training,training,20,0,True
+holdout_id,galle,training,training,20,0,True
+holdout_id,hambantota,training,training,20,0,True
+holdout_id,jaffna,training,training,20,0,True
+holdout_id,kandy,training,training,20,0,True
+holdout_id,nuwara_eliya,training,training,20,0,True
+holdout_id,ratnapura,training,training,20,0,True
+holdout_id,trincomalee,training,training,20,0,True
+holdout_ood,badulla,new_site,new_site,100,0,True
+holdout_ood,kurunegala,new_site,new_site,100,0,True
+holdout_ood,mannar,new_site,new_site,100,0,True
+holdout_both,badulla,new_site,new_site,20,0,True
+holdout_both,kurunegala,new_site,new_site,20,0,True
+holdout_both,mannar,new_site,new_site,20,0,True
