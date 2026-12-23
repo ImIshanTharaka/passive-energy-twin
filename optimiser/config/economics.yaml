@@ -1,0 +1,41 @@
+# economics.yaml - Phase 4 step 4.1: money settings (decision 4-D7). All editable in the tool. Prices locked 23 Dec 2026.
+metadata: {schema_version: 1, date: "2026-12-23", currency: LKR, price_year: 2026, vat_included: false, prices_locked: true}
+
+period_years: 20
+real_discount_rate: 0.055      # (1 + 0.108 prime lending) / (1 + 0.05 inflation target) - 1
+cop: 3.0                       # EEBC Table 6.4-4: air-cooled chiller >= 2.98
+
+electricity:
+  category: "General Purpose GP-2 (400/230 V, contract demand > 42 kVA)"
+  day_rs_kwh: 51.0             # 05:30-18:30; the rate used
+  peak_rs_kwh: 78.0            # 18:30-22:30; information only
+  offpeak_rs_kwh: 40.0         # 22:30-05:30; information only
+  demand_rs_kva_month: 1800.0
+  fixed_rs_month: 6000.0       # same for every design, not counted
+  power_factor: 0.98           # EEBC s8.3.4 minimum
+  price_status: locked
+  effective_from: "2026-05-11" # kept unchanged by the PUCSL decision of November 2026
+  source: "https://www.pucsl.gov.lk/wp-content/uploads/2026/05/Annex-2-Approved-Tariff-Tabel_May-2026.pdf (table read by eye 2026-12-23)"
+  note: "Government offices pay 54 instead of 51 by day. Taxes on electricity are not included"
+
+maintenance:                   # prices of these jobs are in catalogue.yaml
+  wall_repaint_interval_years: 5   # study value, agreed by Ishan 23 Dec 2026
+  roof_recoat_interval_years: 5    # study value, agreed by Ishan 23 Dec 2026
+  window_film_life_years: 10       # assumption
+
+ac_plant:
+  cost_rs_per_kw_cooling: 208000
+  price_status: published
+  basis: "Mean of two complete office AC contracts in Sri Lanka, USD x 332.98 (CBSL, 4 Dec 2026); 1 TR = 3.517 kW"
+  projects:
+    - {name: "Civil Aviation Authority head office, Katunayake", usd: 814148, tr: 400, rs_per_kw: 192700, url: "https://www.abansengineering.lk/portfolio/head-office-building-for-civil-aviation-authority-of-sri-lanka-at-naikanda-katunayake/"}
+    - {name: "Commissioner General of Labour office complex, Colombo 05", usd: 4939896, tr: 2100, rs_per_kw: 222700, url: "https://www.abansengineering.lk/portfolio/multi-storied-office-complex-for-commissioner-general-of-labour-at-no-220-kirula-road-colombo-05/"}
+  note: "Contract years not published; includes ventilation; water-cooled and larger than the study building. A smaller peak does not save the whole average cost, so 0.5 x is tested"
+
+what_ifs:                      # pass mark O4, one at a time
+  electricity_cost_factor: [0.75, 0.90, 1.10, 1.25]
+  cop: [2.5, 4.0]
+  real_discount_rate: [0.04, 0.08]
+  period_years: [10, 30]
+  glass_and_insulation_price_factor: [0.70, 1.30]
+  ac_plant_cost_factor: [0.50]

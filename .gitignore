@@ -67,3 +67,6 @@ simulation/climate/epw_candidates/stat/
 # 3T.5b (20 Dec 2026): dev and smoke runs of learning_curve.py (numbers not meaningful)
 surrogate/outputs/learning_curve_dev/
 surrogate/outputs/learning_curve_smoke/
+
+# 4.1 (23 Dec 2026): price source PDFs (third-party, large; SHA-256 in optimiser/sources/README.md)
+optimiser/sources/*.pdf

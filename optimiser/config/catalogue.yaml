@@ -1,0 +1,176 @@
+# catalogue.yaml - Phase 4 step 4.1: the products the optimiser may choose from
+# Plan: claude/Phase4_Execution_Plan.md (decision 4-D2). Prices locked 23 Dec 2026.
+#
+# All prices: Sri Lankan rupees of 2026 per m2 of the item, INCLUDING contractor overhead and profit;
+# VAT is not added (the BSR does not mention it). cost_rs_m2 is always the sum of `parts`.
+# price_status:
+#   locked      official published rate, used as is
+#   built_up    sum of official rates plus a stated quantity
+#   published   price published on the web, with source and date; foreign prices converted as in `conversion`.
+#               Glass and insulation are tested at +/- 30 % in 4.4
+#   assumption  own estimate, no source found
+# Parts named ASSUMED_... are own estimates inside an otherwise sourced price.
+# BSR items: Western Province (Colombo) 2026 Rev 02, GROUND-FLOOR rates (block walls have no upper-floor rate;
+# brickwork costs 5-7 % more on floors 1-2). The same prices are used at all sites.
+# The official search (4.3) must refuse to run while metadata.prices_locked is false.
+# Repaint, recoat and film-life years are in economics.yaml (maintenance).
+
+metadata:
+  schema_version: 1
+  date: "2026-12-23"
+  prices_locked: true
+  vat_included: false
+
+sources:
+  BSR:   {title: "Building Schedule of Rates 2026 Rev 02, Colombo District, Western Province (4 June 2026)", url: "https://eng.chiefsec.wp.gov.lk/user/pages/assets/si/2026/10/BSR-2026-Rev02-Colombo.pdf", file: "optimiser/sources/BSR-2026-Rev02-Colombo.pdf", read: "2026-12-23"}
+  BSR_CP: {title: "Building Schedule of Rates 2026, Central Province; only for glass fixing in a retrofit", url: "https://www.cs.cp.gov.lk/web/notice-board/files/notice-91-en.pdf", read: "2026-12-23"}
+  EEBC:  {title: "Energy Efficiency Building Code of Sri Lanka 2021, Appendix 4"}
+  CBSL:  {title: "Weekly Economic Indicators 4 Dec 2026: USD 332.98, INR 3.58 (average rates)", url: "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/wei/WEI_20261204_e.pdf", read: "2026-12-23"}
+  XPS:   {title: "Stockpile.lk, Finex E-Foam XPS: 25 mm Rs 1,500, 50 mm Rs 3,000 per 600 x 1252 mm sheet, before VAT (per sheet inferred)", url: "https://stockpile.lk/finex-e-foam-extruded-polystyrene-thermal-insulation-boards.html", read: "2026-12-23"}
+  SG_A:  {title: "Saint-Gobain India, SGG Antelio Plus performance table", url: "https://in.saint-gobain-glass.com/product/sgg-antelio-plus", read: "2026-12-23"}
+  SG_E:  {title: "Saint-Gobain India, SGG Evo performance tables (single / double split inferred from U)", url: "https://in.saint-gobain-glass.com/product/sggevo", read: "2026-12-23"}
+  VITRO: {title: "Vitro IGU performance data 2026 (6 mm + 13 mm air + 6 mm), p. 3", url: "https://www.vitroglazings.com/media/jztaar4f/32529_vit-igu-comparisons-data-sheets_2026_v7.pdf", read: "2026-12-23"}
+  M3:    {title: "3M window film solar property summary (values on 1/4 inch glass)", url: "https://multimedia.3m.com/mws/media/1989730O/window-film-tds-solar-property-summary.pdf", read: "2026-12-23"}
+  IND1:  {title: "IndiaMART solar control glass: Saint-Gobain ST 767 INR 110 / sq ft", url: "https://dir.indiamart.com/impcat/solar-control-glass.html", read: "2026-12-23"}
+  IND2:  {title: "IndiaMART double glazing: INR 250-450 / sq ft", url: "https://dir.indiamart.com/impcat/double-glazing-glass.html", read: "2026-12-23"}
+  STK6:  {title: "Stockpile.lk, 6 mm glass per sq ft: clear float Rs 280 (3 mm: Rs 120-130), tempered Rs 450-480", url: "https://stockpile.lk/tempered-glass-6mm.html", read: "2026-12-23"}
+  IND3:  {title: "CLSG India 2026: 6 mm clear toughened glass INR 105-110 / sq ft", url: "https://chandralakshmiglass.com/toughened-glass-price/", read: "2026-12-23"}
+  COOL:  {title: "Seal and Cool, Chennai: cool-roof coating INR 28-45 / sq ft with labour", url: "https://sealandcool.in/chennai/cool-roof-painting-services", read: "2026-12-23"}
+  STUD:  {title: "Studio Matrx 2026 guide: solar control glass adds INR 120-300 / sq ft", url: "https://www.studiomatrx.org/guides/types-of-glass-for-windows-india", read: "2026-12-23"}
+  FILM:  {title: "Smartspace Chennai: 3M non-reflective sun control film INR 190 / sq ft, supply", url: "https://www.sunshinedecors.com/pricing/", read: "2026-12-23"}
+
+# Conversion of Indian supply prices:
+#   Rs/m2 = INR per sq ft x 10.7639 x 3.58 x import_uplift x 1.20
+conversion:
+  inr_to_lkr: 3.58
+  usd_to_lkr: 332.98
+  sqft_per_m2: 10.7639
+  import_uplift: 1.21          # 6 mm tempered glass: Sri Lanka Rs 465 (STK6) / India INR 107.5 x 3.58 = Rs 385 (IND3)
+  overhead_profit: 1.20        # the 20 % stated in the Western Province BSR (section AE)
+  board_waste: 1.05            # ASSUMPTION: 5 % cutting waste
+
+# ── Walls (new building only) ───────────────────────────────────────────────────────────────────
+# U includes surface films, 15 mm outer and 12 mm inner plaster. mass = mass layer only (kJ/m2K).
+walls:
+  - id: hollow_block_150
+    name: "150 mm hollow cement block wall, plastered"
+    wall_u_value: 2.84
+    wall_thermal_mass: 150
+    property_basis: "Hollow block R 0.165 m2K/W (typical handbook value, to confirm); lies between the two solid-block walls of EEBC App. 4 (3.22 and 2.68)"
+    parts: {G05_wall: 4245, K03_plaster_out: 1607, K10_plaster_in: 2054}
+    cost_rs_m2: 7906
+    price_status: locked
+    source: BSR
+  - id: hollow_block_200
+    name: "200 mm hollow cement block wall, plastered"
+    wall_u_value: 2.58
+    wall_thermal_mass: 200
+    property_basis: "Hollow block R 0.20 m2K/W (typical handbook value, to confirm)"
+    parts: {G04_wall: 5314, K03_plaster_out: 1607, K10_plaster_in: 2054}
+    cost_rs_m2: 8975
+    price_status: locked
+    source: BSR
+  - id: brick_225
+    name: "225 mm brick wall (English bond), plastered"
+    wall_u_value: 2.47
+    wall_thermal_mass: 320
+    property_basis: "EEBC App. 4"
+    parts: {F02_wall_48003_per_m3_x_0.225: 10801, K03_plaster_out: 1607, K10_plaster_in: 2054}
+    cost_rs_m2: 14462
+    price_status: locked
+    source: BSR
+  - id: hollow_block_150_xps25
+    name: "150 mm hollow block wall + 25 mm XPS outside, rendered"
+    wall_u_value: 0.92
+    wall_thermal_mass: 150
+    property_basis: "As hollow_block_150 plus 25 mm XPS, k 0.034 W/mK (typical; confirm from the data sheet)"
+    parts: {G05_wall: 4245, K03_plaster_out: 1607, K10_plaster_in: 2054, xps_25: 2516, ASSUMED_mesh_and_fixing: 1000}
+    cost_rs_m2: 11422
+    price_status: published
+    source: XPS
+
+# ── Wall paint: aged colours (white walls darken from 0.25 to 0.45 in about four years, Paolini 2017) ─
+wall_paints:
+  - {id: white,  name: "White, aged",        wall_solar_absorptance: 0.40, parts: {M02_primer: 274, M08_two_coats: 721}, cost_rs_m2: 995, price_status: locked, source: BSR}
+  - {id: light,  name: "Cream / light grey", wall_solar_absorptance: 0.50, parts: {M02_primer: 274, M08_two_coats: 721}, cost_rs_m2: 995, price_status: locked, source: BSR}
+  - {id: medium, name: "Medium colour",      wall_solar_absorptance: 0.65, parts: {M02_primer: 274, M08_two_coats: 721}, cost_rs_m2: 995, price_status: locked, source: BSR}
+wall_repaint: {cost_rs_m2: 721, item: M08, price_status: locked, source: BSR}
+
+# ── Roof insulation: XPS boards between the RC slab and the screed ──────────────────────────────
+# U = 1 / (1/4.11 + thickness/0.034). The bare slab (4.11) breaks roof U <= 1.30, so it is only in `baselines`.
+roof_insulation:
+  - {id: xps_25,  name: "25 mm XPS",  roof_u_value: 1.02,  parts: {boards: 2516, ASSUMED_laying: 300}, cost_rs_m2: 2816,  price_status: published, source: XPS}
+  - {id: xps_50,  name: "50 mm XPS",  roof_u_value: 0.58,  parts: {boards: 5032, ASSUMED_laying: 300}, cost_rs_m2: 5332,  price_status: published, source: XPS}
+  - {id: xps_75,  name: "75 mm XPS",  roof_u_value: 0.41,  parts: {boards: 7548, ASSUMED_laying: 300}, cost_rs_m2: 7848,  price_status: published, source: XPS}
+  - {id: xps_100, name: "100 mm XPS", roof_u_value: 0.31, parts: {boards: 10064, ASSUMED_laying: 300}, cost_rs_m2: 10364, price_status: published, source: XPS}
+roof_insulation_retrofit_extra: {item: "New 25 mm screed over the boards = 2 x J05 (12.5 mm rendering, 1,527)", cost_rs_m2: 3054, price_status: built_up, source: BSR}
+
+# ── Roof finish: aged values; EEBC s5.3.3 needs aged absorptance <= 0.45 ────────────────────────
+roof_finishes:
+  - {id: cool_standard, name: "White roof coating, aged 0.45", roof_solar_absorptance: 0.45, parts: {M02_primer: 274, M08_two_coats: 721}, cost_rs_m2: 995, price_status: built_up, source: BSR, note: "Priced as white exterior wall paint (the BSR has no roof paint); the product needs a 3-year aged reflectance test >= 0.55"}
+  - {id: cool_high, name: "High-reflectance cool-roof coating, aged 0.40", roof_solar_absorptance: 0.40, parts: {inr_36.5_with_labour_x_38.535: 1407}, cost_rs_m2: 1407, price_status: published, source: COOL}
+roof_recoat: {cost_rs_m2: 721, item: M08, price_status: built_up, source: BSR}
+
+# ── Windows ─────────────────────────────────────────────────────────────────────────────────────
+# New building:  frame + glass supply (fixing is inside the BSR window rate).
+# Retrofit, new glass in the old frame:  removal + glass supply + fixing.   Retrofit, film:  film only.
+window_frame:
+  name: "Powder-coated aluminium sliding window, 4 bays (W42), without its 5 mm clear glass"
+  parts: {W42_with_5mm_clear_glass: 40107, minus_5mm_clear_glass: -2971}
+  cost_rs_m2: 37136
+  price_status: built_up
+  source: BSR
+  note: "5 mm clear glass = Rs 230 per sq ft (between 3 mm 125 and 6 mm 280, STK6) x 10.7639 x 1.20. Same frame for every glass; a deeper frame for double glazing is not priced"
+retrofit_glass_removal: {cost_rs_m2: 2325, item: Z78, price_status: locked, source: BSR}
+retrofit_glass_fixing: {cost_rs_m2: 2103, item: "U-001 / U-002 extended to zero glass thickness", price_status: built_up, source: BSR_CP}
+
+# Clear glass is left out: at 40 % windows the study building fails ETTV <= 60 even with 1.5 m overhangs and an insulated wall (62.4).
+# vt = visible transmittance; vt_shgc_ratio = vt / shgc
+glass:
+  - {id: tinted_6, name: "6 mm tinted, single", glazing_u: 5.80, glazing_shgc: 0.63, vt: 0.53, properties: M3, parts: {clear_5mm: 2971, tint_2pct_of_W42: 802, one_mm_thicker: 646}, cost_rs_m2: 4419, price_status: built_up, source: BSR, note: "BSR section W note 12: tinted glass adds 2 % to the window rate. Data sheet U 5.85, limited to 5.80 (surrogate range)"}
+  - {id: coated_green_6, name: "6 mm green solar-control (Antelio Plus ST 467), single", glazing_u: 5.60, glazing_shgc: 0.50, vt: 0.55, properties: SG_A, parts: {supply_inr_110: 6155}, cost_rs_m2: 6155, price_status: published, source: IND1}
+  - {id: coated_blue_6, name: "6 mm blue solar-control (Antelio Plus ST 767), single", glazing_u: 5.60, glazing_shgc: 0.46, vt: 0.42, properties: SG_A, parts: {supply_inr_110: 6155}, cost_rs_m2: 6155, price_status: published, source: IND1}
+  - {id: solar_lowe_6, name: "6 mm solar-control low-e (Evo Plus Clear ET 135 II), single", glazing_u: 3.90, glazing_shgc: 0.34, vt: 0.34, properties: SG_E, parts: {supply_inr_210: 11750}, cost_rs_m2: 11750, price_status: published, source: STUD}
+  - {id: dgu_solar, name: "Double glazing, green solar-control (Evolite Green ET 450)", glazing_u: 2.60, glazing_shgc: 0.30, vt: 0.37, properties: SG_E, parts: {supply_inr_330: 18464}, cost_rs_m2: 18464, price_status: published, source: IND2}
+  - {id: dgu_selective, name: "Double glazing, high-selectivity low-e (Solarban 90 on Solexia)", glazing_u: 1.65, glazing_shgc: 0.22, vt: 0.44, properties: VITRO, parts: {supply_inr_450: 25178}, cost_rs_m2: 25178, price_status: published, source: IND2, note: "Meets the prescriptive glass limits in all three EEBC zones; confirm a local equivalent"}
+
+# ── Window films (retrofit only): the result depends on the glass already there ─────────────────
+films:
+  - {id: neutral50_on_tinted, name: "3M Neutral 50 on existing 6 mm tinted glass", on_glass: tinted_6, glazing_u: 5.80, glazing_shgc: 0.47, vt: 0.31, properties: M3, parts: {supply_inr_190: 10631, ASSUMED_fitting: 1500}, cost_rs_m2: 12131, price_status: published, source: FILM}
+# Neutral 35 on tinted glass gives VT 0.21, below the EEBC minimum of 0.30, so darker films are not offered.
+
+# ── Overhang, per m2 of projection (length x depth), 100 mm RC slab ─────────────────────────────
+overhang:
+  thickness_m: 0.10
+  steel_kg_per_m3: 80          # ASSUMPTION, typical light cantilever; ask a QS
+  parts: {C04_concrete_0.1_x_41762: 4176, D05_formwork: 3950, E04_steel_8kg_x_470: 3760, K16_soffit_plaster: 1829, J07_waterproof_top: 2143}
+  cost_rs_m2: 15858
+  price_status: built_up
+  source: BSR
+  retrofit: {name: "Bolted aluminium / steel canopy", cost_rs_m2: 23787, price_status: assumption, source: null, note: "ASSUMPTION: 1.5 x the concrete overhang"}
+
+# ── The two comparison buildings (same shape, windows, q75 and fins as the design) ──────────────
+baselines:
+  typical:
+    name: "Typical Sri Lankan office"
+    wall: brick_225
+    wall_solar_absorptance: 0.50
+    roof_u_value: 4.11
+    roof_solar_absorptance: 0.70
+    glass: tinted_6
+    overhang_depth: 0.0
+    decision: "No shading and wall absorptance 0.50 accepted as stated assumptions (Ishan, 23 Dec 2026)"
+    evidence: "Brick 225 mm: Emmanuel and Rogithan 2002, EEBC App. 4. Bare 125 mm RC slab: 1T-D3; 0.70: EEBC s11 default. Tinted glass common in Colombo offices: Univ. of Moratuwa glass thesis; the values are for a generic 6 mm tint. No shading: ASSUMPTION (no survey found)"
+  code_minimum:
+    name: "Code-minimum office (EEBC s11 baseline)"
+    wall_u_value: 3.25
+    wall_solar_absorptance: 0.50   # the code gives none; same as `typical`
+    wall_thermal_mass: same_as_design
+    roof_u_value: 1.30
+    roof_solar_absorptance: 0.45
+    vt_shgc_ratio: 1.10
+    overhang_depth: 0.0
+    glazing:
+      warm_humid: {glazing_u: 2.84, glazing_shgc: 0.23}
+      warm_dry:   {glazing_u: 2.84, glazing_shgc: 0.22}
+      upland:     {glazing_u: 2.39, glazing_shgc: 0.25}
