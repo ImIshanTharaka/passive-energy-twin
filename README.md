@@ -9,7 +9,7 @@ One folder per framework component (Phase 3 plan, decision P-L1). Dependencies p
 |---|---|---|
 | `simulation/` | 2 — EnergyPlus data generation | Study 2: being extended for tropical offices (own venv kept) |
 | `surrogate/` | 3 — ML surrogate models | Study 1 complete; Study 2 retraining after the new dataset |
-| `optimiser/` | 4 — surrogate-assisted optimisation | placeholder |
+| `optimiser/` | 4 — surrogate-assisted optimisation | rules, costs and search written (4.2); official search next (4.3) |
 | `web/` | 5 — web tool (FastAPI, React, Docker) | placeholder |
 
 ## Studies

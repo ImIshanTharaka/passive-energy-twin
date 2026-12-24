@@ -25,6 +25,7 @@ maintenance:                   # prices of these jobs are in catalogue.yaml
 
 ac_plant:
   cost_rs_per_kw_cooling: 208000
+  count_in_retrofit: false     # 4.2: an existing office already owns its AC plant, so a retrofit gets no credit for a smaller one
   price_status: published
   basis: "Mean of two complete office AC contracts in Sri Lanka, USD x 332.98 (CBSL, 4 Dec 2026); 1 TR = 3.517 kW"
   projects:

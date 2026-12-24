@@ -1,0 +1,38 @@
+# study.yaml - Phase 4: the study building, the 10 cases (4-D5) and the search settings (4-D6).
+# Written in 4.2, before any official run. The EEBC zone of each station comes from simulation/config/climate_config.yaml.
+metadata: {schema_version: 1, date: "2026-12-24", plan: "claude/Phase4_Execution_Plan.md"}
+
+building:                      # the 10 inputs set by the user and kept, plus the orientation used when it is not searched
+  floor_area: 1660             # m2 per storey
+  aspect_ratio: 1.5
+  n_floors: 3
+  floor_height: 3.6
+  infiltration_q75: 17
+  sidefin_depth: 0.0
+  wwr_north: 0.40              # 4-D3: 40 % on every facade
+  wwr_east: 0.40
+  wwr_south: 0.40
+  wwr_west: 0.40
+  orientation: 0               # retrofit only: long sides facing north and south
+
+cases:                         # mode: new | retrofit;  path: ettv (main rule) | prescriptive;  free_windows: [min, max] per facade
+  - {id: colombo_new,           site: colombo,      mode: new,      path: ettv}
+  - {id: jaffna_new,            site: jaffna,       mode: new,      path: ettv}
+  - {id: kandy_new,             site: kandy,        mode: new,      path: ettv}
+  - {id: nuwara_eliya_new,      site: nuwara_eliya, mode: new,      path: ettv}
+  - {id: colombo_retrofit,      site: colombo,      mode: retrofit, path: ettv}
+  - {id: jaffna_retrofit,       site: jaffna,       mode: retrofit, path: ettv}
+  - {id: kandy_retrofit,        site: kandy,        mode: retrofit, path: ettv}
+  - {id: nuwara_eliya_retrofit, site: nuwara_eliya, mode: retrofit, path: ettv}
+  - {id: colombo_new_free_windows, site: colombo,   mode: new,      path: ettv, free_windows: [0.20, 0.40]}
+  - {id: colombo_new_prescriptive, site: colombo,   mode: new,      path: prescriptive}
+
+search:
+  methods: [nsga2, ga, random]
+  designs_per_run: 20000
+  repeats: 10
+  seed: 42                     # repeat r uses seed + r, the same for every method
+  nsga2: {population: 100}
+  ga: {population: 50, weightings: 10}      # the 20,000 tries are shared equally between the weightings
+  hypervolume_reference: 1.1   # after scaling both goals to 0-1 over the best designs of all methods
+  dev: {designs_per_run: 2000, repeats: 2}  # code check only, never a result
