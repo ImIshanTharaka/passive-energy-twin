@@ -25,6 +25,12 @@ sources:
   BSR:   {title: "Building Schedule of Rates 2026 Rev 02, Colombo District, Western Province (4 June 2026)", url: "https://eng.chiefsec.wp.gov.lk/user/pages/assets/si/2026/10/BSR-2026-Rev02-Colombo.pdf", file: "optimiser/sources/BSR-2026-Rev02-Colombo.pdf", read: "2026-12-23"}
   BSR_CP: {title: "Building Schedule of Rates 2026, Central Province; only for glass fixing in a retrofit", url: "https://www.cs.cp.gov.lk/web/notice-board/files/notice-91-en.pdf", read: "2026-12-23"}
   EEBC:  {title: "Energy Efficiency Building Code of Sri Lanka 2021, Appendix 4"}
+  TEK2C: {title: "CMHA TEK 06-02C, R-values of concrete masonry walls, Table 2: empty cores, 135 lb/ft3, incl. air films 0.85: 6 in 1.85, 8 in 1.99 h.ft2.F/Btu", url: "https://www.cmha.org/?create-tek-pdf=1&post_id=521983&filename=TEK+06-02C", read: "2026-12-24"}
+  TEK2A: {title: "NCMA TEK 6-2A (2005), earlier edition: 6 in 1.6-1.9, 8 in 1.7-2.1, incl. air films 0.17 + 0.68; ASHRAE series-parallel method", url: "https://www.superblock.com.mx/files/TEK-06-02A.pdf", read: "2026-12-24"}
+  UDA17: {title: "Udawattha C., Halwatura R. (2017), Life cycle cost of different walling material used for affordable housing in tropics, Case Studies in Construction Materials 7, 15-29: 200 mm hollow cement block wall U 2.617 (Table 3)", url: "https://himataibik57.wordpress.com/wp-content/uploads/2018/03/life-cycle-cost-of-different-walling-material-use_2017_case-studies-in-const.pdf", read: "2026-12-24"}
+  UOM24: {title: "Wijayarathna, Jayasinghe (2024), Application of load bearing cement hollow block walls for multi storey housing, Univ. of Moratuwa: 200 mm block, 47 % voids, 22 kN/m3 (abstract prints kN/mm2)", url: "https://dl.lib.uom.lk/items/26fb291e-3056-41b8-b9e7-51c1c6019073", read: "2026-12-24"}
+  RAW20: {title: "Rawal R. et al. (2020), Thermal Performance of Walling Material and Wall Technology, Part 1: hand-moulded solid burnt clay bricks 1264-1887 kg/m3, 908-979 J/kgK", url: "https://shaktifoundation.in/wp-content/uploads/2022/01/Thermal-performance-of-Walling-Material-and-Wall-Technology-1.pdf", read: "2026-12-24"}
+  XPS_K: {title: "Analysis of Thermal Properties of Materials Used to Insulate External Walls, Materials 2024, 17(19), 4718: XPS declared 0.034 W/mK, measured 0.0340-0.0345", url: "https://www.mdpi.com/1996-1944/17/19/4718", read: "2026-12-24"}
   CBSL:  {title: "Weekly Economic Indicators 4 Dec 2026: USD 332.98, INR 3.58 (average rates)", url: "https://www.cbsl.gov.lk/sites/default/files/cbslweb_documents/statistics/wei/WEI_20261204_e.pdf", read: "2026-12-23"}
   XPS:   {title: "Stockpile.lk, Finex E-Foam XPS: 25 mm Rs 1,500, 50 mm Rs 3,000 per 600 x 1252 mm sheet, before VAT (per sheet inferred)", url: "https://stockpile.lk/finex-e-foam-extruded-polystyrene-thermal-insulation-boards.html", read: "2026-12-23"}
   SG_A:  {title: "Saint-Gobain India, SGG Antelio Plus performance table", url: "https://in.saint-gobain-glass.com/product/sgg-antelio-plus", read: "2026-12-23"}
@@ -56,7 +62,7 @@ walls:
     name: "150 mm hollow cement block wall, plastered"
     wall_u_value: 2.84
     wall_thermal_mass: 150
-    property_basis: "Hollow block R 0.165 m2K/W (typical handbook value, to confirm); lies between the two solid-block walls of EEBC App. 4 (3.22 and 2.68)"
+    property_basis: "Hollow block R 0.165 m2K/W; published 0.150 (TEK2A middle) to 0.176 (TEK2C); between the two solid-block walls of EEBC App. 4 (3.22 and 2.68). mass = thickness x 22 kN/m3 x (1 - 0.47 voids) = 1189 kg/m3 (UOM24) x 0.84 kJ/kgK, void share of the 200 mm block assumed"
     parts: {G05_wall: 4245, K03_plaster_out: 1607, K10_plaster_in: 2054}
     cost_rs_m2: 7906
     price_status: locked
@@ -65,7 +71,7 @@ walls:
     name: "200 mm hollow cement block wall, plastered"
     wall_u_value: 2.58
     wall_thermal_mass: 200
-    property_basis: "Hollow block R 0.20 m2K/W (typical handbook value, to confirm)"
+    property_basis: "Hollow block R 0.20 m2K/W; published 0.185 (TEK2A middle) and 0.201 (TEK2C); a Sri Lankan study gives U 2.617 for this wall (UDA17). mass = thickness x 22 kN/m3 x (1 - 0.47 voids) = 1189 kg/m3 (UOM24) x 0.84 kJ/kgK"
     parts: {G04_wall: 5314, K03_plaster_out: 1607, K10_plaster_in: 2054}
     cost_rs_m2: 8975
     price_status: locked
@@ -74,7 +80,7 @@ walls:
     name: "225 mm brick wall (English bond), plastered"
     wall_u_value: 2.47
     wall_thermal_mass: 320
-    property_basis: "EEBC App. 4"
+    property_basis: "U: EEBC App. 4 (UDA17 gives 2.11; the code value is kept). mass = 0.225 m x about 1690 kg/m3 x 0.84 kJ/kgK; density inside the range of RAW20"
     parts: {F02_wall_48003_per_m3_x_0.225: 10801, K03_plaster_out: 1607, K10_plaster_in: 2054}
     cost_rs_m2: 14462
     price_status: locked
@@ -83,7 +89,7 @@ walls:
     name: "150 mm hollow block wall + 25 mm XPS outside, rendered"
     wall_u_value: 0.92
     wall_thermal_mass: 150
-    property_basis: "As hollow_block_150 plus 25 mm XPS, k 0.034 W/mK (typical; confirm from the data sheet)"
+    property_basis: "As hollow_block_150 plus 25 mm XPS, k 0.034 W/mK (XPS_K)"
     parts: {G05_wall: 4245, K03_plaster_out: 1607, K10_plaster_in: 2054, xps_25: 2516, ASSUMED_mesh_and_fixing: 1000}
     cost_rs_m2: 11422
     price_status: published
@@ -97,7 +103,7 @@ wall_paints:
 wall_repaint: {cost_rs_m2: 721, item: M08, price_status: locked, source: BSR}
 
 # ── Roof insulation: XPS boards between the RC slab and the screed ──────────────────────────────
-# U = 1 / (1/4.11 + thickness/0.034). The bare slab (4.11) breaks roof U <= 1.30, so it is only in `baselines`.
+# U = 1 / (1/4.11 + thickness/0.034); k 0.034 W/mK from XPS_K. The bare slab (4.11) breaks roof U <= 1.30, so it is only in `baselines`.
 roof_insulation:
   - {id: xps_25,  name: "25 mm XPS",  roof_u_value: 1.02,  parts: {boards: 2516, ASSUMED_laying: 300}, cost_rs_m2: 2816,  price_status: published, source: XPS}
   - {id: xps_50,  name: "50 mm XPS",  roof_u_value: 0.58,  parts: {boards: 5032, ASSUMED_laying: 300}, cost_rs_m2: 5332,  price_status: published, source: XPS}
