@@ -61,6 +61,26 @@ def obeys_main(d: dict) -> bool:
             and d["roof_solar_absorptance"] <= 0.45 and d["vt_shgc_ratio"] * d["glazing_shgc"] >= 0.30 - 1e-9)
 
 
+_SHGC_CUT = [1.00, 0.91, 0.82, 0.74, 0.67, 0.61, 0.56, 0.51, 0.47, 0.44]      # overhang ratio 0-0.1, 0.1-0.2, ..., above 0.9
+
+
+def obeys_prescriptive(d: dict, code_zone: str) -> bool:
+    """code_zone: warm_humid, warm_dry or upland. The glass limits are those of the code-minimum office in catalogue.yaml."""
+    limit = CAT["baselines"]["code_minimum"]["glazing"][code_zone]
+    if not (d["vt_shgc_ratio"] * d["glazing_shgc"] >= 0.30 - 1e-9 and d["roof_solar_absorptance"] <= 0.45
+            and d["roof_u_value"] <= 1.30 and d["wall_u_value"] <= 3.25 and d["glazing_u"] <= limit["glazing_u"]):
+        return False
+    W = walls(d)
+    if sum(w["window"] for w in W) > 0.40 * sum(w["gross"] for w in W) * (1 + 1e-9):
+        return False
+    for w in W:
+        step = max(0, min(9, math.ceil(w["ratio"] * 10 - 1e-8) - 1))
+        cut = 1.0 if w["azimuth"] <= 45 or w["azimuth"] >= 315 else _SHGC_CUT[step]
+        if d["glazing_shgc"] * cut > limit["glazing_shgc"] * (1 + 1e-9):
+            return False
+    return True
+
+
 def _find(group: str, pid: str) -> dict:
     return next(r for r in CAT[group] if r["id"] == pid)
 

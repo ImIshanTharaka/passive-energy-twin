@@ -13,13 +13,15 @@ lowest **life-cycle cost** over 20 years. Plan and decisions: `claude/Phase4_Exe
 | `cost.py` | electricity, construction cost, life-cycle cost, payback |
 | `problem.py` | shopping choice → 23 surrogate inputs → goals and rules; the two reference offices |
 | `search.py` | random search, GA, NSGA-II; quality score; runs the study cases |
-| `tests/`, `run_tests.py` | 4 suites; `tests/by_hand.py` works out rules and costs a second time, separately (pass mark O1) |
+| `check_search.py` | checks the saved search output (pass marks O1 and O2), writes the report and tables of step 4.3 |
+| `tests/`, `run_tests.py` | 5 suites; `tests/by_hand.py` works out rules and costs a second time, separately (pass mark O1) |
 
 ```bash
 ./venv/bin/python -m pip install -r optimiser/requirements.txt -c surrogate/requirements.txt   # once (pymoo)
 ./venv/bin/python optimiser/run_tests.py            # all tests
 ./venv/bin/python optimiser/search.py --dev         # short code check, never a result
 ./venv/bin/python optimiser/search.py               # official run (4.3): committed code, locked prices, default settings
+./venv/bin/python optimiser/check_search.py         # after it: O1, O2, outputs/search/search_report.md
 ```
 
 ```python
