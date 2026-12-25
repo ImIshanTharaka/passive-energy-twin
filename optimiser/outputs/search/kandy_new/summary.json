@@ -1,0 +1,69 @@
+{
+  "official": true,
+  "created_utc": "2026-12-24T16:58:38.016993+00:00",
+  "git": {
+    "commit": "a8ca639f1989f43a08f259482c7404374dc7fb3a",
+    "uncommitted_code": []
+  },
+  "python": "3.13.9",
+  "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "numpy": "2.5.3",
+  "pymoo": "0.6.2",
+  "sha256": {
+    "catalogue.yaml": "0a3d04c0a823065934f91c4583320bffc4995e9a13f76c8d60497e4a61c89bf0",
+    "economics.yaml": "38596f883b4641461e7265a2137dd1a94a20151556f53716ff3406eb1c41eae7",
+    "study.yaml": "07c650eb8a86d0a4407a4d66e0806c661e04fd615f5ec2a201597f84d60acc8a",
+    "registry.json": "4c64bebfb0306375d7a3ea8fe818fd6990563763b8e6aef27aec8762d8a0a038"
+  },
+  "case": {
+    "id": "kandy_new",
+    "site": "kandy",
+    "mode": "new",
+    "path": "ettv"
+  },
+  "zone": "mixed",
+  "designs_on_list": 1610,
+  "scale_low": [
+    70.17254216253623,
+    10204.194960135226
+  ],
+  "scale_span": [
+    6.207244305157829,
+    3171.344076928939
+  ],
+  "corner": 1.1,
+  "merged_quality": 1.011225760339208,
+  "median_quality": {
+    "ga": 1.0007367041848187,
+    "nsga2": 1.0090033421052702,
+    "random": 0.9111263005558184
+  },
+  "nsga2_median_share_of_merged": 0.9978022531455367,
+  "nsga2_median_beats_random_median": true,
+  "nsga2_median_beats_best_random": true,
+  "recommended": {
+    "wall": "hollow_block_150",
+    "wall_paint": "white",
+    "roof_insulation": "xps_25",
+    "roof_finish": "cool_high",
+    "glass": "solar_lowe_6",
+    "overhang_depth_n": 0.86,
+    "overhang_depth_e": 1.19,
+    "overhang_depth_s": 0.59,
+    "overhang_depth_w": 1.17,
+    "orientation": 180.0,
+    "faces_n": "S",
+    "faces_e": "W",
+    "faces_s": "N",
+    "faces_w": "E",
+    "electricity_kwh_m2": 71.297702639,
+    "construction_cost": 11299.3436639892,
+    "life_cycle_cost": 69525.5093442528,
+    "ettv": 49.9204676081,
+    "ok_prescriptive": false,
+    "saving_vs_typical_pct": 16.1749747111,
+    "saving_vs_code_minimum_pct": 2.7862210079,
+    "payback_vs_typical_years": 2.1302733978
+  },
+  "seconds": 62.481564331101254
+}

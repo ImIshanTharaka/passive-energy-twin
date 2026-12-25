@@ -1,0 +1,67 @@
+{
+  "official": true,
+  "created_utc": "2026-12-24T16:58:38.016993+00:00",
+  "git": {
+    "commit": "a8ca639f1989f43a08f259482c7404374dc7fb3a",
+    "uncommitted_code": []
+  },
+  "python": "3.13.9",
+  "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "numpy": "2.5.3",
+  "pymoo": "0.6.2",
+  "sha256": {
+    "catalogue.yaml": "0a3d04c0a823065934f91c4583320bffc4995e9a13f76c8d60497e4a61c89bf0",
+    "economics.yaml": "38596f883b4641461e7265a2137dd1a94a20151556f53716ff3406eb1c41eae7",
+    "study.yaml": "07c650eb8a86d0a4407a4d66e0806c661e04fd615f5ec2a201597f84d60acc8a",
+    "registry.json": "4c64bebfb0306375d7a3ea8fe818fd6990563763b8e6aef27aec8762d8a0a038"
+  },
+  "case": {
+    "id": "kandy_retrofit",
+    "site": "kandy",
+    "mode": "retrofit",
+    "path": "ettv"
+  },
+  "zone": "mixed",
+  "designs_on_list": 1929,
+  "scale_low": [
+    70.3225121869959,
+    4622.638621881638
+  ],
+  "scale_span": [
+    4.275946855017267,
+    3868.4849206018525
+  ],
+  "corner": 1.1,
+  "merged_quality": 0.893308135508087,
+  "median_quality": {
+    "ga": 0.8849401631799251,
+    "nsga2": 0.892521734633219,
+    "random": 0.8448647048293483
+  },
+  "nsga2_median_share_of_merged": 0.9991196756823214,
+  "nsga2_median_beats_random_median": true,
+  "nsga2_median_beats_best_random": true,
+  "recommended": {
+    "wall_paint": "white",
+    "roof_insulation": "xps_25",
+    "roof_finish": "cool_high",
+    "glass": "solar_lowe_6",
+    "overhang_depth_n": 0.33,
+    "overhang_depth_e": 0.81,
+    "overhang_depth_s": 0.59,
+    "overhang_depth_w": 0.38,
+    "faces_n": "N",
+    "faces_e": "E",
+    "faces_s": "S",
+    "faces_w": "W",
+    "electricity_kwh_m2": 71.9770060946,
+    "construction_cost": 5750.1471846559,
+    "life_cycle_cost": 54447.0036408353,
+    "ettv": 50.3891303041,
+    "ok_prescriptive": false,
+    "saving_vs_typical_pct": 15.3793408968,
+    "saving_vs_code_minimum_pct": 1.6021536765,
+    "payback_vs_typical_years": 6.4472677772
+  },
+  "seconds": 62.45593612501398
+}

@@ -1,0 +1,77 @@
+{
+  "official": true,
+  "created_utc": "2026-12-24T16:58:38.016993+00:00",
+  "git": {
+    "commit": "a8ca639f1989f43a08f259482c7404374dc7fb3a",
+    "uncommitted_code": []
+  },
+  "python": "3.13.9",
+  "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "numpy": "2.5.3",
+  "pymoo": "0.6.2",
+  "sha256": {
+    "catalogue.yaml": "0a3d04c0a823065934f91c4583320bffc4995e9a13f76c8d60497e4a61c89bf0",
+    "economics.yaml": "38596f883b4641461e7265a2137dd1a94a20151556f53716ff3406eb1c41eae7",
+    "study.yaml": "07c650eb8a86d0a4407a4d66e0806c661e04fd615f5ec2a201597f84d60acc8a",
+    "registry.json": "4c64bebfb0306375d7a3ea8fe818fd6990563763b8e6aef27aec8762d8a0a038"
+  },
+  "case": {
+    "id": "colombo_new_free_windows",
+    "site": "colombo",
+    "mode": "new",
+    "path": "ettv",
+    "free_windows": [
+      0.2,
+      0.4
+    ]
+  },
+  "zone": "warm-humid",
+  "designs_on_list": 1710,
+  "scale_low": [
+    79.54448821206768,
+    6873.877600052356
+  ],
+  "scale_span": [
+    5.984392211049936,
+    5760.402833557806
+  ],
+  "corner": 1.1,
+  "merged_quality": 1.029714122732677,
+  "median_quality": {
+    "ga": 1.0161166883246397,
+    "nsga2": 1.0273803898883624,
+    "random": 0.793704881917598
+  },
+  "nsga2_median_share_of_merged": 0.9977336109189984,
+  "nsga2_median_beats_random_median": true,
+  "nsga2_median_beats_best_random": true,
+  "recommended": {
+    "wall": "hollow_block_200",
+    "wall_paint": "white",
+    "roof_insulation": "xps_25",
+    "roof_finish": "cool_high",
+    "glass": "dgu_selective",
+    "overhang_depth_n": 0.71,
+    "overhang_depth_e": 0.87,
+    "overhang_depth_s": 0.32,
+    "overhang_depth_w": 0.84,
+    "orientation": 165.0,
+    "wwr_north": 0.2,
+    "wwr_east": 0.2,
+    "wwr_south": 0.2,
+    "wwr_west": 0.2,
+    "faces_n": "S",
+    "faces_e": "W",
+    "faces_s": "N",
+    "faces_w": "E",
+    "electricity_kwh_m2": 80.2142364352,
+    "construction_cost": 9243.0045937699,
+    "life_cycle_cost": 75322.2105481363,
+    "ettv": 33.8118005909,
+    "ok_prescriptive": true,
+    "saving_vs_typical_pct": 14.4470396232,
+    "saving_vs_code_minimum_pct": 4.4692421352,
+    "payback_vs_typical_years": 1.9407169381
+  },
+  "seconds": 62.74885825207457
+}
