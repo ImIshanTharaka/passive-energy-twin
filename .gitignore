@@ -72,3 +72,8 @@ surrogate/outputs/learning_curve_smoke/
 optimiser/sources/*.pdf
 # 4.2 (24 Dec 2026): dev runs of optimiser/search.py (code check only)
 optimiser/outputs/search_dev/
+# 4.4 (26 Dec 2026): dev runs of verify.py, what_if.py and result_figures.py; raw EnergyPlus run folders of the check
+optimiser/outputs/verify_dev/
+optimiser/outputs/what_if_dev/
+optimiser/outputs/figures_dev/
+optimiser/outputs/verify/runs/*/

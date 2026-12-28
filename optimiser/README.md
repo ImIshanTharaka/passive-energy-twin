@@ -14,7 +14,10 @@ lowest **life-cycle cost** over 20 years. Plan and decisions: `claude/Phase4_Exe
 | `problem.py` | shopping choice → 23 surrogate inputs → goals and rules; the two reference offices |
 | `search.py` | random search, GA, NSGA-II; quality score; runs the study cases |
 | `check_search.py` | checks the saved search output (pass marks O1 and O2), writes the report and tables of step 4.3 |
-| `tests/`, `run_tests.py` | 5 suites; `tests/by_hand.py` works out rules and costs a second time, separately (pass mark O1) |
+| `verify.py` | chooses 5 designs per case by a fixed rule, reads their EnergyPlus runs; pass mark O3, savings, payback (4.4) |
+| `what_if.py` | changes one money assumption at a time; pass mark O4 (4.4) |
+| `result_figures.py` | the four figures of RQ2 from the saved results (4.4) |
+| `tests/`, `run_tests.py` | 7 suites; `tests/by_hand.py` works out rules and costs a second time, separately (pass mark O1) |
 
 ```bash
 ./venv/bin/python -m pip install -r optimiser/requirements.txt -c surrogate/requirements.txt   # once (pymoo)
@@ -22,6 +25,13 @@ lowest **life-cycle cost** over 20 years. Plan and decisions: `claude/Phase4_Exe
 ./venv/bin/python optimiser/search.py --dev         # short code check, never a result
 ./venv/bin/python optimiser/search.py               # official run (4.3): committed code, locked prices, default settings
 ./venv/bin/python optimiser/check_search.py         # after it: O1, O2, outputs/search/search_report.md
+
+# step 4.4, committed code only
+./venv/bin/python optimiser/verify.py pick           # chooses the designs, prints the next command
+./venv/bin/python simulation/runner/batch_runner.py --samples optimiser/outputs/verify/samples.csv --out optimiser/outputs/verify/runs --workers 8
+./venv/bin/python optimiser/verify.py report         # O3 and savings: outputs/verify/verify_report.md
+./venv/bin/python optimiser/what_if.py               # O4: outputs/what_if/what_if_report.md
+./venv/bin/python optimiser/result_figures.py        # outputs/figures/
 ```
 
 ```python
@@ -36,6 +46,8 @@ table = final_list(p, search(p).X)                                       # one d
 ```
 
 ## Rules worth knowing
+- Savings in the thesis come from EnergyPlus (`verify.py`), not from the surrogate. The comparison offices face the same way as the
+  recommended design.
 - All costs are per m² of total floor and count only what differs between designs; a retrofit counts only what is bought.
 - A retrofit starts from the typical office of `catalogue.yaml`. Paint and glass can also be kept as they are; the bare
   dark roof cannot, because it breaks the roof rules. It gets no credit for a smaller AC plant (`ac_plant.count_in_retrofit`).
