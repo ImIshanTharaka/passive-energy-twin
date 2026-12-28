@@ -13,11 +13,12 @@ lowest **life-cycle cost** over 20 years. Plan and decisions: `claude/Phase4_Exe
 | `cost.py` | electricity, construction cost, life-cycle cost, payback |
 | `problem.py` | shopping choice → 23 surrogate inputs → goals and rules; the two reference offices |
 | `search.py` | random search, GA, NSGA-II; quality score; runs the study cases |
+| `advise.py` | **the call of the web tool** (4.5): site + building + locked items → recommended design, equal choices, trade-offs, savings, code check; `defaults()` |
 | `check_search.py` | checks the saved search output (pass marks O1 and O2), writes the report and tables of step 4.3 |
 | `verify.py` | chooses 5 designs per case by a fixed rule, reads their EnergyPlus runs; pass mark O3, savings, payback (4.4) |
 | `what_if.py` | changes one money assumption at a time; pass mark O4 (4.4) |
 | `result_figures.py` | the four figures of RQ2 from the saved results (4.4) |
-| `tests/`, `run_tests.py` | 7 suites; `tests/by_hand.py` works out rules and costs a second time, separately (pass mark O1) |
+| `tests/`, `run_tests.py` | 8 suites; `tests/by_hand.py` works out rules and costs a second time, separately (pass mark O1) |
 
 ```bash
 ./venv/bin/python -m pip install -r optimiser/requirements.txt -c surrogate/requirements.txt   # once (pymoo)
@@ -34,6 +35,40 @@ lowest **life-cycle cost** over 20 years. Plan and decisions: `claude/Phase4_Exe
 ./venv/bin/python optimiser/result_figures.py        # outputs/figures/
 ```
 
+## The call for the web tool
+
+```python
+from optimiser.advise import defaults, suggest
+
+building = {"floor_area": 1660, "aspect_ratio": 1.5, "n_floors": 3, "floor_height": 3.6,      # floor area per storey
+            "wwr_north": 0.4, "wwr_east": 0.4, "wwr_south": 0.4, "wwr_west": 0.4}
+a = suggest("colombo", building, locked={"wall": "brick_225", "orientation": 0}, economics={"cop": 3.5})
+a = suggest("kandy", {**building, "orientation": 90}, mode="retrofit",
+            existing={"wall": "hollow_block_200", "roof_insulation": 1.0, "overhang_depth_s": 0.6})
+d = defaults()          # prices, money settings, product properties, code limits, input ranges; with source and date
+```
+
+`./venv/bin/python optimiser/advise.py [--site kandy] [--mode retrofit] [--json]` prints an example.
+
+| In the answer | Meaning |
+|---|---|
+| `status` | `ok`, or `no_design` with `message` and `ways_out` (single changes that were tried and work) |
+| `recommended` | lowest life-cycle cost |
+| `near_equal` | the best design of every other glass within 1 % of that cost: show them as equal choices |
+| `trade_offs` | about 60 designs spread along the list, for the chart; `designs_found` = the whole list |
+| `comparison` | `before` (typical office, or the existing one in a retrofit) and `code_minimum` |
+| `messages` | texts to show: savings are estimates, site warnings, values that were assumed |
+
+- **Existing building** (retrofit): each item is a product id or its properties (`glass`: `glazing_u`, `glazing_shgc`, `vt`; the others may be one
+  number, e.g. `roof_insulation: 1.0` is the roof U-value). Items left out are those of the typical office. Clear glass is not in the catalogue: give its properties.
+- An overhang that is already there stays as it is and costs nothing. New insulation adds to what the roof has; its screed
+  buries the old finish, so the roof is coated again.
+- **Locks**: products (`keep` in a retrofit), overhang depths, and the orientation of a new building.
+- `against_code_minimum` says "about equal" for a win below 2 kWh/m2: 1 for a tie plus up to 1.2 by which the surrogate flattered this win in 4.4.
+- Orientation runs from 0 to 180: 200 deg is 20 deg with opposite sides swapped.
+
+## The parts behind it
+
 ```python
 from optimiser.problem import DesignProblem
 from optimiser.search import search, final_list
@@ -49,8 +84,8 @@ table = final_list(p, search(p).X)                                       # one d
 - Savings in the thesis come from EnergyPlus (`verify.py`), not from the surrogate. The comparison offices face the same way as the
   recommended design.
 - All costs are per m² of total floor and count only what differs between designs; a retrofit counts only what is bought.
-- A retrofit starts from the typical office of `catalogue.yaml`. Paint and glass can also be kept as they are; the bare
-  dark roof cannot, because it breaks the roof rules. It gets no credit for a smaller AC plant (`ac_plant.count_in_retrofit`).
+- A retrofit starts from the typical office of `catalogue.yaml`, unless `existing` says otherwise. Items can be kept as they are;
+  a bare dark roof cannot, because it breaks the roof rules. It gets no credit for a smaller AC plant (`ac_plant.count_in_retrofit`).
 - Façade inputs are building-relative. In a building turned by 180° the "north" façade looks south: use `faces_n` … `faces_w`.
 - Kandy lies in a district listed under both warm zones; the stricter glass limit (SHGC 0.22) is used.
 - ETTV: glass SC = SHGC / 0.87; tables interpolated between directions and overhang ratios; side fins ignored (stricter).

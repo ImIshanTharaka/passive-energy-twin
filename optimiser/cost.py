@@ -71,16 +71,19 @@ def _areas(D: pd.DataFrame) -> tuple[np.ndarray, dict[str, np.ndarray]]:
     g = facades(D)
     roof = D["floor_area"].to_numpy(float)
     return roof * D["n_floors"].to_numpy(float), {"window": g["window_area"].sum(1), "opaque": g["opaque_area"].sum(1),
-                                                   "roof": roof, "overhang": g["overhang_area"].sum(1)}
+                                                   "roof": roof, "overhang": g["overhang_area"]}
 
 
 def construction(D: pd.DataFrame, rates: dict[str, np.ndarray | float]) -> pd.DataFrame:
-    """Rs per m2 floor by part. `rates`: Rs per m2 of item: window, wall, wall_paint, roof_insulation, roof_finish, overhang."""
+    """Rs per m2 floor by part. `rates`: Rs per m2 of item: window, wall, wall_paint, roof_insulation, roof_finish, overhang.
+    `overhang` is one rate, or four (north, east, south, west) when some overhangs are already there and cost nothing."""
     floor, a = _areas(D)
+    r = rates["overhang"]                                         # one rate: same arithmetic as in the official search
+    shade = r * a["overhang"].sum(1) if np.ndim(r) == 0 else a["overhang"] @ r
     total = {"cost_windows": rates["window"] * a["window"], "cost_walls": rates["wall"] * a["opaque"],
              "cost_wall_paint": rates["wall_paint"] * a["opaque"],
              "cost_roof_insulation": rates["roof_insulation"] * a["roof"],
-             "cost_roof_finish": rates["roof_finish"] * a["roof"], "cost_overhangs": rates["overhang"] * a["overhang"]}
+             "cost_roof_finish": rates["roof_finish"] * a["roof"], "cost_overhangs": shade}
     out = pd.DataFrame({k: v / floor for k, v in total.items()}, index=D.index)[PARTS]
     out["construction_cost"] = out.sum(axis=1)
     return out

@@ -47,6 +47,14 @@ class SearchError(RuntimeError):
     """The run is refused or found nothing."""
 
 
+class NoDesign(SearchError):
+    """No scored design obeys the rules; `closest` is the candidate that came nearest."""
+
+    def __init__(self, closest: np.ndarray):
+        super().__init__("no design that obeys the code rules was found")
+        self.closest = closest
+
+
 # ── lists of best trade-offs ────────────────────────────────────────────────────────────────────
 
 def pareto_mask(F: np.ndarray) -> np.ndarray:
@@ -87,12 +95,16 @@ class Recorder:
     def __init__(self, problem: DesignProblem, budget: int):
         self.problem, self.budget, self.tries = problem, budget, 0
         self.X, self.F = np.empty((0, problem.n_variables)), np.empty((0, 2))
+        self.closest, self.least = None, np.inf                  # the candidate with the smallest rule violation
 
     def __call__(self, X: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
         if self.tries + len(X) > self.budget:
             raise SearchError(f"more than {self.budget} tries")
         e = self.problem.evaluate(X)
         self.tries += len(X)
+        i = int(e.violation.argmin())
+        if e.violation[i] < self.least:
+            self.closest, self.least = X[i].copy(), float(e.violation[i])
         ok = e.violation == 0
         allX, allF = np.vstack([self.X, X[ok]]), np.vstack([self.F, e.objectives[ok]])
         keep = pareto_mask(allF)
@@ -176,7 +188,7 @@ def search(problem: DesignProblem, method: str = "nsga2", tries: int = 20000, se
     t0 = time.perf_counter()
     METHODS[method](rec, int(seed), cfg or load_study()["search"])
     if len(rec.F) == 0:
-        raise SearchError("no design that obeys the code rules was found")
+        raise NoDesign(rec.closest)
     return rec.run(method, int(seed), time.perf_counter() - t0)
 
 
