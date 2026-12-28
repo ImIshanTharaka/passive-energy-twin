@@ -1,0 +1,19 @@
+{
+  "dev": false,
+  "git": {
+    "commit": "1d99068f44f2af95ef001a48183083c750ca3c91",
+    "uncommitted_code": []
+  },
+  "search_runs": 3,
+  "designs_per_run": 20000,
+  "O4": true,
+  "tests": 130,
+  "failed": [],
+  "worst": {
+    "case": "jaffna_new",
+    "what_if": "years_10",
+    "extra_pct": 0.7547495606495147
+  },
+  "glass_changes": 24,
+  "insulation_changes": 0
+}

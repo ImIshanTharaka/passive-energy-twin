@@ -1,0 +1,34 @@
+{
+  "dev": false,
+  "simulation_commit": "1d99068f44f2af95ef001a48183083c750ca3c91",
+  "runs": 69,
+  "O3": true,
+  "part1_error": true,
+  "part2_beats_both_offices": true,
+  "designs": 50,
+  "mean_abs_error_pct": 0.5294087459696364,
+  "mean_abs_error_kwh_m2": 0.3670654140374101,
+  "mean_error_kwh_m2": -0.31735561063664863,
+  "worst_abs_error_pct": 1.5977698586702171,
+  "offices_mean_abs_error_pct": 0.47191052314828613,
+  "peak_mean_abs_error_pct": 1.4813064998420906,
+  "by_case": {
+    "colombo_new": 0.4766555544405593,
+    "jaffna_new": 0.40870266160198954,
+    "kandy_new": 0.8836922314789852,
+    "nuwara_eliya_new": 1.1957840905336825,
+    "colombo_retrofit": 0.14824715827064017,
+    "jaffna_retrofit": 0.156025019581032,
+    "kandy_retrofit": 0.4253602467177098,
+    "nuwara_eliya_retrofit": 0.9366546732990934,
+    "colombo_new_free_windows": 0.3652932030619782,
+    "colombo_new_prescriptive": 0.2976726207106939
+  },
+  "cases_failed": [],
+  "about_equal": [
+    "colombo_retrofit",
+    "jaffna_retrofit",
+    "kandy_retrofit",
+    "nuwara_eliya_retrofit"
+  ]
+}

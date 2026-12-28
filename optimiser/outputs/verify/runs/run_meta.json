@@ -1,0 +1,24 @@
+[
+  {
+    "started": "2026-12-28T12:54:30+00:00",
+    "finished": "2026-12-28T12:56:02+00:00",
+    "samples": "optimiser/outputs/verify/samples.csv",
+    "samples_sha256": "9e9a67e8cb85d6c6f35f73a90ee5f8f5cd852704bb8a5f24a0942c2a207d6504",
+    "energyplus": "/Applications/EnergyPlus-24-1-0/energyplus",
+    "idd": "/Applications/EnergyPlus-24-1-0/Energy+.idd",
+    "workers": 8,
+    "operation": "config/operation.yaml",
+    "operation_sha256": "a760b023d7c9249e30866965c97e83ff76d951de8e6b96d8a01fd9c598ec5c11",
+    "timeout_s": 300.0,
+    "retries": 1,
+    "keep": "sql",
+    "host": "Ishans-MacBook-Air.local",
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "python": "3.13.9",
+    "n_submitted": 69,
+    "n_ok": 69,
+    "git_commit": "1d99068f44f2af95ef001a48183083c750ca3c91",
+    "git_dirty_paths": [],
+    "allow_dirty": false
+  }
+]

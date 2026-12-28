@@ -1,0 +1,131 @@
+case,what_if,label,searched_again,ours,best,extra_pct,pass,our_glass,best_glass,our_insulation,best_insulation
+colombo_new,electricity_x0.75,Electricity price -25 %,False,66132.39951304196,66043.46737292182,0.1346569822235022,True,dgu_selective,solar_lowe_6,xps_25,xps_25
+colombo_new,electricity_x0.9,Electricity price -10 %,False,74316.24832965547,74316.24832965547,0.0,True,dgu_selective,dgu_selective,xps_25,xps_25
+colombo_new,electricity_x1.1,Electricity price +10 %,False,85228.04675180682,85228.04675180682,0.0,True,dgu_selective,dgu_selective,xps_25,xps_25
+colombo_new,electricity_x1.25,Electricity price +25 %,False,93411.89556842032,93395.09891060134,0.01798451740497864,True,dgu_selective,dgu_selective,xps_25,xps_25
+colombo_new,cop_2.5,AC efficiency (COP) 2.5,True,85438.74620058626,85407.30916190798,0.036808370368723864,True,dgu_selective,dgu_selective,xps_25,xps_25
+colombo_new,cop_4,AC efficiency (COP) 4,True,72688.89921591227,72664.47875576498,0.0336071496905177,True,dgu_selective,solar_lowe_6,xps_25,xps_25
+colombo_new,discount_0.04,Discount rate 4 %,False,87360.02863249804,87360.02863249804,0.0,True,dgu_selective,dgu_selective,xps_25,xps_25
+colombo_new,discount_0.08,Discount rate 8 %,False,69902.95026968798,69886.17861017745,0.023998535681979405,True,dgu_selective,solar_lowe_6,xps_25,xps_25
+colombo_new,years_10,10 years,False,59216.27747023621,59007.11497112828,0.3544699638514226,True,dgu_selective,solar_lowe_6,xps_25,xps_25
+colombo_new,years_30,30 years,False,91806.1824667396,91797.54931255977,0.009404558448977696,True,dgu_selective,dgu_selective,xps_25,xps_25
+colombo_new,glass_insulation_x0.7,Glass and insulation price -30 %,True,78400.67601356334,78393.92859759879,0.008607064456711555,True,dgu_selective,dgu_selective,xps_25,xps_25
+colombo_new,glass_insulation_x1.3,Glass and insulation price +30 %,True,81143.61906789895,80725.47513466154,0.5179826226354045,True,dgu_selective,solar_lowe_6,xps_25,xps_25
+colombo_new,ac_plant_x0.5,AC plant cost -50 %,False,73966.08244673701,73817.71500522141,0.20099164747255926,True,dgu_selective,solar_lowe_6,xps_25,xps_25
+jaffna_new,electricity_x0.75,Electricity price -25 %,False,69450.93120304531,69148.92366671035,0.436749439211237,True,dgu_selective,solar_lowe_6,xps_25,xps_25
+jaffna_new,electricity_x0.9,Electricity price -10 %,False,77932.42447060876,77837.53190807016,0.12191106296981502,True,dgu_selective,solar_lowe_6,xps_25,xps_25
+jaffna_new,electricity_x1.1,Electricity price +10 %,False,89241.08216069339,89241.08216069339,0.0,True,dgu_selective,dgu_selective,xps_25,xps_25
+jaffna_new,electricity_x1.25,Electricity price +25 %,False,97722.57542825684,97722.57542825684,0.0,True,dgu_selective,dgu_selective,xps_25,xps_25
+jaffna_new,cop_2.5,AC efficiency (COP) 2.5,True,89643.54755163733,89643.54755163733,0.0,True,dgu_selective,dgu_selective,xps_25,xps_25
+jaffna_new,cop_4,AC efficiency (COP) 4,True,76015.76052066826,75771.83413746467,0.32192223664675446,True,dgu_selective,solar_lowe_6,xps_25,xps_25
+jaffna_new,discount_0.04,Discount rate 4 %,False,91446.93821048357,91446.93821048357,0.0,True,dgu_selective,dgu_selective,xps_25,xps_25
+jaffna_new,discount_0.08,Discount rate 8 %,False,73363.50994902177,73160.33215130496,0.2777157945327735,True,dgu_selective,solar_lowe_6,xps_25,xps_25
+jaffna_new,years_10,10 years,False,62298.16888291244,61831.495938970045,0.7547495606495147,True,dgu_selective,solar_lowe_6,xps_25,xps_25
+jaffna_new,years_30,30 years,False,96049.74163530278,96049.74163530278,0.0,True,dgu_selective,dgu_selective,xps_25,xps_25
+jaffna_new,glass_insulation_x0.7,Glass and insulation price -30 %,True,82215.28178848328,82203.27257366007,0.014609168768120462,True,dgu_selective,dgu_selective,xps_25,xps_25
+jaffna_new,glass_insulation_x1.3,Glass and insulation price +30 %,True,84958.22484281889,84339.79040098307,0.7332653293250502,True,dgu_selective,solar_lowe_6,xps_25,xps_25
+jaffna_new,ac_plant_x0.5,AC plant cost -50 %,False,77136.98589011397,76851.99427822151,0.37083177160077696,True,dgu_selective,solar_lowe_6,xps_25,xps_25
+kandy_new,electricity_x0.75,Electricity price -25 %,False,57618.78333355254,57600.85119721554,0.031131721084487474,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+kandy_new,electricity_x0.9,Electricity price -10 %,False,64762.818939972705,64762.21016232513,0.0009400198758724443,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+kandy_new,electricity_x1.1,Electricity price +10 %,False,74288.19974853293,74288.19974853293,0.0,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+kandy_new,electricity_x1.25,Electricity price +25 %,False,81432.2353549531,81432.2353549531,0.0,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+kandy_new,cop_2.5,AC efficiency (COP) 2.5,True,73757.62039749036,73680.66095872036,0.10444998425451768,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+kandy_new,cop_4,AC efficiency (COP) 4,True,64235.3705277059,64201.63470212701,0.052546676942744064,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+kandy_new,discount_0.04,Discount rate 4 %,False,76162.10412542392,76162.10412542392,0.0,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+kandy_new,discount_0.08,Discount rate 8 %,False,60893.16297378209,60885.592865238854,0.012433333054651108,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+kandy_new,years_10,10 years,False,51529.35799429096,51493.722050855526,0.06920444282554339,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+kandy_new,years_30,30 years,False,80061.00665652791,80061.00665652791,0.0,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+kandy_new,glass_insulation_x0.7,Glass and insulation price -30 %,True,68735.29108846516,68535.5459153927,0.29144755528620614,True,solar_lowe_6,dgu_selective,xps_25,xps_25
+kandy_new,glass_insulation_x1.3,Glass and insulation price +30 %,True,70315.7276000405,70315.31369125118,0.0005886467222993019,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+kandy_new,ac_plant_x0.5,AC plant cost -50 %,False,64582.324407729386,64555.59492434678,0.04140537069472483,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+nuwara_eliya_new,electricity_x0.75,Electricity price -25 %,False,44731.291582975005,44693.41488148599,0.08474783497627314,True,solar_lowe_6,coated_blue_6,xps_25,xps_25
+nuwara_eliya_new,electricity_x0.9,Electricity price -10 %,False,50040.029826349986,50040.029826349986,0.0,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+nuwara_eliya_new,electricity_x1.1,Electricity price +10 %,False,57118.347484183294,57118.347484183294,0.0,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+nuwara_eliya_new,electricity_x1.25,Electricity price +25 %,False,62427.08572755827,62427.08572755827,0.0,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+nuwara_eliya_new,cop_2.5,AC efficiency (COP) 2.5,True,55349.81289446408,55298.39856699389,0.0929761598934764,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+nuwara_eliya_new,cop_4,AC efficiency (COP) 4,True,51365.908356269836,51297.48378134474,0.13338778022087272,True,solar_lowe_6,coated_blue_6,xps_25,xps_25
+nuwara_eliya_new,discount_0.04,Discount rate 4 %,False,58536.73835389565,58536.73835389565,0.0,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+nuwara_eliya_new,discount_0.08,Discount rate 8 %,False,47129.91629659712,47128.35755256131,0.0033074440034752683,True,solar_lowe_6,coated_blue_6,xps_25,xps_25
+nuwara_eliya_new,years_10,10 years,False,40101.007429052544,40002.61947506887,0.2459537782144361,True,solar_lowe_6,coated_blue_6,xps_25,xps_25
+nuwara_eliya_new,years_30,30 years,False,61469.72810015945,61469.72810015945,0.0,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+nuwara_eliya_new,glass_insulation_x0.7,Glass and insulation price -30 %,True,52788.970399478974,52786.92772413806,0.003869661351729725,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+nuwara_eliya_new,glass_insulation_x1.3,Glass and insulation price +30 %,True,54369.4069110543,54216.19238194156,0.28259920584863263,True,solar_lowe_6,coated_blue_6,xps_25,xps_25
+nuwara_eliya_new,ac_plant_x0.5,AC plant cost -50 %,False,50525.17234362113,50443.83251437545,0.16124831360206926,True,solar_lowe_6,coated_blue_6,xps_25,xps_25
+colombo_retrofit,electricity_x0.75,Electricity price -25 %,False,48503.99821672087,48447.67293197971,0.1162600416747539,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+colombo_retrofit,electricity_x0.9,Electricity price -10 %,False,56893.49781580418,56878.864996503995,0.025726285679361638,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+colombo_retrofit,electricity_x1.1,Electricity price +10 %,False,68079.49728124862,68077.68935818585,0.00265567630133301,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+colombo_retrofit,electricity_x1.25,Electricity price +25 %,False,76468.99688033192,76425.5048706569,0.05690771653863447,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+colombo_retrofit,cop_2.5,AC efficiency (COP) 2.5,True,68380.6785316793,68352.8699162639,0.04068390317695236,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+colombo_retrofit,cop_4,AC efficiency (COP) 4,True,55118.77131958526,55071.49755553164,0.08584070917256881,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+colombo_retrofit,discount_0.04,Discount rate 4 %,False,70262.52086834835,70255.31958236259,0.010250164725711386,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+colombo_retrofit,discount_0.08,Discount rate 8 %,False,52372.68003895605,52338.121678525815,0.06602904216261862,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+colombo_retrofit,years_10,10 years,False,41424.37486206175,41324.99174531625,0.24049155861418647,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+colombo_retrofit,years_30,30 years,False,74816.90823683875,74784.30175870385,0.04360069876709893,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+colombo_retrofit,glass_insulation_x0.7,Glass and insulation price -30 %,True,61696.27929273874,61671.78522451813,0.03971681398786675,True,solar_lowe_6,dgu_selective,xps_25,xps_25
+colombo_retrofit,glass_insulation_x1.3,Glass and insulation price +30 %,True,63276.71580431406,63275.31870465271,0.0022079693788201737,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+colombo_retrofit,ac_plant_x0.5,AC plant cost -50 %,False,62486.4975485264,62486.4975485264,0.0,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+jaffna_retrofit,electricity_x0.75,Electricity price -25 %,False,50228.34473296403,50212.976778730015,0.030605543068551455,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+jaffna_retrofit,electricity_x0.9,Electricity price -10 %,False,58991.3549929157,58990.9619191061,0.0006663288693919966,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+jaffna_retrofit,electricity_x1.1,Electricity price +10 %,False,70675.36867285128,70667.84798211805,0.010642308982067306,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+jaffna_retrofit,electricity_x1.25,Electricity price +25 %,False,79438.37893280297,79397.48763460013,0.051502005190684486,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+jaffna_retrofit,cop_2.5,AC efficiency (COP) 2.5,True,71217.51313322989,71194.07752260545,0.03291792160238227,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+jaffna_retrofit,cop_4,AC efficiency (COP) 4,True,56853.172707450496,56832.79872506855,0.03584898656936453,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+jaffna_retrofit,discount_0.04,Discount rate 4 %,False,72951.0961206586,72935.61699808887,0.021222995303027403,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+jaffna_retrofit,discount_0.08,Discount rate 8 %,False,54275.25587540764,54268.854724767254,0.011795256547886268,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+jaffna_retrofit,years_10,10 years,False,42851.76416613305,42801.92544293289,0.11644037665223816,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+jaffna_retrofit,years_30,30 years,False,77702.06129167374,77668.92571344813,0.042662593722320175,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+jaffna_retrofit,glass_insulation_x0.7,Glass and insulation price -30 %,True,64043.143577095834,63951.208133516404,0.14375872835348247,True,solar_lowe_6,dgu_selective,xps_25,xps_25
+jaffna_retrofit,glass_insulation_x1.3,Glass and insulation price +30 %,True,65623.58008867115,65623.58008867115,0.0,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+jaffna_retrofit,ac_plant_x0.5,AC plant cost -50 %,False,64833.36183288349,64833.36183288349,0.0,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+kandy_retrofit,electricity_x0.75,Electricity price -25 %,False,42451.012467894325,42407.26697723918,0.10315564707017444,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+kandy_retrofit,electricity_x0.9,Electricity price -10 %,False,49648.607171658885,49646.5341320713,0.004175597801192588,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+kandy_retrofit,electricity_x1.1,Electricity price +10 %,False,59245.40011001164,59245.40011001164,0.0,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+kandy_retrofit,electricity_x1.25,Electricity price +25 %,False,66442.99481377623,66406.91348706488,0.05433369029923529,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+kandy_retrofit,cop_2.5,AC efficiency (COP) 2.5,True,58748.58377216909,58730.770600284355,0.03033021992162599,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+kandy_retrofit,cop_4,AC efficiency (COP) 4,True,49070.028476667976,49036.541246277666,0.0682903596771256,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+kandy_retrofit,discount_0.04,Discount rate 4 %,False,61132.59764187792,61129.02988317348,0.0058364392683030175,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+kandy_retrofit,discount_0.08,Discount rate 8 %,False,45750.949080148384,45729.125507733515,0.04772357260840465,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+kandy_retrofit,years_10,10 years,False,36319.00531799082,36229.48261056316,0.24709905021265133,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+kandy_retrofit,years_30,30 years,False,65059.68820284078,65034.985340795276,0.03798395881240424,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+kandy_retrofit,glass_insulation_x0.7,Glass and insulation price -30 %,True,53656.78538504761,53656.78538504761,0.0,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+kandy_retrofit,glass_insulation_x1.3,Glass and insulation price +30 %,True,55237.221896622934,55237.221896622934,0.0,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+kandy_retrofit,ac_plant_x0.5,AC plant cost -50 %,False,54447.00364083527,54447.00364083527,0.0,True,solar_lowe_6,solar_lowe_6,xps_25,xps_25
+nuwara_eliya_retrofit,electricity_x0.75,Electricity price -25 %,False,33109.76733734661,33088.30498751576,0.06486385397785899,True,coated_blue_6,coated_blue_6,xps_25,xps_25
+nuwara_eliya_retrofit,electricity_x0.9,Electricity price -10 %,False,38503.49312911953,38503.49312911953,0.0,True,coated_blue_6,coated_blue_6,xps_25,xps_25
+nuwara_eliya_retrofit,electricity_x1.1,Electricity price +10 %,False,45695.1275181501,45694.47124717154,0.0014362152808589101,True,coated_blue_6,coated_blue_6,xps_25,xps_25
+nuwara_eliya_retrofit,electricity_x1.25,Electricity price +25 %,False,51088.853309923026,51083.79078780613,0.009910231873599962,True,coated_blue_6,coated_blue_6,xps_25,xps_25
+nuwara_eliya_retrofit,cop_2.5,AC efficiency (COP) 2.5,True,44022.26245792609,44017.02673714166,0.01189476248746324,True,coated_blue_6,coated_blue_6,xps_25,xps_25
+nuwara_eliya_retrofit,cop_4,AC efficiency (COP) 4,True,39695.62015577071,39675.173097846615,0.0515361530337044,True,coated_blue_6,coated_blue_6,xps_25,xps_25
+nuwara_eliya_retrofit,discount_0.04,Discount rate 4 %,False,47134.61195940936,47132.86207442038,0.0037126643958496075,True,coated_blue_6,coated_blue_6,xps_25,xps_25
+nuwara_eliya_retrofit,discount_0.08,Discount rate 8 %,False,35548.94584116557,35548.94584116557,0.0,True,coated_blue_6,coated_blue_6,xps_25,xps_25
+nuwara_eliya_retrofit,years_10,10 years,False,28411.914387976896,28337.71262368807,0.26184810776435086,True,coated_blue_6,coated_blue_6,xps_25,xps_25
+nuwara_eliya_retrofit,years_30,30 years,False,50112.33045710209,50108.261572264135,0.00812018759039912,True,coated_blue_6,coated_blue_6,xps_25,xps_25
+nuwara_eliya_retrofit,glass_insulation_x0.7,Glass and insulation price -30 %,True,41551.28093092221,41551.28093092221,0.0,True,coated_blue_6,coated_blue_6,xps_25,xps_25
+nuwara_eliya_retrofit,glass_insulation_x1.3,Glass and insulation price +30 %,True,42647.33971634741,42647.33971634741,0.0,True,coated_blue_6,coated_blue_6,xps_25,xps_25
+nuwara_eliya_retrofit,ac_plant_x0.5,AC plant cost -50 %,False,42099.3103236348,42099.3103236348,0.0,True,coated_blue_6,coated_blue_6,xps_25,xps_25
+colombo_new_free_windows,electricity_x0.75,Electricity price -25 %,False,61884.359604046,61856.55980854287,0.04494235629846077,True,dgu_selective,dgu_selective,xps_25,xps_25
+colombo_new_free_windows,electricity_x0.9,Electricity price -10 %,False,69947.07017050017,69947.07017050017,0.0,True,dgu_selective,dgu_selective,xps_25,xps_25
+colombo_new_free_windows,electricity_x1.1,Electricity price +10 %,False,80697.3509257724,80697.3509257724,0.0,True,dgu_selective,dgu_selective,xps_25,xps_25
+colombo_new_free_windows,electricity_x1.25,Electricity price +25 %,False,88760.0614922266,88736.52451670269,0.02652456319660601,True,dgu_selective,dgu_selective,xps_25,xps_25
+colombo_new_free_windows,cop_2.5,AC efficiency (COP) 2.5,True,80802.10553864551,80729.47946167795,0.08996227580289062,True,dgu_selective,dgu_selective,xps_25,xps_25
+colombo_new_free_windows,cop_4,AC efficiency (COP) 4,True,68472.34180999975,68437.00358503895,0.05163613704519676,True,dgu_selective,dgu_selective,xps_25,xps_25
+colombo_new_free_windows,discount_0.04,Discount rate 4 %,False,82812.49228277248,82812.49228277248,0.0,True,dgu_selective,dgu_selective,xps_25,xps_25
+colombo_new_free_windows,discount_0.08,Discount rate 8 %,False,65579.44800353421,65570.60171484387,0.01349124220151321,True,dgu_selective,dgu_selective,xps_25,xps_25
+colombo_new_free_windows,years_10,10 years,False,55010.79615256678,54874.06249747087,0.24917720480821526,True,dgu_selective,solar_lowe_6,xps_25,xps_25
+colombo_new_free_windows,years_30,30 years,False,87213.13364672882,87201.36631229903,0.013494438134897813,True,dgu_selective,dgu_selective,xps_25,xps_25
+colombo_new_free_windows,glass_insulation_x0.7,Glass and insulation price -30 %,True,74495.6747845524,74495.6747845524,0.0,True,dgu_selective,dgu_selective,xps_25,xps_25
+colombo_new_free_windows,glass_insulation_x1.3,Glass and insulation price +30 %,True,76148.7463117202,76120.51331674351,0.03708986414634463,True,dgu_selective,solar_lowe_6,xps_25,xps_25
+colombo_new_free_windows,ac_plant_x0.5,AC plant cost -50 %,False,69561.53079960114,69485.69445976653,0.10913950047448662,True,dgu_selective,dgu_selective,xps_25,xps_25
+colombo_new_prescriptive,electricity_x0.75,Electricity price -25 %,False,66170.18321501864,66152.679660891,0.02645932744882451,True,dgu_selective,dgu_selective,xps_25,xps_25
+colombo_new_prescriptive,electricity_x0.9,Electricity price -10 %,False,74342.3649058798,74339.69872587871,0.0035864821176234685,True,dgu_selective,dgu_selective,xps_25,xps_25
+colombo_new_prescriptive,electricity_x1.1,Electricity price +10 %,False,85238.60716036134,85238.60716036134,0.0,True,dgu_selective,dgu_selective,xps_25,xps_25
+colombo_new_prescriptive,electricity_x1.25,Electricity price +25 %,False,93410.78885122252,93394.14839745568,0.01781744793691864,True,dgu_selective,dgu_selective,xps_25,xps_25
+colombo_new_prescriptive,cop_2.5,AC efficiency (COP) 2.5,True,85440.71570163939,85411.3874454723,0.03433764167080078,True,dgu_selective,dgu_selective,xps_25,xps_25
+colombo_new_prescriptive,cop_4,AC efficiency (COP) 4,True,72727.69894747208,72682.6785266861,0.06194105899584024,True,dgu_selective,dgu_selective,xps_25,xps_25
+colombo_new_prescriptive,discount_0.04,Discount rate 4 %,False,87367.6933068369,87367.6933068369,0.0,True,dgu_selective,dgu_selective,xps_25,xps_25
+colombo_new_prescriptive,discount_0.08,Discount rate 8 %,False,69935.16673059369,69925.2381755638,0.01419881474691298,True,dgu_selective,dgu_selective,xps_25,xps_25
+colombo_new_prescriptive,years_10,10 years,False,59263.33704436447,59233.212387201456,0.050857713010876715,True,dgu_selective,dgu_selective,xps_25,xps_25
+colombo_new_prescriptive,years_30,30 years,False,91807.70675960489,91799.54852374364,0.008887010875802126,True,dgu_selective,dgu_selective,xps_25,xps_25
+colombo_new_prescriptive,glass_insulation_x0.7,Glass and insulation price -30 %,True,78419.01450595277,78393.47535355939,0.032578160718355065,True,dgu_selective,dgu_selective,xps_25,xps_25
+colombo_new_prescriptive,glass_insulation_x1.3,Glass and insulation price +30 %,True,81161.95756028839,81152.99725345966,0.01104125187236793,True,dgu_selective,dgu_selective,xps_25,xps_25
+colombo_new_prescriptive,ac_plant_x0.5,AC plant cost -50 %,False,73978.56959024948,73977.93259840136,0.0008610565688238481,True,dgu_selective,dgu_selective,xps_25,xps_25

@@ -1,0 +1,10 @@
+run_id,warning
+verify_V01_colombo,cooling set-point not met 12.5 occupied h
+verify_V06_colombo,cooling set-point not met 22.8 occupied h
+verify_V08_jaffna,cooling set-point not met 14.0 occupied h
+verify_V13_jaffna,cooling set-point not met 25.3 occupied h
+verify_V20_kandy,cooling set-point not met 18.7 occupied h
+verify_V34_colombo,cooling set-point not met 22.8 occupied h
+verify_V41_jaffna,cooling set-point not met 26.5 occupied h
+verify_V48_kandy,cooling set-point not met 18.7 occupied h
+verify_V68_colombo,cooling set-point not met 22.8 occupied h

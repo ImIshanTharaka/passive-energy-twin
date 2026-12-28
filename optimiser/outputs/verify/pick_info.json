@@ -1,0 +1,23 @@
+{
+  "dev": false,
+  "git": {
+    "commit": "1d99068f44f2af95ef001a48183083c750ca3c91",
+    "uncommitted_code": []
+  },
+  "designs_and_offices": 70,
+  "runs": 69,
+  "lists_sha256": {
+    "colombo_new": "8cdde719ce95b4e3edf69481d1281d6e75366fffc37cb971b7fe06df8ea1e054",
+    "jaffna_new": "0b96271a60b403183c7d360e212d5788806cc88cd100f3cbe357b3d06f073d6d",
+    "kandy_new": "99e26e850aaa26aea3691b14e4cc13e4422988bb41e4ed5a17c6c2746496a16f",
+    "nuwara_eliya_new": "271c88fb051f66a746d05c457f888d5afa4df928ce5f831d18e7c05f62740c00",
+    "colombo_retrofit": "3d696aa9a602e461d06bccc307859c6c0d27c14fd802dfd0bb5effe963e837ee",
+    "jaffna_retrofit": "ab5bf8dc12b2911fdeda9f00a3b6b1498666183ecd47a612409bd15e46d7c45c",
+    "kandy_retrofit": "7f4474531fa33660b93225eff9353dbeeb338e724b690d63b19c0bf34fec2e7b",
+    "nuwara_eliya_retrofit": "229d54ebd136065fef14b44a37dc9424a940dff6ff8ce98d922310c80075a8de",
+    "colombo_new_free_windows": "ce4f7df5e14b5ee657ca7dd691dd3f219610579d2d1cf72b4edf3b1710049a1a",
+    "colombo_new_prescriptive": "6e4cbba7e228493994bf3fc97b0d9202365d915ab4ca9e8536342b63378c40f4"
+  },
+  "samples_sha256": "9e9a67e8cb85d6c6f35f73a90ee5f8f5cd852704bb8a5f24a0942c2a207d6504",
+  "picks_sha256": "e26adcebcbe2fa4473d91b87d293b0f730ee94c0faea2534b84f056cfa55403f"
+}
