@@ -1,0 +1,32 @@
+---
+title: 'Sequence diagram: what happens after "Get suggestions"'
+---
+sequenceDiagram
+  actor A as Architect
+  participant F as Web pages
+  participant B as Backend
+  participant W as Search worker
+  participant M as Fast model
+  A->>F: presses "Get suggestions"
+  F->>B: POST /api/v1/suggest (building, site, locks, prices)
+  B->>B: check types, ranges and size, then turn the compass direction
+  alt a value is not allowed
+    B-->>F: 422 with the field and a plain message
+    F-->>A: message beside the field
+  else all workers stay busy too long
+    B-->>F: 503 "busy, try again"
+    F-->>A: message, and the inputs are kept
+  else accepted
+    B->>W: hand over the search
+    loop about 200 rounds of 100 designs
+      W->>M: predict energy for 100 designs
+      M-->>W: cooling, total energy, lighting, peak
+      W->>W: add costs, check the building code, keep the best
+    end
+    W->>W: pick the lowest 20-year cost and the equal choices
+    W->>M: 64 mixes of old and new parts
+    M-->>W: energy, used to split the saving ("why")
+    W-->>B: answer, or "no design obeys the code" with ways out
+    B-->>F: 200 with the answer as JSON
+    F-->>A: designs, chart, reasons and notes
+  end

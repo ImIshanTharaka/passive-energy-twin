@@ -1,0 +1,14 @@
+digraph C {
+  label="Component diagram: backend and search workers"; labelloc=t; fontname="Inter"; fontsize=16; rankdir=TB; ranksep=0.55; nodesep=0.3; newrank=true; compound=true;
+  node [shape=box, style=filled, fillcolor="#cfe0f1", color="#1f4e79", fontname="Inter", fontsize=12, margin="0.14,0.1"]; edge [color="#444444", arrowsize=0.7];
+  F [label=<<b>Web pages</b><br/>in the browser>, fillcolor="#eeeeee", color="#888888", style="filled,dashed"];
+  subgraph cluster_w { label="web: checks requests, no formulas"; labeljust=l; fontsize=12; style=filled; fillcolor="#f6f6f6"; color="#777777";
+    R [label=<<b>Routes</b><br/>one function per address>]; V [label=<<b>Request checks</b><br/>types, ranges, sizes,<br/>rate limit>]; C [label=<<b>Compass</b><br/>0–359° into the model's<br/>0–180°, sides swapped>]; X [label=<<b>Search runner</b><br/>workers, time limit,<br/>busy message>]; G [label=<<b>PDF report</b><br/>(extra)>]; T [label=<<b>Site upload</b> (extra)<br/>reads a weather file>]; {rank=same; T; G; R; V; C; X;} }
+  subgraph cluster_o { label="optimiser: designs, costs, building code"; labeljust=l; fontsize=12; style=filled; fillcolor="#f6f6f6"; color="#777777";
+    D [label=<<b>defaults</b><br/>prices, limits, lists>, fillcolor=white, color="#333333"]; Q [label=<<b>assess</b><br/>one finished design>]; Y [label=<<b>why</b><br/>splits the saving<br/>between the changes>]; S [label=<<b>suggest</b><br/>searches 20,000 designs>, fillcolor=white, color="#333333"];
+    E [label=<<b>Search, costs, code rules, prices</b>>, fillcolor=white, color="#333333"]; {rank=same; D; Q; Y; S;} }
+  subgraph cluster_u { label="surrogate"; labeljust=l; fontsize=12; style=filled; fillcolor="#f6f6f6"; color="#777777"; P [label=<<b>Fast model</b><br/>4 outputs, likely ranges, site warnings>, fillcolor=white, color="#333333"]; }
+  subgraph cluster_z { label="simulation"; labeljust=l; fontsize=12; style=filled; fillcolor="#f6f6f6"; color="#777777"; I [label=<<b>Weather file reader</b><br/>climate values of a site>, fillcolor=white, color="#333333"]; }
+  K [shape=plaintext, style="", label=<<table border="0" cellspacing="5"><tr><td bgcolor="#cfe0f1" border="1" color="#1f4e79">new in this phase</td><td bgcolor="white" border="1" color="#333333">already exists</td><td>arrow = uses</td></tr></table>>];
+  F -> R; R -> V -> C -> X; R -> G [dir=forward]; R -> D; R -> T; T -> P; C -> Q; X -> S; X -> Y; Q -> Y; Q -> E; D -> E; S -> E; E -> P; Y -> P; P -> I; I -> K [style=invis];
+}
