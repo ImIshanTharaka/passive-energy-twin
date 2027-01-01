@@ -24,9 +24,9 @@ EnergyPlus and model training stay on the researcher's computer. The tool only r
 
 | Folder | New in Phase 5 | Rule |
 |---|---|---|
-| `web/backend/` | routes, request checks, compass, search runner, site upload, PDF report | May use `optimiser` and `surrogate`. No formulas |
+| `web/backend/` | routes, request checks, compass (`compass.py`), search runner, site upload, PDF report | May use `optimiser` and `surrogate`. No formulas |
 | `web/frontend/` | pages | Talks only to the API |
-| `optimiser/` | `assess` and `why`, in new files | Search, cost and rule code stays as it is, so Phase 4 results stay valid |
+| `optimiser/` | `assess.py` (own design and "why"), `ranges.py` (range of electricity), `config/existing_only.yaml` (clear glass) | Search, cost and rule code stays as it is, so Phase 4 results stay valid |
 | `surrogate/`, `simulation/` | nothing | Never import from `web` or `optimiser` |
 
 ## 4. What happens after "Get suggestions"
@@ -64,10 +64,12 @@ Checked against the code at `e265f5b`.
 3. **Own site without storage.** `/site` returns the 4 climate values, the browser keeps them and sends them with every later question. The backend checks them again, because a browser can send anything.
 4. **"Let the tool choose" has no meaning for an own design.** The own-design tab has its own direction field, filled from the form or from the suggested design.
 5. **Answer size.** One suggestion is about 142 kB, mostly the 60 or so designs of the chart. It is compressed when sent.
-6. **Likely range of electricity is missing today.** The model has ranges for cooling, total energy, peak cooling and lighting, but not for electricity (= total energy − cooling + cooling ÷ COP). See §7.
+6. **Likely range of electricity** (added in 5.2, `optimiser/ranges.py`). The model has ranges for cooling, total energy, peak cooling and lighting, but not for electricity (= total energy − cooling + cooling ÷ COP), which now has its own.
 7. **Memory.** One Python process with the models needs about 720 to 840 MB. Backend + 2 workers ≈ 2.2 to 2.5 GB, more than the 2 GB planned for Cloud Run. Backend + 1 worker ≈ 1.4 to 1.7 GB fits. See §7.
 
-## 7. Open points for step 5.2
+## 7. Points for step 5.2
+
+All four proposals agreed by Ishan, 1 January 2027. Done: range of electricity, "why" in a retrofit. Open until the container exists: workers, waiting time.
 
 | Point | Proposal | Evidence so far |
 |---|---|---|

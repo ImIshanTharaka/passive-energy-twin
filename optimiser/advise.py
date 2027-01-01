@@ -34,7 +34,8 @@ from optimiser import eebc
 from optimiser.problem import (EXISTING, GROUPS, KEPT, LOCKABLE, OVERHANGS, PATHS, SHAPE, WINDOWS, DesignProblem,
                                InputError)
 from optimiser.search import NoDesign, final_list, search
-from optimiser.settings import EDITABLE_ECONOMICS, PRODUCT_LISTS, SINGLE_PRICES, Settings, _price_record, load_study
+from optimiser.settings import (EDITABLE_ECONOMICS, PRODUCT_LISTS, SINGLE_PRICES, Settings, _price_record, existing_only,
+                                load_study)
 from surrogate.features import DESIGN_INPUTS
 from surrogate.registry import Site, Surrogate
 
@@ -108,8 +109,40 @@ def defaults(settings: Settings | None = None) -> dict:
                         "source": sources["EEBC"]["title"]},
         "building_inputs": {c: {"min": bounds.loc[c, "min"], "max": bounds.loc[c, "max"], "whole_number": bool(bounds.loc[c, "integer"]),
                                 "default": b[c] if c in ("infiltration_q75", "sidefin_depth") else None} for c in [*KEPT, "orientation"]},
-        "existing_office": {"items": EXISTING, "if_left_blank": cat["baselines"]["typical"]}, "lockable": LOCKABLE,
+        "existing_office": {"items": EXISTING, "if_left_blank": cat["baselines"]["typical"], "more_products": existing_only()},
+        "lockable": LOCKABLE,
         "sites": _surrogate().site_names})
+
+
+# ── the user's input ────────────────────────────────────────────────────────────────────────────
+
+def read_building(site: str | Site, building: dict, mode: str, surrogate: Surrogate) -> tuple[dict, dict]:
+    """Checks the building and fills in what was left out: (all values, the assumed ones)."""
+    unknown = set(building) - {*KEPT, "orientation"}
+    if unknown:
+        raise InputError(f"building: unknown {sorted(unknown)}")
+    given = {k: v for k, v in building.items() if v is not None}
+    missing = [c for c in [*SHAPE, *WINDOWS, *(["orientation"] if mode == "retrofit" else [])] if c not in given]
+    if missing:
+        raise InputError(f"building: please give {missing}")
+    assumed = {c: load_study()["building"][c] for c in ("infiltration_q75", "sidefin_depth") if c not in given}
+    full = {"orientation": 0.0, **assumed, **given}
+    probe = {**{c: surrogate.bounds().loc[c, "min"] for c in DESIGN_INPUTS}, **full}
+    try:
+        surrogate.predict_values(probe, site)                               # refuses values outside the allowed ranges
+    except KeyError as e:
+        raise InputError(str(e.args[0])) from None
+    if not all(math.isfinite(float(v)) for v in full.values()):
+        raise InputError("building: every value must be a number")
+    return full, assumed
+
+
+def existing_properties(existing: dict) -> dict:
+    """A glass of existing_only.yaml (clear glass) becomes its properties; everything else stays as it is."""
+    for rec in existing_only()["glass"]:
+        if existing.get("glass") == rec["id"]:
+            return {**existing, "glass": {c: rec[c] for c in ("glazing_u", "glazing_shgc", "vt")}}
+    return existing
 
 
 # ── one design, one comparison office ───────────────────────────────────────────────────────────
@@ -217,30 +250,15 @@ def suggest(site: str | Site, building: dict, mode: str = "new", existing: dict 
     study = load_study()
     surrogate = surrogate or _surrogate()
     settings = Settings.load(prices=prices, economics=economics)
-    unknown = set(building) - {*KEPT, "orientation"}
-    if unknown:
-        raise InputError(f"building: unknown {sorted(unknown)}")
-    given = {k: v for k, v in building.items() if v is not None}
-    missing = [c for c in [*SHAPE, *WINDOWS, *(["orientation"] if mode == "retrofit" else [])] if c not in given]
-    if missing:
-        raise InputError(f"building: please give {missing}")
-    if mode == "new" and "orientation" in given:
+    if mode == "new" and building.get("orientation") is not None:
         raise InputError("new building: put a fixed orientation in `locked`; otherwise the search chooses it")
-    assumed = {c: study["building"][c] for c in ("infiltration_q75", "sidefin_depth") if c not in given}
-    full = {"orientation": 0.0, **assumed, **given}
-    probe = {**{c: surrogate.bounds().loc[c, "min"] for c in DESIGN_INPUTS}, **full}
-    try:
-        surrogate.predict_values(probe, site)                               # refuses values outside the allowed ranges
-    except KeyError as e:
-        raise InputError(str(e.args[0])) from None
-    if not all(math.isfinite(float(v)) for v in full.values()):
-        raise InputError("building: every value must be a number")
+    full, assumed = read_building(site, building, mode, surrogate)
     existing = {k: v for k, v in (existing or {}).items() if v is not None}
     locked = {k: v for k, v in (locked or {}).items() if v is not None}
 
     def make(building=full, locked=locked) -> DesignProblem:
         return DesignProblem(surrogate, site, building, mode, settings, zone=zone, path=path, free_windows=free_windows,
-                             existing=existing, locked=locked)
+                             existing=existing_properties(existing), locked=locked)
 
     p = make()
     seed = int(study["search"]["seed"] if seed is None else seed)

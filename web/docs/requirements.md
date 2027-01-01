@@ -16,7 +16,7 @@ F1 to F7 are the core and are built first. F8 to F11 are extras, added one at a 
 | F1.4 | give the direction side A faces as 0 to 359°, or leave it to the tool (new building only) | form, compass | |
 | F1.5 | leave air leakage and side fins blank; the answer says which values were used | form, `suggest` | |
 | F1.6 | in a retrofit, describe what is there now: from the lists, as typed values (U, SHGC, VT, absorptance, mass), or "not sure", which means the typical office | form, `suggest` | |
-| F1.7 | choose clear glass as *existing* glass (new list entry, needs a source) | price files | |
+| F1.7 | choose clear glass as *existing* glass (SHGC 0.82, VT 0.89, U 5.80: 3M data sheet, second source and EEBC Table A.4-1) | price files | |
 | **F2 Check my own design** | | | **T-F2** |
 | F2.1 | pick products, overhangs and direction and see electricity, peak cooling, cost to build and 20-year cost | own-design tab, `assess` | |
 | F2.2 | see the likely range (90 %) of electricity and peak cooling | `assess`, fast model | |
@@ -29,7 +29,7 @@ F1 to F7 are the core and are built first. F8 to F11 are extras, added one at a 
 | F3.3 | see the trade-off chart (cost to build against electricity) and open any design on it | results tab | |
 | F3.4 | see overhangs with the true compass direction of each side | results tab, compass | |
 | F3.5 | see that results are out of date after changing the form | web pages | |
-| **F4 See why** | see the electricity saving split between wall, paint, roof insulation, roof finish, glass and shading; the parts add up to the total | `why` | **T-F4** |
+| **F4 See why** | see the electricity saving split between wall, paint, roof insulation, roof finish, glass and overhangs; the parts add up to the total. Against the typical (or existing) office only | `why` | **T-F4** |
 | **F5 Lock a choice** | fix any product, any overhang, or the direction of a new building, and every suggestion respects it | form, `suggest` | **T-F5** |
 | **F6 Prices and settings** | | | **T-F6** |
 | F6.1 | see every price and money setting with its source and date | settings tab, `defaults` | |

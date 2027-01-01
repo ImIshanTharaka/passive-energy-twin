@@ -1,0 +1,12 @@
+# existing_only.yaml - Phase 5 step 5.2: products that an old office may have, but that the tool never suggests.
+# They have no price, because nobody buys them here. Kept apart from catalogue.yaml on purpose: that file is locked, and
+# check_search.py compares its fingerprint with the one saved by the official search (4.3).
+metadata: {schema_version: 1, date: "2027-01-01"}
+
+sources:
+  M3:   {title: "3M window film solar property summary: uncoated 1/4 inch clear glass, SHGC 0.82, VLT 89 %, U 1.03 Btu/h.ft2.F; same sheet as the tinted glass of catalogue.yaml", url: "https://multimedia.3m.com/mws/media/1989730O/window-film-tds-solar-property-summary.pdf", read: "2027-01-01"}
+  VIR:  {title: "Viridian glass performance calculator: 6 mm clear float, VT 88 %, U 5.80, SHGC 0.82 (second source)", url: "https://www.viridianglass.com/?p=8328", read: "2027-01-01"}
+  EEBC: {title: "Energy Efficiency Building Code of Sri Lanka 2021, Table A.4-1: single 6 mm clear glass, timber frame, U 5.80"}
+
+glass:
+  - {id: clear_6, name: "6 mm clear, single", glazing_u: 5.80, glazing_shgc: 0.82, vt: 0.89, source: M3, note: "Data sheet U 5.85, limited to 5.80 (surrogate range), as for tinted_6; 5.80 is also the value of the EEBC and of the second source"}

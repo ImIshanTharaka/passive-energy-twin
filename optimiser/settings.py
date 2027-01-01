@@ -23,6 +23,7 @@ CONFIG_DIR = Path(__file__).resolve().parent / "config"
 CATALOGUE_PATH = CONFIG_DIR / "catalogue.yaml"
 ECONOMICS_PATH = CONFIG_DIR / "economics.yaml"
 STUDY_PATH = CONFIG_DIR / "study.yaml"
+EXISTING_ONLY_PATH = CONFIG_DIR / "existing_only.yaml"
 
 PRODUCT_LISTS = ("walls", "wall_paints", "roof_insulation", "roof_finishes", "glass", "films")
 SINGLE_PRICES = ("wall_repaint", "roof_insulation_retrofit_extra", "roof_recoat", "window_frame",
@@ -53,6 +54,12 @@ def _read(path: Path) -> dict:
 
 def load_study() -> dict:
     return _read(STUDY_PATH)
+
+
+def existing_only() -> dict[str, list[dict]]:
+    """Products that an old office may have but the tool never suggests, e.g. clear glass: {"glass": [record, ...]}."""
+    d = _read(EXISTING_ONLY_PATH)
+    return {group: [{**r, "source": d["sources"][r["source"]]} for r in d[group]] for group in PRODUCT_LISTS if group in d}
 
 
 @dataclass(frozen=True)
