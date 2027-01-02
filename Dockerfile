@@ -1,6 +1,6 @@
 # The web tool in one container (Phase 5, step 5.2). Build from the repository root:
-#     docker build -t office-adviser .
-#     docker run --rm -p 8080:8080 office-adviser          # then open http://localhost:8080/docs
+#     docker build -t coolbydesign .
+#     docker run --rm -p 8080:8080 coolbydesign          # then open http://localhost:8080/docs
 # What goes in is listed in .dockerignore: code, the two models, prices and limits. No dataset, no EnergyPlus, no test.
 ARG BASE=python:3.13.18-slim-trixie
 FROM ${BASE}

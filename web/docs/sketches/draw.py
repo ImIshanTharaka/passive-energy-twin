@@ -35,7 +35,7 @@ def n(x, d=0):
 
 def page(name, form, tab, right, height):
     tabs = "".join(f'<div class="tab {"on" if t == tab else ""}">{t}</div>' for t in ("Suggestions", "My own design", "Prices and settings"))
-    html = (f'<!doctype html><meta charset="utf-8"><style>{CSS}</style><div class="top"><b>Office design adviser, Sri Lanka</b><span class="x">Open project</span>'
+    html = (f'<!doctype html><meta charset="utf-8"><style>{CSS}</style><div class="top"><div style="margin-right:auto"><b>CoolByDesign</b><div class="u">Passive design adviser for offices in Sri Lanka</div></div><span class="x">Open project</span>'
             f'<span class="x">Save project</span><span class="x">PDF report</span><span class="btn">Help</span></div>'
             f'<div class="main"><div class="form">{form}</div><div class="right"><div class="tabs">{tabs}</div>{right}</div></div>')
     chrome = shutil.which("google-chrome") or shutil.which("chromium") or "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"

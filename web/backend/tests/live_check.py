@@ -2,7 +2,7 @@
 """
 live_check.py - asks a running tool and compares with direct calls of the optimiser in the same environment (pass marks Q1 to Q3).
 
-    docker run -d --name tool -p 8080:8080 -e QUICK_PER_MINUTE=0 -e SUGGEST_PER_MINUTE=0 office-adviser
+    docker run -d --name tool -p 8080:8080 -e QUICK_PER_MINUTE=0 -e SUGGEST_PER_MINUTE=0 coolbydesign
     docker cp web/backend/tests/live_check.py tool:/tmp/ && docker exec tool python /tmp/live_check.py
 
 Same answers: 10 buildings with suggestions and 200 random own designs; every field and number, not the texts. 8 of the 10 study cases

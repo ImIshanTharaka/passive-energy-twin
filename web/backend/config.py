@@ -5,6 +5,9 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
+NAME = "CoolByDesign"
+TAGLINE = "Passive design adviser for offices in Sri Lanka"
+
 
 @dataclass(frozen=True)
 class Config:

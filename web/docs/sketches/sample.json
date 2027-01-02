@@ -809,7 +809,7 @@
    "Roof insulation": -3.319,
    "Roof finish": -4.6487,
    "Glass": -6.0404,
-   "Shading": -2.1505
+   "Overhangs": -2.1505
   }
  },
  "own": {
@@ -1060,7 +1060,7 @@
    "Roof insulation": -4.2149,
    "Roof finish": -3.5558,
    "Glass": -3.8702,
-   "Shading": -2.9495
+   "Overhangs": -2.9495
   },
   "pred": {
    "cooling_total_kwh_m2": 118.438,
@@ -1675,7 +1675,7 @@
    "Roof insulation": -1.4219,
    "Roof finish": -3.5781,
    "Glass": -5.206,
-   "Shading": -2.0748
+   "Overhangs": -2.0748
   }
  },
  "none": {

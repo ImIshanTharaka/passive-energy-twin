@@ -1,4 +1,6 @@
-# web/ — Phase 5: the web tool
+# CoolByDesign
+
+*Passive design adviser for offices in Sri Lanka* — the web tool of this thesis (Phase 5, folder `web/`). Name chosen by Ishan, 2 January 2027.
 
 FastAPI backend (step 5.2), React web pages (5.3), one Docker container. Design documents: [`docs/`](docs/README.md).
 
@@ -11,7 +13,7 @@ FastAPI backend (step 5.2), React web pages (5.3), one Docker container. Design 
 
 Open http://localhost:8000/docs: a page made by FastAPI that lists every question and lets you try it.
 
-With Docker (the official version): `docker build -t office-adviser .` and `docker run --rm -p 8080:8080 office-adviser`, then http://localhost:8080/docs.
+With Docker (the official version): `docker build -t coolbydesign .` and `docker run --rm -p 8080:8080 coolbydesign`, then http://localhost:8080/docs.
 
 ## Files of `backend/`
 

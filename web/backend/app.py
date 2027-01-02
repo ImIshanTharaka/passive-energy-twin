@@ -22,7 +22,7 @@ from starlette.exceptions import HTTPException
 
 from web.backend import service
 from web.backend.answers import AssessAnswer, Defaults, Health, Problem, SuggestAnswer
-from web.backend.config import Config
+from web.backend.config import NAME, TAGLINE, Config
 from web.backend.limits import BodyLimit, RateLimit, TooMany
 from web.backend.questions import AssessQuestion, Refused, SuggestQuestion, check
 from web.backend.words import word
@@ -64,7 +64,7 @@ def create_app(config: Config | None = None, workers: SearchWorkers | None = Non
         yield
         app.state.search.stop()
 
-    app = FastAPI(title="Office design adviser, Sri Lanka", version="1", lifespan=life,
+    app = FastAPI(title=NAME, summary=TAGLINE, version="1", lifespan=life,
                   description="Estimates for the early design of air-conditioned offices. Not an official approval.")
     app.add_middleware(GZipMiddleware, minimum_size=1000)
     app.add_middleware(BodyLimit, max_bytes=cfg.max_body_bytes)

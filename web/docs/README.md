@@ -1,4 +1,4 @@
-# web/docs: design of the web tool (step 5.1)
+# web/docs: design of CoolByDesign, the web tool (step 5.1)
 
 Written before any web code. Plan: `claude/Phase5_Execution_Plan.md`. Written 1 January 2027 for the code at commit `e265f5b`.
 

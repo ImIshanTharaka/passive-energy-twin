@@ -1,7 +1,7 @@
-digraph C { label="System context diagram: Office design adviser"; labelloc=t; fontname="Inter"; fontsize=16; rankdir=TB; ranksep=0.6; nodesep=0.5; newrank=true;
+digraph C { label="System context diagram: CoolByDesign"; labelloc=t; fontname="Inter"; fontsize=16; rankdir=TB; ranksep=0.6; nodesep=0.5; newrank=true;
   node [shape=box, style=filled, fillcolor="#cfe0f1", color="#1f4e79", fontname="Inter", fontsize=12, margin="0.18,0.12"]; edge [color="#444444", arrowsize=0.7, fontname="Inter", fontsize=11];
   A [label=<<b>Architect or designer</b><br/>(person)<br/>plans an air-conditioned office<br/>in Sri Lanka>, fillcolor="#f6f1dc", color="#8a7a3a"];
   R [label=<<b>Research pipeline</b><br/>(offline, on the researcher's computer)<br/>EnergyPlus simulations and model training>, fillcolor="#eeeeee", color="#888888", style="filled,dashed"];
-  T [label=<<b>Office design adviser</b><br/>(the system of this thesis)<br/>suggests designs, checks the user's own design<br/>and explains the saving>];
+  T [label=<<b>CoolByDesign</b><br/>(the system of this thesis)<br/>passive design adviser for offices in Sri Lanka:<br/>suggests designs, checks the user's own design<br/>and explains the saving>];
   A -> T [label="  describes a building, reads the answers;  \l  may add a weather file for another site  \l  (web browser, HTTPS)\l"];
   R -> T [label="  supplies the trained models once,  \l  when the tool is built (files)\l"]; }

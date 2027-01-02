@@ -14,7 +14,7 @@ The sketches are grey on purpose: they show what goes where, not the final look.
 ![My own design](sketches/2_my_own_design.png)
 - The answer updates by itself a moment after each change; no button.
 - "Likely range" is the 90 % range. For electricity at a known station and COP 3 it is ± 0.99 kWh/m² (`optimiser/outputs/ranges/range_report.md`).
-- In "Why it saves electricity" the screen says **Overhangs**, not "Shading" as in the sketch (Ishan, 1 January 2027). The split is against the typical office only; the code-minimum office is a comparison beside it.
+- In "Why it saves electricity" the screen says **Overhangs**, not "Shading" (Ishan, 1 January 2027). The split is against the typical office only; the code-minimum office is a comparison beside it.
 
 ## 3. Prices and settings
 ![Prices and settings](sketches/3_prices_and_settings.png)

@@ -69,7 +69,7 @@ Checked against the code at `e265f5b`.
 
 ## 7. Points for step 5.2
 
-All four proposals agreed by Ishan, 1 January 2027. All done in 5.2. Workers: 2 fit in 2 GB, so 2 are proposed online too (setting `SEARCH_WORKERS`; to be confirmed by Ishan). Waiting time: 20 s.
+All four proposals agreed by Ishan, 1 January 2027. All done in 5.2. Workers: 2 fit in 2 GB, so 2 are used online too (setting `SEARCH_WORKERS`; agreed by Ishan, 2 January 2027). Waiting time: 20 s.
 
 | Point | Proposal | Evidence so far |
 |---|---|---|

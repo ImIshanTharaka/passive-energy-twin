@@ -61,6 +61,8 @@ def change(question: dict, **parts) -> dict:
 
 
 def check_health_and_defaults():
+    about = api.get("/openapi.json").json()["info"]
+    assert (about["title"], about["summary"]) == ("CoolByDesign", "Passive design adviser for offices in Sri Lanka")
     h = api.get("/health").json()
     assert h["status"] == "ok" and h["search_workers"] == 1 and set(h["model"]) == {"built", "commit", "network", "peak"}
     d, own = api.get("/api/v1/defaults").json(), json.loads(json.dumps(advise.defaults()))

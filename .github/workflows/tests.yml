@@ -50,18 +50,18 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: Build from a clean copy
-        run: docker build -t office-adviser .
+        run: docker build -t coolbydesign .
       - name: Start with 2 processors and 2 GB, as planned online
         run: |
           docker run -d --name tool -p 8080:8080 --cpus 2 --memory 2g --memory-swap 2g --read-only --tmpfs /tmp \
-            -e SEARCH_WORKERS=2 -e SEARCH_WAIT_S=60 -e QUICK_PER_MINUTE=0 -e SUGGEST_PER_MINUTE=0 office-adviser
+            -e SEARCH_WORKERS=2 -e SEARCH_WAIT_S=60 -e QUICK_PER_MINUTE=0 -e SUGGEST_PER_MINUTE=0 coolbydesign
           for i in $(seq 90); do curl -sf localhost:8080/health && break; sleep 1; done
           curl -sf localhost:8080/health
           test "$(docker exec tool id -u)" != 0
-          docker image ls office-adviser
+          docker image ls coolbydesign
       - name: Same answers, speed, memory
         run: |
-          docker run --rm -i --network container:tool --pid container:tool office-adviser \
+          docker run --rm -i --network container:tool --pid container:tool coolbydesign \
             sh -c 'cat > /tmp/live_check.py && python /tmp/live_check.py' < web/backend/tests/live_check.py
           docker stats --no-stream tool
       - name: Log of the tool, if something failed
@@ -70,7 +70,7 @@ jobs:
       - name: Known vulnerabilities (stops at critical ones that have a fix)
         uses: anchore/scan-action@11983a512817154c80a9db660c1a184be7513ed6  # v7.4.3
         with:
-          image: office-adviser
+          image: coolbydesign
           only-fixed: true
           severity-cutoff: critical
           output-format: table

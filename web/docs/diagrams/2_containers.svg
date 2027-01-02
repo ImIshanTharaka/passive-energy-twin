@@ -9,11 +9,11 @@
 <g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(4 650.75)">
 <title>C</title>
 <polygon fill="white" stroke="transparent" points="-4,4 -4,-650.75 702.5,-650.75 702.5,4 -4,4"/>
-<text text-anchor="middle" x="349.25" y="-629.95" font-family="Inter" font-size="16.00">Container diagram: Office design adviser</text>
+<text text-anchor="middle" x="349.25" y="-629.95" font-family="Inter" font-size="16.00">Container diagram: CoolByDesign</text>
 <g id="clust1" class="cluster">
 <title>cluster_s</title>
 <polygon fill="#fafafa" stroke="#777777" points="8,-8 8,-536.75 493,-536.75 493,-8 8,-8"/>
-<text text-anchor="middle" x="76.5" y="-523.15" font-family="Inter" font-size="12.00">Office design adviser</text>
+<text text-anchor="middle" x="56.5" y="-523.15" font-family="Inter" font-size="12.00">CoolByDesign</text>
 </g>
 <g id="clust2" class="cluster">
 <title>cluster_d</title>
