@@ -35,7 +35,7 @@ EnergyPlus and model training stay on the researcher's computer. The tool only r
 
 20,000 designs are scored in about 200 rounds of 100. The 64 mixes for "why" are needed once for each design shown with its reasons.
 
-## 5. The API (draft; FastAPI writes the exact contract in 5.2)
+## 5. The API (the exact contract is at `/docs` and `/openapi.json` of the running tool)
 
 | Address | Sent | Returned |
 |---|---|---|
@@ -65,11 +65,11 @@ Checked against the code at `e265f5b`.
 4. **"Let the tool choose" has no meaning for an own design.** The own-design tab has its own direction field, filled from the form or from the suggested design.
 5. **Answer size.** One suggestion is about 142 kB, mostly the 60 or so designs of the chart. It is compressed when sent.
 6. **Likely range of electricity** (added in 5.2, `optimiser/ranges.py`). The model has ranges for cooling, total energy, peak cooling and lighting, but not for electricity (= total energy − cooling + cooling ÷ COP), which now has its own.
-7. **Memory.** One Python process with the models needs about 720 to 840 MB. Backend + 2 workers ≈ 2.2 to 2.5 GB, more than the 2 GB planned for Cloud Run. Backend + 1 worker ≈ 1.4 to 1.7 GB fits. See §7.
+7. **Memory** (measured in 5.2 in the container, limit 2 GB). Backend + 1 worker about 0.9 to 1.0 GB, backend + 2 workers about 1.2 to 1.4 GB. The processes share the files of the libraries, which the first estimate (720 to 840 MB each) counted several times.
 
 ## 7. Points for step 5.2
 
-All four proposals agreed by Ishan, 1 January 2027. Done: range of electricity, "why" in a retrofit. Open until the container exists: workers, waiting time.
+All four proposals agreed by Ishan, 1 January 2027. All done in 5.2. Workers: 2 fit in 2 GB, so 2 are proposed online too (setting `SEARCH_WORKERS`; to be confirmed by Ishan). Waiting time: 20 s.
 
 | Point | Proposal | Evidence so far |
 |---|---|---|

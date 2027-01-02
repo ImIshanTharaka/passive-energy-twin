@@ -1,0 +1,9 @@
+# style check of the web code: unused names, real mistakes, import order of errors, security basics
+line-length = 190
+target-version = "py313"
+[lint]
+select = ["E", "F", "W", "B", "S"]
+ignore = ["S603"]         # run_tests.py starts our own test files
+[lint.per-file-ignores]
+"tests/*" = ["S"]        # tests may use assert, random and plain web addresses
+"questions.py" = ["S101"]  # one check of our own constants at import

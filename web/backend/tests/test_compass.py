@@ -43,7 +43,7 @@ def check_the_user_sees_own_sides_and_direction():
         assert d["orientation_deg"] == d["inputs"]["orientation"] == a["asked"]["design"]["orientation"] == angle
         assert d["window_ratio"] == {"north": 0.2, "east": 0.3, "south": 0.5, "west": 0.6} and a["asked"]["building"]["wwr_west"] == 0.6
         assert d["overhang_depth_m"] == {"n": 0.1, "e": 0.4, "s": 0.7, "w": 1.2} and d["inputs"]["overhang_depth_w"] == 1.2
-        true = {k: POINTS[round((angle + turn) / 45) % 8] for k, turn in zip("nesw", (0, 90, 180, 270))}
+        true = {k: POINTS[round((angle + turn) / 45) % 8] for k, turn in zip("nesw", (0, 90, 180, 270), strict=True)}
         assert d["faces"] == true, (angle, d["faces"], true)
         assert a["comparison"]["before"]["inputs"]["orientation"] == angle
 

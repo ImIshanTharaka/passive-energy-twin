@@ -15,4 +15,5 @@
 - (+) One version number of the container fixes code, models and prices together.
 - (+) Only our own, fingerprint-checked pickle files are ever opened. Users cannot upload a model.
 - (−) A new model means a new container.
+- PyTorch is installed as the processor-only build of the same version, and XGBoost as `xgboost-cpu`, because the normal Linux packages bring several GB of graphics-card files. LightGBM stays: the surrogate code imports it for its start-up order.
 - (−) Predictions on the Mac and in the Linux container can differ in the last digits, so "same answers" is tested inside one container.

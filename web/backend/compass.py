@@ -14,10 +14,12 @@ Example: the "north" side faces 200 degrees. The model gets 20 degrees with the 
 from __future__ import annotations
 
 import math
+import re
 
 _PAIRS = [("n", "s"), ("e", "w"), ("north", "south"), ("east", "west")]
 _PAIRS += [(f"{prefix}{a}", f"{prefix}{b}") for prefix in ("wwr_", "overhang_depth_", "faces_") for a, b in _PAIRS]
 SWAP = {**dict(_PAIRS), **{b: a for a, b in _PAIRS}}
+_IN_TEXT = re.compile(r"\b(?:wwr_(?:north|east|south|west)|overhang_depth_[nesw])\b")       # names inside a message
 ANGLES = ("orientation", "orientation_deg")
 
 
@@ -27,7 +29,9 @@ def swap_sides(x):
         return {SWAP.get(k, k): swap_sides(v) for k, v in x.items()}
     if isinstance(x, (list, tuple)):
         return [swap_sides(v) for v in x]
-    return SWAP.get(x, x) if isinstance(x, str) else x
+    if isinstance(x, str):
+        return SWAP[x] if x in SWAP else _IN_TEXT.sub(lambda m: SWAP[m[0]], x)
+    return x
 
 
 def _add_to_angles(x, degrees: float):

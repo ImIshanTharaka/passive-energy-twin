@@ -1,0 +1,24 @@
+# Nothing goes into the container except what is named here.
+**
+!web/backend/*.py
+!web/backend/container.txt
+!optimiser/*.py
+!optimiser/config/*.yaml
+!optimiser/outputs/ranges/electricity_errors.csv.gz
+!surrogate/__init__.py
+!surrogate/config.py
+!surrogate/config.yaml
+!surrogate/features.py
+!surrogate/mlp.py
+!surrogate/paths.py
+!surrogate/registry.py
+!surrogate/uncertainty.py
+!surrogate/outputs/models/registry.json
+!surrogate/outputs/models/network.pkl
+!surrogate/outputs/models/peak.pkl
+!simulation/config/*.yaml
+!simulation/idf_generator/__init__.py
+!simulation/idf_generator/fenestration/*.py
+# weather files of other sites (F11)
+!simulation/climate/*.py
+**/test_*.py

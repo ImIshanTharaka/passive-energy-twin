@@ -1,6 +1,6 @@
 # ADR-2: The search runs inside the request, no job queue
 
-**Status:** accepted, 31 December 2026; number of workers still to be measured in step 5.2
+**Status:** accepted, 31 December 2026; number of workers measured in step 5.2 (1 January 2027)
 
 **Situation.** One search takes 2.3 s on the Mac and about 5.5 s on a 2-core cloud computer. It uses the processor fully, so it would block every other user if it ran inside the backend process.
 
@@ -13,6 +13,6 @@
 
 **Consequences**
 - (+) Simple to build and test; nothing is stored.
-- (−) Each worker needs about 720 to 840 MB of memory, so few fit in a small server.
+- (−) Each worker needs memory: about 0.45 GB more per worker (measured). Two fit in a server of 2 GB, with 0.6 GB to spare.
 - (−) If the browser closes, the answer is lost, but asking again takes only seconds.
 - Change this decision if a search ever takes longer than about 30 s.
